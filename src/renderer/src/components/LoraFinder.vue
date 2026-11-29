@@ -143,7 +143,8 @@ async function install(h: LoraHit): Promise<void> {
   try {
     // a second version of a LoRA that is installed already gets its version in the name, beside the first
     // (request.name is the folder's name; the second argument only the title in the downloads)
-    const name = installName(h, assets.all, props.kind)
+    // queued imports count as taken: two versions queued at once must not end in the same folder
+    const name = installName(h, assets.all, props.kind, imports.open.map((j) => j.request.name ?? j.title))
     await imports.add({ ...requestOf(h), ...(name !== h.title ? { name } : {}) }, name)
   } catch (err) {
     installError.value = cleanError(err)
@@ -160,6 +161,9 @@ function pickVersion(h: LoraHit, ref: string): void {
   void loadThumbs([shown], run)
   if (props.kind === 'model') void loadPlans([shown], run)
 }
+
+// the versions' labels, worked out when the hits or the library change, not at every drawing of the menus
+const versionLabels = computed(() => new Map(hits.value.flatMap((h) => h.versions ?? []).map((v) => [v.ref, versionLabel(v)])))
 
 function versionLabel(v: LoraVersion): string {
   const parts = [v.name ?? String(v.id), v.baseModel, v.createdAt?.slice(0, 10)].filter(Boolean)
@@ -274,7 +278,7 @@ function close(): void {
               <label v-if="h.versions" class="version">
                 <span class="dim small">{{ t('lora.finder.version', { n: h.versions.length }) }}</span>
                 <select :value="h.ref" class="file" @change="pickVersion(h, ($event.target as HTMLSelectElement).value)">
-                  <option v-for="v in h.versions" :key="v.id" :value="v.ref">{{ versionLabel(v) }}</option>
+                  <option v-for="v in h.versions" :key="v.id" :value="v.ref">{{ versionLabels.get(v.ref) }}</option>
                 </select>
               </label>
               <p v-if="!installed(h) && plans[key(h)]?.fits === false" class="warn-text small">{{ t('models.recommended.tooLittleMemory') }}</p>

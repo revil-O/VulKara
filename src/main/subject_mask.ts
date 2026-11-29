@@ -33,9 +33,9 @@ export async function pruneSelections(dir: string, keep: (path: string) => boole
   return removed
 }
 
-/** The helper in the app bundle; in development the one `npm run native` built. */
-export function subjectMaskHelper(packaged: boolean, resourcesPath: string, appPath: string): string {
-  return packaged ? join(resourcesPath, 'native', 'subject-mask') : join(appPath, 'out', 'native', 'subject-mask')
+/** A native helper in the app bundle; in development the one `npm run native` built. */
+export function nativeHelper(name: string, packaged: boolean, resourcesPath: string, appPath: string): string {
+  return packaged ? join(resourcesPath, 'native', name) : join(appPath, 'out', 'native', name)
 }
 
 /** Writes the mask of the picture's subjects (white = subject) to out, with more than one subject also which pixel

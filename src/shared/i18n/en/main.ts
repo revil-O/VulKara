@@ -8,6 +8,7 @@ export default {
   },
   dialogs: {
     pictures: 'Pictures',
+    photos: 'RAW and HEIC photos',
     models: 'Models',
     checkpoint: 'Checkpoint',
     photoModels: 'Photo models (PyTorch weights, ONNX)',
@@ -126,6 +127,7 @@ export default {
     notExportable: 'Only Stable Diffusion 1.x and SDXL models in folder layout can be exported as one file.',
     exportStarted: 'Something started meanwhile: export when the queue is empty.',
     exportNeedsDiffusers: 'Exporting needs the Diffusers runtime: install it in Settings → Runtimes.',
+    exportStopped: 'The export was stopped (the app is updating or quitting); its unfinished file was removed.',
     bakeInstalling: 'A runtime is being installed: bake when it is finished.',
     bakeBusy: 'A job is running: bake a model when the queue is empty (it needs the memory).',
     bakeChooseModel: 'Choose a model to bake into.',
@@ -220,6 +222,11 @@ export default {
     /** the word at the end of a restored photo's file name in the export folder */
     restored: 'restored',
     badFrames: 'A frame of this scan is not a rectangle VulKara can cut out; draw it again',
+  },
+  develop: {
+    choosePhoto: 'Choose a RAW or HEIC photo.',
+    presetName: 'Give the preset a name.',
+    busy: 'Photos are already being developed.',
   },
   caption: {
     needsDiffusers: 'A prompt is written from a picture with the Diffusers runtime: install it in Settings → Runtimes',

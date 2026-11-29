@@ -19,7 +19,7 @@ as descrições de LoRAs, e para procurar atualizações. Este guia descreve cad
 7. [Tela de IA](#7-tela-de-ia)
 8. [Vídeo](#8-vídeo)
 9. [Ampliar](#9-ampliar), [Melhorar: ferramentas de foto](#melhorar-ferramentas-de-foto)
-10. [Restaurar](#10-restaurar), [Digitalizações: fotos de um scanner de mesa](#digitalizações-fotos-de-um-scanner-de-mesa)
+10. [Restaurar](#10-restaurar), [Digitalizações: fotos de um scanner de mesa](#digitalizações-fotos-de-um-scanner-de-mesa), [Revelar: fotos RAW e HEIC](#revelar-fotos-raw-e-heic)
 11. [Editor de pose](#11-editor-de-pose)
 12. [Ilusão](#12-ilusão)
 13. [LoRAs](#13-loras)
@@ -97,7 +97,7 @@ fontes em que você confia.
 
 | Parte | O que faz |
 | --- | --- |
-| **Barra de navegação** (esquerda) | Agrupa as páginas, cada grupo com um tom próprio: *Início*; *Criar* (imagens novas): Texto, Imagem, Tela, Vídeo, Ilusão; *Editar* (uma imagem que você já tem): Inpainting, Melhorar, Ampliar, Restaurar, Digitalizar; *Ferramentas*: Pose, LoRA, Treino; *Biblioteca*: Modelos, Histórico, Favoritos, Dicas. Numa janela baixa demais para eles, a barra fica mais larga e mostra os grupos em duas colunas. Os ícones na parte de baixo abrem Ajustes, Registros, Novidades, Licenças e Sobre. |
+| **Barra de navegação** (esquerda) | Agrupa as páginas, cada grupo com um tom próprio: *Início*; *Criar* (imagens novas): Texto, Imagem, Tela, Vídeo, Ilusão; *Editar* (uma imagem que você já tem): Inpainting, Melhorar, Ampliar, Restaurar, Digitalizar, Revelar; *Ferramentas*: Pose, LoRA, Treino; *Biblioteca*: Modelos, Histórico, Favoritos, Dicas. Numa janela baixa demais para eles, a barra fica mais larga e mostra os grupos em duas colunas. Os ícones na parte de baixo abrem Ajustes, Registros, Novidades, Licenças e Sobre. |
 | **Área de trabalho** (centro) | A entrada da página (prompt, imagem, tela) e, abaixo dela, os resultados desta página. Um resultado cujo arquivo foi apagado ou movido aparece como *Arquivo ausente*; <img src="../icons/x.svg" width="14" height="14" alt="×"> o remove da lista. |
 | **Painel de ajustes** (direita) | Modelo, estilo, tamanho e tudo o mais que molda o resultado. |
 | **ⓘ** e **!** | Pequenos selos laranja cujo texto abre quando o ponteiro está sobre eles: **ⓘ** (um anel) é informação simples; **!** (preenchido) avisa que o app faz algo diferente do padrão, por ex. valores que diferem da sugestão do modelo ou um modelo que roda com streaming do SSD. |
@@ -674,13 +674,54 @@ cópias antigas é recortada junto com a tampa. Uma foto dividida em duas moldur
 uma; duas fotos a menos de um milímetro: desenhe uma moldura para cada.
 
 **Exportar tudo** salva cada foto como PNG com o nome da sua digitalização, por exemplo *Álbum 3 – Foto 1.png*, na pasta
-de exportação (Ajustes → Pastas → *Digitalizações recortadas*, por padrão `~/VulKara/scans`). Os números seguem o lugar
+de exportação (Ajustes → Pastas → *Pasta de exportação*, por padrão `~/VulKara/scans`; Revelar usa a mesma pasta). Os números seguem o lugar
 das fotos na digitalização, linha por linha de cima para baixo. Uma digitalização de 16 bits dá fotos de 16 bits; DPI e
 perfil de cor são mantidos. Um arquivo existente nunca é sobrescrito: o novo recebe (2), (3) …
 
 **Restaurar no Restore** envia todas as fotos exportadas ao Restaurar como lote, com **Também na pasta de exportação**
 ligado: cada foto restaurada é copiada para lá como *… – restaurada.png*, ao lado da foto recortada, que fica como
 está. Fotos restauradas têm 8 bits por cor.
+
+### Revelar: fotos RAW e HEIC
+
+![Revelar](../screenshots/pt-BR/develop.jpg)
+
+**Revelar** (no menu, abaixo de Digitalizações) revela fotos RAW (DNG, NEF/NRW, CR2/CR3, ARW/SRF/SR2, RAF, RW2, ORF,
+PEF, SRW, 3FR, IIQ, ERF, MOS, X3F) e as fotos HEIC/HEIF de celulares, sem tocar nos originais: os ajustes de cada foto
+ficam na pasta de dados do VulKara, ao lado das suas fotos nada é gravado. Usa o Core Image da Apple no Mac, então não
+há modelo nem nada para baixar. Quais câmeras funcionam depende da versão do macOS (o macOS 27.2 conhece 917 modelos de
+câmera); uma câmera que o macOS não conhece é indicada claramente. A página existe só no app, não na interface web
+remota.
+
+Arraste fotos para a página ou escolha arquivos ou uma pasta inteira com **Carregar fotos …** (depois **Adicionar
+fotos**). Escolha uma foto da lista e mude-a com os controles; a prévia acompanha em uma fração de segundo.
+
+- **Auto** deixa o macOS sugerir valores; eles viram valores normais dos controles, que você pode mudar.
+  **Redefinir** volta aos valores da câmera, incluindo corte e giro.
+- **Luz**: *Exposição*, *Contraste*, *Realces*, *Sombras* e *Recuperar realces* (precisa do macOS 26 ou mais novo e de
+  uma câmera que ofereça isso).
+- **Cor**: *Temperatura*, *Matiz*, *Vibração*, *Saturação*.
+- **Ruído e nitidez**: *Ruído (luminância)*, *Ruído (cor)*, *Nitidez*, *Detalhe* e *Moiré*, onde a câmera os oferece.
+  **Lente**: *Correção da lente*, só onde a foto permite.
+- **Cortar e girar**: uma proporção (ou *Livre*), um quarto de giro no sentido horário e *Endireitar*; a parte mais
+  escura é cortada.
+- **Antes / depois** compara a foto com a versão da câmera.
+- **Predefinições** guardam os controles com um nome (salvar, aplicar, excluir), nunca o corte nem o giro.
+- **Outras fotos**: **Aplicar a todas** copia os ajustes desta foto para as outras (ou para as marcadas); corte e giro
+  só vão junto com a caixa **com corte e giro**.
+
+**Exportar** salva as fotos como JPEG (sRGB, qualidade 92) ou TIFF 16 bits (Display P3) na pasta de exportação (Ajustes
+→ Pastas → *Pasta de exportação*, a mesma que Digitalizações usa). Um arquivo existente nunca é sobrescrito: o novo
+recebe (2), (3) … Todas as informações da câmera, inclusive a localização GPS, ficam nas fotos exportadas. Enquanto imagens estão sendo geradas, a exportação espera (*Esperando as
+imagens terminarem …*) e depois começa; **Parar** a encerra.
+
+**Continuar no Restore** e **Continuar no Enhance** exportam primeiro e abrem exatamente esses arquivos lá como lote. O
+Restore também grava seus resultados na pasta de exportação (como Digitalizações); os resultados do Enhance vão para o
+histórico como de costume.
+
+Num Mac mini M4 de 16 GB, a primeira prévia de uma foto de 24 megapixels leva cerca de 0,3 s, cada mudança seguinte uma
+fração disso, e seis fotos de 24 a 61 megapixels são exportadas em 2,0 s como JPEG ou 3,5 s como TIFF de 16 bits
+([Medições](../MEASUREMENTS.md)).
 
 ## 11. Editor de pose
 
@@ -1203,7 +1244,7 @@ Nenhum token é enviado, nem nada sobre seus arquivos; só as listas públicas d
 
 #### Atualizações do app
 
-Com a mesma verificação diária (e **Verificar atualização** na página Novidades, ou **Verificar atualização…** no menu do app e no da barra de menus, que abre essa página e verifica na hora) o VulKara pergunta ao GitHub pela sua
+A cada 15 minutos, com o mesmo ajuste e nunca enquanto imagens são criadas (e **Verificar atualização** na página Novidades, ou **Verificar atualização…** no menu do app e no da barra de menus, que abre essa página e verifica na hora) o VulKara pergunta ao GitHub pela sua
 versão mais recente. Se houver uma mais nova, um cartão no canto avisa: **Atualizar e reiniciar** baixa a versão,
 verifica (o checksum SHA-256 que o GitHub informa para o arquivo, a versão dentro dele, a assinatura Developer ID das
 versões do VulKara e o Gatekeeper) e a coloca no lugar do app quando o VulKara é encerrado; depois a nova versão
@@ -1314,7 +1355,7 @@ Um navegador mostra apenas as páginas para gerar e acompanhar — Texto, Imagem
 Modelos, Histórico (ver, favoritar, excluir), Favoritos, Dicas, Mudanças. Em **Modelos** ele escolhe, busca (*Encontrar
 modelos*, *Encontrar LoRAs*) e instala modelos e LoRAs de *Recomendados*, do Hugging Face e do Civitai; adicionar arquivos
 do Mac, renomear, exportar e remover fica no Mac, assim como os modelos auxiliares. As demais páginas que pertencem ao
-Mac ficam lá (Ajustes, Treinamento, Melhorar, Ampliar, Restaurar, Digitalizar, Tela, Hardware, Registros, Licenças, Sobre): um
+Mac ficam lá (Ajustes, Treinamento, Melhorar, Ampliar, Restaurar, Digitalizar, Revelar, Tela, Hardware, Registros, Licenças, Sobre): um
 navegador não pode mudar ajustes, instalar runtimes, nem acessar nenhum arquivo do Mac além das imagens que lhe são
 mostradas. Cada dispositivo mantém o próprio idioma, escolhido no navegador; o idioma do Mac não é alterado. No
 navegador, **Compartilhar** abre o menu de compartilhamento do celular (WhatsApp, Signal, Telegram, Threema, Mail …)
@@ -1333,7 +1374,7 @@ transformers) ficam desativados.
 
 O que o VulKara baixa da internet, e quando: **Hugging Face** e **Civitai** quando você procura, instala ou atualiza um
 modelo, uma LoRA ou um modelo auxiliar (Civitai também para a busca pelo checksum abaixo, se estiver ligada); **GitHub**
-para a verificação diária de atualizações do app e dos seus ambientes e para downloads como uv, ComfyUI e os modelos de
+para a verificação de atualizações do app (a cada 15 minutos) e dos seus ambientes (diária) e para downloads como uv, ComfyUI e os modelos de
 rosto do Restaurar; **PyPI** quando um ambiente é instalado ou atualizado. Cada um deles vê o endereço IP do Mac e o que
 é baixado; nenhum prompt, imagem ou caminho é enviado, e o VulKara não tem telemetria.
 
@@ -1346,8 +1387,9 @@ uma que nunca foi escolhida mostra a mensagem *não foi entregue ao app: escolha
   (importados do disco) são procurados no Civitai pelo SHA-256: as palavras-gatilho, uma imagem de prévia e a licença na
   página Licenças. Só o checksum é enviado, mas ele informa ao Civitai quais arquivos estão neste Mac. Desativado,
   indique você mesmo a página desse arquivo na página Licenças.
+- **Informações das fotos reveladas** (sem ajuste): todas as informações da câmera, inclusive a localização GPS, ficam nas fotos exportadas do Revelar. Se não devem ir junto, remova-as antes de compartilhar a foto. Os originais nunca são alterados.
 - **Pré-visualizações de modelos e LoRAs** (sem ajuste): a cada início o VulKara busca as pré-visualizações que faltam no lugar de onde o modelo ou a LoRA veio (Civitai, ou Hugging Face: uma imagem do repositório ou do seu cartão de modelo); nenhum outro servidor é consultado, e uma fonte sem imagem não é consultada de novo. Imagens de cartões de modelo passam antes pelo filtro de conteúdo.
-- **Procurar atualizações do app e dos runtimes uma vez por dia**: ativado por padrão; veja
+- **Procurar atualizações do app a cada 15 minutos e dos runtimes uma vez por dia**: ativado por padrão; veja
   [Verificação de atualizações](#verificação-de-atualizações). Desativado, **Verificar agora** continua consultando quando você quiser.
 - **Cache de prompts**: prompts já codificados ficam guardados neste Mac (no máximo 2 GB, os usados há mais tempo saem
   primeiro), então um prompt usado de novo não precisa do codificador de texto, também depois de reiniciar (Diffusers

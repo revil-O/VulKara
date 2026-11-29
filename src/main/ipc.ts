@@ -5,7 +5,7 @@
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, net, powerSaveBlocker, ShareMenu, shell, type IpcMainInvokeEvent } from 'electron'
 import { type ChildProcess, execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { totalmem } from 'node:os'
 import { describeMac, macModel } from './mac_model'
@@ -20,7 +20,7 @@ import { FileAccess } from './file_access'
 import { unlabelledOf } from './unlabelled'
 import { ImportQueue, processRunner, publicRef } from './imports'
 import { PhotoSelector, installedTools, recommendedTools } from './photo_tools'
-import { pruneSelections, selectionsDir, subjectMask, subjectMaskHelper } from './subject_mask'
+import { pruneSelections, selectionsDir, subjectMask, nativeHelper } from './subject_mask'
 import { listHelpers, usesNonCommercialHelper } from './helpers'
 import { SystemMonitor, hardwareInfo, treeFootprintGb } from './system_stats'
 import { Benchmarks } from './benchmark'
@@ -35,12 +35,15 @@ import { loraDetails, setCategory, setTriggerWords } from './loras'
 import { previewPicture, searchLoras, type FetchLike } from './lora_search'
 import { captionImage, detect, detectPose, findFaces } from './pose'
 import { checkPhotos, exportCopy } from './scans'
+import { DevelopHelper, exportPhotos } from './develop'
+import { loadPresets, loadSettings, removePreset, savePreset, saveSettings } from './develop_store'
+import { DEVELOP_EXT, DEVELOP_PHOTO, cleanSettings } from '../shared/develop'
 import { Trainer, folderImages } from './training'
 import { JobQueue } from './queue'
 import { runTool } from './tool_process'
 import { dirSize, engineCommand, installRuntime, listRuntimes, removeRuntime, staleRuntimes, updateTargets, type RuntimeId } from './runtimes'
 import { AUTO_INTERVAL, UpdateChecker } from './runtime_updates'
-import { AppUpdater } from './app_update'
+import { APP_CHECK_INTERVAL, AppUpdater, appCheckDue } from './app_update'
 import { checkToken, getToken, hasToken, setToken, type TokenService } from './secrets'
 import { closeViewers, isViewer, openViewer, viewerPayload } from './viewer'
 import { isMonitor, monitorContents } from './monitor_window'
@@ -330,6 +333,12 @@ export async function repairRuntimes(): Promise<void> {
 let exporting: ChildProcess | undefined
 // the photos being cut out of a scan (scans:cut): waited for by an update, stopped by its Stop
 let cutting: ChildProcess | undefined
+// the photos being developed to files (develop:export): waited for by an update, stopped by its Stop
+let developing: { stopped: boolean } | undefined
+// the native develop helper, started with the first photo and kept for the next
+let developHelper: DevelopHelper | undefined
+const developer = (): DevelopHelper =>
+  (developHelper ??= new DevelopHelper(nativeHelper('develop', app.isPackaged, process.resourcesPath, app.getAppPath()), log, join(dataDir(), 'develop', 'previews')))
 // a picture being described (caption:image), stopped by caption:stop
 let captioning: { proc?: ChildProcess; stopped: boolean } | undefined
 
@@ -344,6 +353,7 @@ function updateWork(): UpdateWork[] {
     ['caption', captioning ? 1 : 0],
     ['export', exporting ? 1 : 0],
     ['scans', cutting ? 1 : 0],
+    ['develop', developing ? 1 : 0],
   ]
   return counts.filter(([, count]) => count > 0).map(([kind, count]) => ({ kind, count }))
 }
@@ -359,6 +369,10 @@ function updateStop(): void {
   }
   exporting?.kill()
   cutting?.kill()
+  if (developing) {
+    developing.stopped = true
+    developHelper?.stop()
+  }
 }
 
 // the update waits for the running work (updateWork): checked every 2 s
@@ -394,20 +408,19 @@ const appUpdate = (): AppUpdater => (appUpdater ??= new AppUpdater({
 /** An update downloads, is checked or restarts the app: no second one from the menus. */
 export const appUpdateBusy = (): boolean => ['downloading', 'checking', 'restarting'].includes(appUpdater?.status().stage ?? 'idle')
 
-/** Once a day, a few seconds after the start and then on the hour, while nothing is generated or installed (the
- *  runtimes); the app's own release list once a day too, whenever. */
+/** A few seconds after the start and then every 15 minutes, while nothing is generated: the app's own release list
+ *  (every 15 minutes), the runtimes' packages (once a day, and not while one is installed). */
 function scheduleUpdateChecks(): void {
   const tick = (): void => {
+    if (!getSettings().updateChecks) return
     const own = appUpdate().status()
-    // a failed look (offline at the start) is tried again within the hour
-    const again = own.checkError ? 55 * 60 * 1000 : AUTO_INTERVAL
-    if (getSettings().updateChecks && (!own.checkedAt || Date.now() - own.checkedAt >= again)) void appUpdate().check()
+    if (appCheckDue(own.checkedAt, !!own.checkError, Date.now(), busy())) void appUpdate().check()
     const checker = runtimeUpdates()
-    if (!getSettings().updateChecks || !checker.olderThan(AUTO_INTERVAL) || busy() || installing.size) return
+    if (!checker.olderThan(AUTO_INTERVAL) || busy() || installing.size) return
     checker.check(true).then((u) => send('runtimes:updatesChanged', u), () => undefined)
   }
   setTimeout(tick, 8000).unref()
-  setInterval(tick, 60 * 60 * 1000).unref()
+  setInterval(tick, APP_CHECK_INTERVAL).unref()
 }
 
 // what a viewer window may ask for; everything else is for the main window only
@@ -442,7 +455,7 @@ export function registerIpc(): void {
   void pruneSelections(selectionsDir(dataDir()), (path) => history.hasFile(path))
   ipcMain.on('files:dropped', (event, path: unknown) => {
     // synchronous, so the picture can be shown right after; only the main window's own page
-    if (win && event.sender === win.webContents && event.senderFrame === event.sender.mainFrame && typeof path === 'string' && isMedia(path)) {
+    if (win && event.sender === win.webContents && event.senderFrame === event.sender.mainFrame && typeof path === 'string' && (isMedia(path) || DEVELOP_PHOTO.test(path))) {
       fileAccess.grantFile(path)
     }
     event.returnValue = true
@@ -650,6 +663,8 @@ export function registerIpc(): void {
       if (tag === '__progress__') send('assets:exportProgress', engineLine(String(payload.stage ?? '')), Number(payload.progress ?? -1))
       else if (tag === '__error__') error = String(payload.error ?? '')
     }, (proc) => { exporting = proc }).finally(() => { exporting = undefined })
+    // 143 = ended by SIGTERM: stopped for an update or when the app quits (the engine removes its partial file)
+    if (end.code === 143) throw new Error(t('main.assets.exportStopped'))
     if (end.code !== 0) throw new Error(error || end.stderr.trim().split('\n').slice(-3).join('\n') || `exit code ${end.code}`)
     log(`exported ${model.title} as one file: ${out}`)
     return out
@@ -802,6 +817,7 @@ export function registerIpc(): void {
     await shell.trashItem(String(folder))
   })
   handle('tools:select', (tool: string, image: string, points: [number, number, number][], pick?: number) => {
+    holdForUpdate()
     if (!isInside(String(tool), toolsDir())) throw new Error(t('main.tools.notATool'))
     if (typeof image !== 'string' || !isAbsolute(image) || !isMedia(image)) throw new Error(t('main.files.choosePicture'))
     fileAccess.check(image)
@@ -811,12 +827,13 @@ export function registerIpc(): void {
     return selector.select(String(tool), image, clicks, Number.isInteger(pick) && Number(pick) >= 0 && Number(pick) < 16 ? Number(pick) : undefined)
   })
   handle('tools:subject', (image: string) => {
+    holdForUpdate()
     if (typeof image !== 'string' || !isAbsolute(image) || !isMedia(image) || !existsSync(image)) throw new Error(t('main.files.choosePicture'))
     fileAccess.check(image)
     // next to the selections of SAM (photo_tools.segment_serve), inside the data folder the pages may read
     const work = selectionsDir(dataDir())
     mkdirSync(work, { recursive: true })
-    return subjectMask(subjectMaskHelper(app.isPackaged, process.resourcesPath, app.getAppPath()), image, join(work, `subject_${randomUUID().slice(0, 16)}.png`), log)
+    return subjectMask(nativeHelper('subject-mask', app.isPackaged, process.resourcesPath, app.getAppPath()), image, join(work, `subject_${randomUUID().slice(0, 16)}.png`), log)
   })
   handle('imports:clearFinished', () => imports.clearFinished())
   handle('imports:list', () => imports.list())
@@ -991,13 +1008,15 @@ export function registerIpc(): void {
     const folder = loraFolder(String(id))
     const cached = cachedInfo(folder)
     if (cached && !refresh && (cached.source !== 'civitai' || infoChecked.has(folder))) return cached
-    infoChecked.add(folder)
     try {
-      return await fetchInfo(folder, async (url, headers) => {
+      const info = await fetchInfo(folder, async (url, headers) => {
         const text = await fetchPage(url, headers, true)
         if (text === undefined) throw new Error(t('main.fetch.loraGone'))
         return text
       }, tokens(), !getSettings().allowExplicit)
+      // only a page that was read counts as read: offline, the next opening asks again
+      infoChecked.add(folder)
+      return info
     } catch (err) {
       if (cached && !refresh) return cached  // offline: what was read before
       throw err
@@ -1045,6 +1064,7 @@ export function registerIpc(): void {
   })
 
   handle('pose:detect', (path: string) => {
+    holdForUpdate()
     // an absolute path can not be taken for an option of the detector
     if (typeof path !== 'string' || !isAbsolute(path) || !/\.(png|jpe?g|webp|bmp)$/i.test(path) || !existsSync(path)) throw new Error(t('main.files.choosePicture'))
     fileAccess.check(path)
@@ -1078,6 +1098,7 @@ export function registerIpc(): void {
   })
 
   handle('restore:faces', (path: string) => {
+    holdForUpdate()
     if (typeof path !== 'string' || !isAbsolute(path) || !/\.(png|jpe?g|webp|bmp|tiff?|heic)$/i.test(path) || !existsSync(path)) throw new Error(t('main.files.choosePicture'))
     fileAccess.check(path)
     return findFaces(engineCommand('diffusers', ['find_faces', path]), engineEnv())
@@ -1115,6 +1136,77 @@ export function registerIpc(): void {
   handle('scans:openFolder', async () => {
     mkdirSync(scanExportDir(), { recursive: true })
     await shell.openPath(scanExportDir())
+  })
+
+  // Develop page: RAW/HEIC photos through the native develop helper; settings live in the data folder, never next to the photo
+  const developFile = (path: unknown): string => {
+    if (typeof path !== 'string' || !isAbsolute(path) || !DEVELOP_PHOTO.test(path) || !existsSync(path)) throw new Error(t('main.develop.choosePhoto'))
+    fileAccess.check(path)
+    return path
+  }
+  // RAW and HEIC photos or folders of them (the picture chooser leaves these out); every one granted to the pages
+  handle('develop:choose', async () => {
+    if (!win) return []
+    const res = await dialog.showOpenDialog(win, { properties: ['openFile', 'openDirectory', 'multiSelections'],
+      filters: [{ name: t('main.dialogs.photos'), extensions: DEVELOP_EXT }] })
+    if (res.canceled) return []
+    const out: string[] = []
+    for (const p of res.filePaths) {
+      if (statSync(p, { throwIfNoEntry: false })?.isDirectory()) {
+        fileAccess.grantFolder(p)
+        out.push(...readdirSync(p).filter((f) => DEVELOP_PHOTO.test(f) && !f.startsWith('.')).sort().slice(0, 500).map((f) => join(p, f)))
+      } else if (DEVELOP_PHOTO.test(p)) {
+        fileAccess.grantFile(p)
+        out.push(p)
+      }
+    }
+    return [...new Set(out)]
+  })
+  handle('develop:info', (path: unknown) => developer().info(developFile(path)))
+  handle('develop:auto', (path: unknown) => developer().auto(developFile(path)))
+  handle('develop:preview', async (path: unknown, settings: unknown) => {
+    // no grant: the data folder is a fileAccess root, and a grant per slider move would flood granted-files.json
+    return (await developer().preview(developFile(path), cleanSettings(settings), 2000)).out
+  })
+  handle('develop:settings', (path: unknown) => loadSettings(dataDir(), developFile(path)))
+  handle('develop:save', (path: unknown, settings: unknown) => saveSettings(dataDir(), developFile(path), cleanSettings(settings)))
+  handle('develop:presets', () => loadPresets(dataDir()))
+  const presetName = (name: unknown): string => {
+    if (typeof name !== 'string' || !name.trim()) throw new Error(t('main.develop.presetName'))
+    return name.trim().slice(0, 60)
+  }
+  handle('develop:savePreset', (name: unknown, settings: unknown) => savePreset(dataDir(), presetName(name), cleanSettings(settings)))
+  handle('develop:removePreset', (name: unknown) => removePreset(dataDir(), presetName(name)))
+  handle('develop:export', async (items: unknown, options: unknown) => {
+    holdForUpdate()
+    if (developing) throw new Error(t('main.develop.busy'))
+    if (!Array.isArray(items) || !items.length) throw new Error(t('main.develop.choosePhoto'))
+    const o = (options ?? {}) as { format?: unknown }
+    const checked = items.map((it: { path?: unknown; settings?: unknown }) => ({ path: developFile(it?.path), settings: cleanSettings(it?.settings) }))
+    const run = { stopped: false }
+    developing = run
+    try {
+      const results = await exportPhotos(developer(), checked, {
+        dir: scanExportDir(),
+        format: o.format === 'tiff16' ? 'tiff16' : 'jpeg',
+        // pictures being generated need the machine more: the export waits for them
+        busy: () => queue.snapshot().some((j) => j.state === 'waiting' || j.state === 'running'),
+        onProgress: (done, total, waiting) => send('develop:progress', done, total, waiting),
+        stopped: () => run.stopped,
+      })
+      fileAccess.grantFiles(results.flatMap((r) => (r.out ? [r.out] : [])))
+      return results
+    } finally {
+      developing = undefined
+    }
+  })
+  handle('develop:stop', () => {
+    if (developing) developing.stopped = true
+    developHelper?.stop()
+  })
+  // the page is left: end the helper, so the decoded photo and Core Image's caches go with it; never during an export
+  handle('develop:close', () => {
+    if (!developing) developHelper?.stop()
   })
 
   handle('splash:state', () => splashState())
@@ -1188,6 +1280,7 @@ export function shutdown(): void {
   clearInterval(updateWaiting)
   updateWaiting = undefined
   exporting?.kill()
+  developHelper?.stop()
   monitor.stop()
   trainer.stop()
   imports.cancelAll()

@@ -26,14 +26,20 @@ export function checkPhotos(photos: unknown): ScanPhoto[] {
   })
 }
 
-/** A restored photo copied into the export folder as "<name> – <word>.png" ((2), (3) … when taken); the copy's path. */
+/** "<stem>.<ext>" in dir, or "<stem> (2).<ext>", (3) … : the first name where neither the file nor its "<file>.part"
+ *  (a write in progress) exists. ext without the dot. */
+export function uniqueName(dir: string, stem: string, ext: string): string {
+  for (let n = 1; ; n++) {
+    const target = join(dir, n === 1 ? `${stem}.${ext}` : `${stem} (${n}).${ext}`)
+    if (!existsSync(target) && !existsSync(`${target}.part`)) return target
+  }
+}
+
+/** A restored photo copied into the export folder as "<name> \u2013 <word>.png" ((2), (3) … when taken); the copy's path. */
 export function exportCopy(result: string, name: string, dir: string, word: string): string {
   mkdirSync(dir, { recursive: true })
   const stem = `${basename(name)} \u2013 ${word}`
-  for (let n = 1; ; n++) {
-    const target = join(dir, n === 1 ? `${stem}.png` : `${stem} (${n}).png`)
-    if (existsSync(target)) continue
-    copyFileSync(result, target, constants.COPYFILE_EXCL)
-    return target
-  }
+  const target = uniqueName(dir, stem, 'png')
+  copyFileSync(result, target, constants.COPYFILE_EXCL)
+  return target
 }

@@ -80,7 +80,7 @@ export default {
     where: {
       title: 'What runs where',
       local: 'Everything is computed on this Mac. Prompts, pictures and videos are not sent anywhere.',
-      network: 'The network is used for downloads only: the runtimes (Python packages, ComfyUI), the models and LoRAs with their descriptions and preview pictures (Hugging Face, Civitai, with the access tokens stored in Settings), and the helper models (control, pose and depth detection, upscaling, content filter). Once a day, if Settings → Privacy allows it, the public version lists of the app (GitHub) and of the runtimes are read for updates.',
+      network: 'The network is used for downloads only: the runtimes (Python packages, ComfyUI), the models and LoRAs with their descriptions and preview pictures (Hugging Face, Civitai, with the access tokens stored in Settings), and the helper models (control, pose and depth detection, upscaling, content filter). If Settings → Privacy allows it, the public version list of the app (GitHub) is read every 15 minutes and those of the runtimes once a day.',
       runtimesBefore: 'Runtimes: Diffusers (PyTorch on the GPU), MLX (mflux) and ComfyUI. Models and runtimes are not part of the app; they are downloaded when they are needed, into the folders chosen in',
       settingsLink: 'Settings',
       runtimesAfter: '.',
@@ -238,6 +238,7 @@ export default {
       caption: 'a picture description',
       export: 'a model export',
       scans: 'photos being cut out of a scan',
+      develop: 'photos being developed',
     },
   },
   licenses: {

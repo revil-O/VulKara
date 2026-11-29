@@ -91,10 +91,21 @@ describe('the bases LoRAs are made for', () => {
   it('shows a hit as another version and names a second version beside the first', () => {
     const hit: LoraHit = { source: 'civitai', ref: 'r1', page: 'r1', title: 'Film Grain', version: 'v1', triggerWords: ['a'], nsfw: false, installed: false, previewUrl: 'p1' }
     const v2 = withVersion(hit, { id: 2, ref: 'r2', name: 'v2', baseModel: 'SDXL 1.0', fits: true, triggerWords: ['b'], sizeMb: 20 })
-    expect([v2.ref, v2.page, v2.version, v2.triggerWords, v2.sizeMb, v2.previewUrl]).toEqual(['r2', 'r2', 'v2', ['b'], 20, 'p1'])
+    // a version without a picture of its own shows none, not the one of the version shown before
+    expect([v2.ref, v2.page, v2.version, v2.triggerWords, v2.sizeMb, v2.previewUrl]).toEqual(['r2', 'r2', 'v2', ['b'], 20, undefined])
     const have = [lora({ type: 'civitai', ref: 'r1' }, 'Film_Grain')]
     expect(installName(v2, [])).toBe('Film Grain')
     expect(installName(v2, have)).toBe('Film Grain (v2)')
-    expect(installName({ title: 'Film Grain' }, have)).toBe('Film Grain')  // no version to tell them apart: the importer refuses
+  })
+
+  it('never names an install like one that is there or on its way', () => {
+    const have = [lora({ type: 'civitai', ref: 'r1' }, 'Film_Grain')]
+    // no version to tell them apart: a number instead of failing after the download
+    expect(installName({ title: 'Film Grain' }, have)).toBe('Film Grain (2)')
+    // "Title (version)" taken too
+    const both = [...have, lora({ type: 'civitai', ref: 'r2' }, 'Film_Grain_v2')]
+    expect(installName({ title: 'Film Grain', version: 'v2' }, both)).toBe('Film Grain (v2) (2)')
+    // an import already queued under the title counts like an installed one
+    expect(installName({ title: 'Film Grain', version: 'v2' }, [], 'lora', ['Film Grain'])).toBe('Film Grain (v2)')
   })
 })

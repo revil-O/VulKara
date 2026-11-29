@@ -64,7 +64,7 @@ if (!skipChecks) {
 }
 step('notices of the bundled packages', 'node', ['tools/gen_notices.mjs'])
 step('build', bin('electron-vite'), ['build'])
-step('Apple Vision helper (Select subject)', 'npm', ['run', 'native'])
+step('native helpers (Select subject, Develop)', 'npm', ['run', 'native'])
 // only what a release made: dist/dev holds the bundle that `npm run start:app` runs from
 for (const f of existsSync(DIST) ? readdirSync(DIST) : []) if (f !== 'dev') rmSync(join(DIST, f), { recursive: true, force: true })
 step('app bundle', bin('electron-builder'), ['--config', 'electron-builder.config.cjs', '--mac', 'dir', `--${ARCH}`, '--publish', 'never'])
@@ -73,10 +73,10 @@ const id = identity()
 console.log(`\n▸ signing with ${id}`)
 await signAsync({
   app: APP, platform: 'darwin', type: 'distribution', identity: id, identityValidation: false,
-  // the Apple Vision helper runs no JavaScript: hardened runtime without the JIT exception (entitlements: [] signs with
-  // an empty set; left out, osx-sign would give it its own defaults with camera, microphone and more); timestamped
-  // like every file (osx-sign adds --timestamp)
-  optionsForFile: (file) => file.endsWith(join('Resources', 'native', 'subject-mask'))
+  // the native helpers (Apple Vision, Core Image) run no JavaScript: hardened runtime without the JIT exception
+  // (entitlements: [] signs with an empty set; left out, osx-sign would give them its own defaults with camera,
+  // microphone and more); timestamped like every file (osx-sign adds --timestamp)
+  optionsForFile: (file) => ['subject-mask', 'develop'].some((n) => file.endsWith(join('Resources', 'native', n)))
     ? { hardenedRuntime: true, entitlements: [] }
     : { hardenedRuntime: true, entitlements: ENTITLEMENTS },
 })

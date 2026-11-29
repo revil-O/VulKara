@@ -13,6 +13,7 @@ export default {
   upscale: 'Upscale',
   restore: 'Restore',
   scans: 'Scans',
+  develop: 'Develop',
   pose: 'Pose',
   lora: 'LoRA',
   training: 'Training',

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Oliver Schmidt
 // The interface between the pages and the main process (preload: window.vk).
 
+import type { DevelopSettings } from './develop'
 import type { Asset, HistoryEntry, Job } from './types'
 import type { FolderKey, Settings } from './settings'
 import type { Language } from './i18n'
@@ -74,7 +75,7 @@ export interface AppUpdateState {
 
 /** What runs in VulKara when an update should start: it waits for it, or stops it (a runtime install excepted). */
 export interface UpdateWork {
-  kind: 'jobs' | 'imports' | 'training' | 'runtime' | 'caption' | 'export' | 'scans'
+  kind: 'jobs' | 'imports' | 'training' | 'runtime' | 'caption' | 'export' | 'scans' | 'develop'
   count: number
 }
 
@@ -727,6 +728,28 @@ export interface VulkaraApi {
     cut(path: string, photos: ScanPhoto[], word: string): Promise<string[]>
     /** the export folder in the Finder */
     openFolder(): Promise<void>
+  }
+  develop: {
+    /** RAW and HEIC photos or folders of them, chosen in a dialog; every one granted to the pages */
+    choose(): Promise<string[]>
+    /** what the helper knows of the photo (size, camera, ...) */
+    info(path: string): Promise<Record<string, any>>
+    /** vk-file path of a fresh preview with these settings */
+    preview(path: string, settings: DevelopSettings): Promise<string>
+    /** automatic settings the helper suggests */
+    auto(path: string): Promise<Record<string, any>>
+    /** the saved settings of this unchanged photo */
+    settings(path: string): Promise<DevelopSettings | undefined>
+    save(path: string, settings: DevelopSettings): Promise<void>
+    presets(): Promise<Record<string, DevelopSettings>>
+    savePreset(name: string, settings: DevelopSettings): Promise<void>
+    removePreset(name: string): Promise<void>
+    /** into the Scans export folder; one result per photo (out or error), fewer when stopped */
+    export(items: { path: string; settings: DevelopSettings }[], options: { format: 'jpeg' | 'tiff16' }): Promise<{ path: string; out?: string; error?: string }[]>
+    stop(): Promise<void>
+    /** the page is left: the helper ends (not during an export), its decoded photo and caches with it */
+    close(): Promise<void>
+    onProgress(fn: (done: number, total: number, waiting: boolean) => void): () => void
   }
   pose: {
     detect(path: string): Promise<DetectedPose>

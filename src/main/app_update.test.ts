@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { AppUpdater, LATEST_URL, attachDmg, detachDmg, parseLatest, replaceableBundle, type Release } from './app_update'
+import { AppUpdater, LATEST_URL, appCheckDue, attachDmg, detachDmg, parseLatest, replaceableBundle, type Release } from './app_update'
 
 const DMG = 'https://github.com/revil-O/VulKara/releases/download/v0.7.7/VulKara-0.7.7-arm64.dmg'
 const latest = (over: Record<string, unknown> = {}, asset: Record<string, unknown> = {}): unknown => ({
@@ -36,6 +36,19 @@ describe('parseLatest', () => {
   })
 })
 
+describe('appCheckDue', () => {
+  const min = 60_000
+  it('looks every 15 minutes, never while pictures are made', () => {
+    expect(appCheckDue(undefined, false, 0, false)).toBe(true)
+    expect(appCheckDue(1000, false, 1000 + 14 * min, false)).toBe(false)
+    expect(appCheckDue(1000, false, 1000 + 15 * min, false)).toBe(true)
+    expect(appCheckDue(1000, false, 1000 + 60 * min, true)).toBe(false)
+  })
+  it('retries a failed look within the same 15 minutes', () => {
+    expect(appCheckDue(1000, true, 1000 + 15 * min, false)).toBe(true)
+  })
+})
+
 describe('replaceableBundle', () => {
   it('replaces only an installed, writable app', () => {
     expect(replaceableBundle('/x/node_modules/electron/dist/Electron', false).reason).toBe('notPackaged')
@@ -63,6 +76,22 @@ describe('AppUpdater', () => {
     expect(asked).toEqual([LATEST_URL])
     expect(s).toMatchObject({ current: '0.7.6', available: '0.7.7', checking: false })
     expect(s.checkedAt).toBeGreaterThan(0)
+  })
+
+  it('asks again with the ETag and keeps the release when GitHub answers "not modified"', async () => {
+    const sent: (string | null)[] = []
+    let calls = 0
+    const u = new AppUpdater({
+      current: '0.7.6', exe: '/x', packaged: false, pid: 1, args: [], changed: () => undefined,
+      fetcher: async (_url, init) => {
+        sent.push(new Headers(init?.headers).get('If-None-Match'))
+        return ++calls === 1 ? new Response(JSON.stringify(latest()), { headers: { ETag: '"abc"' } }) : new Response(null, { status: 304 })
+      },
+    })
+    await u.check()
+    const s = await u.check()
+    expect(sent).toEqual([null, '"abc"'])
+    expect(s).toMatchObject({ available: '0.7.7', checkError: undefined })
   })
 
   it('keeps a failed check as its reason', async () => {

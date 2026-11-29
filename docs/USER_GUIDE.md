@@ -20,7 +20,7 @@ setting does, and where the app keeps its data.
 7. [AI Canvas](#7-ai-canvas)
 8. [Video](#8-video)
 9. [Upscale](#9-upscale), [Enhance: photo tools](#enhance-photo-tools)
-10. [Restore](#10-restore), [Scans: photos from a flatbed scan](#scans-photos-from-a-flatbed-scan)
+10. [Restore](#10-restore), [Scans: photos from a flatbed scan](#scans-photos-from-a-flatbed-scan), [Develop: RAW and HEIC photos](#develop-raw-and-heic-photos)
 11. [Pose editor](#11-pose-editor)
 12. [Illusion](#12-illusion)
 13. [LoRAs](#13-loras)
@@ -98,7 +98,7 @@ model and refuses a model folder that holds Python files. Use models from source
 
 | Part | What it does |
 | --- | --- |
-| **Navigation rail** (left) | Groups the pages, each group in a tint of its own: *Start*; *Create* (new pictures): Text, Image, Canvas, Video, Illusion; *Edit* (a picture you have): Inpaint, Enhance, Upscale, Restore, Scans; *Tools*: Pose, LoRA, Training; *Library*: Models, History, Favorites, Tips. In a window too low for them, the rail gets wider and shows the groups in two columns. The icons at the bottom open Settings, Logs, Changelog, Licenses and About. |
+| **Navigation rail** (left) | Groups the pages, each group in a tint of its own: *Start*; *Create* (new pictures): Text, Image, Canvas, Video, Illusion; *Edit* (a picture you have): Inpaint, Enhance, Upscale, Restore, Scans, Develop; *Tools*: Pose, LoRA, Training; *Library*: Models, History, Favorites, Tips. In a window too low for them, the rail gets wider and shows the groups in two columns. The icons at the bottom open Settings, Logs, Changelog, Licenses and About. |
 | **Work area** (middle) | The input of the page (prompt, picture, canvas) and, below it, the results of this page. A result whose file was deleted or moved shows as *File missing*; <img src="icons/x.svg" width="14" height="14" alt="×"> removes it from the list. |
 | **Settings panel** (right) | Model, style, size and everything else that shapes the result. |
 | **ⓘ** and **!** | Small orange badges whose text opens when the pointer is on them: **ⓘ** (a ring) is plain information, **!** (filled) tells that the app does something differently from the standard, e.g. values that differ from the model's suggestion or a model that runs streamed from the SSD. |
@@ -656,13 +656,51 @@ lid. A photo split into two frames (a light band across it): remove both and dra
 than about a millimetre apart: draw one frame for each.
 
 **Export all** saves every photo as a PNG named after its scan, e.g. *Album 3 – Photo 1.png*, into the export folder
-(Settings → Folders → *Cut-out scans*, by default `~/VulKara/scans`). The numbers follow the photos' places on the scan,
+(Settings → Folders → *Export folder*, by default `~/VulKara/scans`; Develop uses the same folder). The numbers follow the photos' places on the scan,
 row by row from the top. A 16-bit scan gives 16-bit photos; DPI and colour profile are kept. An existing file is
 never overwritten: the new one gets (2), (3) …
 
 **Restore them** sends all exported photos to Restore as a batch, with **Also into the export folder** switched on:
 each restored photo is copied there as *… – restored.png*, next to the cut-out photo, which stays as it is. Restored
 photos have 8 bits per colour.
+
+### Develop: RAW and HEIC photos
+
+![Develop](screenshots/develop.jpg)
+
+**Develop** (under Scans in the menu) develops RAW photos (DNG, NEF/NRW, CR2/CR3, ARW/SRF/SR2, RAF, RW2, ORF, PEF, SRW,
+3FR, IIQ, ERF, MOS, X3F) and the HEIC/HEIF photos of phones, without touching the originals: the settings of each photo
+are kept in VulKara's data folder, nothing is written next to your photos. It uses Apple's Core Image on the Mac, so
+there is no model and nothing to download. Which cameras work depends on the macOS version (macOS 27.2 knows 917
+camera models); a camera macOS does not know is reported clearly. The page is only in the app, not in the remote web UI.
+
+Drop photos onto the page, or choose files or a whole folder with **Load photos …** (later **Add photos**). Pick a
+photo in the list and change it with the sliders; the preview follows within a fraction of a second.
+
+- **Auto** lets macOS suggest values; they become normal slider values you can change. **Reset** goes back to the
+  camera's own values, crop and turn included.
+- **Light**: *Exposure*, *Contrast*, *Highlights*, *Shadows* and *Recover highlights* (needs macOS 26 or later and a
+  camera that offers it).
+- **Colour**: *Temperature*, *Tint*, *Vibrance*, *Saturation*.
+- **Noise and sharpness**: *Noise (brightness)*, *Noise (colour)*, *Sharpness*, *Detail* and *Moiré*, where the camera
+  offers them. **Lens**: *Lens correction*, only where the photo supports it.
+- **Crop and turn**: a ratio (or *Free*), a quarter turn clockwise, and *Straighten*; the darker part is cut off.
+- **Before / after** compares the photo with the camera's own version.
+- **Presets** keep the sliders under a name (save, apply, delete), never the crop or turn.
+- **Other photos**: **Apply to all** copies this photo's settings to the others (or to the ones you ticked); crop and
+  turn go along only with the box **with crop and turn**.
+
+**Export** saves the photos as JPEG (sRGB, quality 92) or TIFF 16 bit (Display P3) into the export folder (Settings →
+Folders → *Export folder*, the same folder Scans uses). An existing file is never overwritten: the new one gets (2),
+(3) … All photo information from the camera, including the GPS location, is kept in the exported photos. While pictures are being made the export waits (*Waiting until the pictures are done …*) and
+then runs; **Stop** ends it.
+
+**Continue in Restore** and **Continue in Enhance** export first and then open exactly those files there as a batch.
+Restore also writes its results into the export folder (like Scans); Enhance results go to the history as usual.
+
+On a Mac mini M4 with 16 GB the first preview of a 24-megapixel photo takes about 0.3 s, each further change a fraction
+of that, and six photos of 24 to 61 megapixels export in 2.0 s as JPEG or 3.5 s as TIFF 16 bit
+([Measurements](MEASUREMENTS.md)).
 
 ## 11. Pose editor
 
@@ -1162,7 +1200,7 @@ No token is sent and nothing about your files; only the public version lists are
 
 #### App updates
 
-With the same daily check (and **Check for update** on the Changelog page, or **Check for Update…** in the app menu and the menu bar menu, which opens that page and checks at once) VulKara asks GitHub for its newest
+Every 15 minutes, with the same setting and never while pictures are made (and **Check for update** on the Changelog page, or **Check for Update…** in the app menu and the menu bar menu, which opens that page and checks at once) VulKara asks GitHub for its newest
 release. When there is a newer one, a card in the corner says so: **Update and restart** downloads it, checks it
 (the SHA-256 checksum GitHub lists for the file, the version inside, the Developer ID signature of the VulKara releases
 and Gatekeeper) and puts it in place of the app once VulKara has quit; then the new version starts. **What's new** opens
@@ -1271,7 +1309,7 @@ A browser shows only the pages for generating and watching — Text, Image, Vide
 Models, History (view, favourite, delete), Favorites, Tips, Changelog. On **Models** it chooses, finds (*Find models*,
 *Find LoRAs*) and installs models and LoRAs from *Recommended*, Hugging Face and Civitai; adding files of the Mac,
 renaming, exporting and removing stay on the Mac, as do helper models. The other pages that belong on the Mac stay
-there (Settings, Training, Enhance, Upscale, Restore, Scans, Canvas, Hardware, Logs, Licenses, About): a browser cannot change
+there (Settings, Training, Enhance, Upscale, Restore, Scans, Develop, Canvas, Hardware, Logs, Licenses, About): a browser cannot change
 settings, install runtimes, or reach any file on the Mac other than the pictures it is shown. Each device
 keeps its own language, chosen in the browser; the Mac's own language is untouched. In the browser, **Share** opens
 the phone's share sheet (WhatsApp, Signal, Telegram, Threema, Mail …) and **Copy picture** is there as well, both
@@ -1288,8 +1326,8 @@ Prompts, pictures and paths never leave the Mac, and the usage reports of the li
 transformers) are switched off.
 
 What VulKara fetches from the internet, and when: **Hugging Face** and **Civitai** when you find, install or update a
-model, LoRA or helper model (Civitai also for the checksum lookup below, if switched on); **GitHub** for the daily
-update check of the app and its runtimes and for downloads such as uv, ComfyUI and the face models of Restore; **PyPI**
+model, LoRA or helper model (Civitai also for the checksum lookup below, if switched on); **GitHub** for the update
+check of the app (every 15 minutes) and of its runtimes (daily) and for downloads such as uv, ComfyUI and the face models of Restore; **PyPI**
 when a runtime is installed or updated. Each of them sees the Mac's IP address and what is fetched; no prompt, picture
 or path is sent, and VulKara has no telemetry.
 
@@ -1302,8 +1340,9 @@ chosen shows the message *was not given to the app: choose it again*.
   (imported from disk) are looked up on Civitai by their SHA-256: their trigger words, a preview picture and the
   licence on the Licenses page. Only the checksum is sent, but it tells Civitai which files are on this Mac. Off,
   enter the page of such a file on the Licenses page yourself.
+- **Photo information of developed photos** (no setting): all photo information from the camera, including the GPS location, is kept in the exported photos of Develop. Remove it before sharing a photo if it should not travel along. The originals are never changed.
 - **Previews of models and LoRAs** (no setting): at each start VulKara fetches the previews still missing from where the model or LoRA came from (Civitai, or Hugging Face: a picture of the repo or of its model card); no other server is asked, and a source without a picture is not asked again. Pictures from model cards go through the content filter first.
-- **Look for app and runtime updates once a day**: on by default; see [Update check](#update-check) and [App updates](#app-updates). Off, **Check now**
+- **Look for app updates every 15 minutes and runtime updates once a day**: on by default; see [Update check](#update-check) and [App updates](#app-updates). Off, **Check now**
   still asks when you want.
 - **Prompt cache**: prompts encoded before are kept on this Mac (at most 2 GB, the least recently used go first), so
   a prompt used again needs no text encoder, also after a restart (Diffusers, and MLX models that load their text

@@ -303,6 +303,15 @@ async function getJson(fetcher: FetchLike, url: string): Promise<{ body: unknown
 const cache = new Map<string, { at: number; page: LoraSearchPage }>()
 /** preview addresses handed out, with whether their picture is adult content: only these are fetched */
 const issued = new Map<string, boolean>()
+/** the newest addresses kept: a session of searches would otherwise grow the list without end */
+export const ISSUED_MAX = 5000
+
+/** Hands out a preview address (only those are fetched), forgetting the oldest beyond ISSUED_MAX. */
+export function rememberPreview(url: string, explicit: boolean): void {
+  issued.delete(url)
+  issued.set(url, explicit)
+  if (issued.size > ISSUED_MAX) issued.delete(issued.keys().next().value!)
+}
 
 export function clearSearchCache(): void {
   cache.clear()
@@ -348,9 +357,9 @@ export async function searchLoras(req: LoraSearchRequest, opts: { fetcher: Fetch
   // installed may have changed since the answer was kept
   const hits = page.hits.map((h) => ({ ...h, installed: isInstalled(h, opts.assets, kind) }))
   for (const h of hits) {
-    if (h.previewUrl) issued.set(h.previewUrl, !!h.previewExplicit)
+    if (h.previewUrl) rememberPreview(h.previewUrl, !!h.previewExplicit)
     // the other Civitai versions' pictures, shown when one is picked on the card
-    for (const v of h.versions ?? []) if (v.previewUrl) issued.set(v.previewUrl, !!v.previewExplicit)
+    for (const v of h.versions ?? []) if (v.previewUrl) rememberPreview(v.previewUrl, !!v.previewExplicit)
   }
   return { hits, cursor: page.cursor }
 }

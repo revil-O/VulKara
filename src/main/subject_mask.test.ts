@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pruneSelections, selectionsDir, subjectMask, subjectMaskHelper } from './subject_mask'
+import { pruneSelections, selectionsDir, subjectMask, nativeHelper } from './subject_mask'
 
 // stand-ins for the Swift helper: shell scripts that exit as it does
 const dir = mkdtempSync(join(tmpdir(), 'vk-subject-'))
@@ -67,7 +67,7 @@ describe('select subject (Apple Vision helper)', () => {
   })
 
   it('finds the helper in the app bundle, and the built one in development', () => {
-    expect(subjectMaskHelper(true, '/App/Contents/Resources', '/x')).toBe('/App/Contents/Resources/native/subject-mask')
-    expect(subjectMaskHelper(false, '/r', '/src/vulkara')).toBe('/src/vulkara/out/native/subject-mask')
+    expect(nativeHelper('subject-mask', true, '/App/Contents/Resources', '/x')).toBe('/App/Contents/Resources/native/subject-mask')
+    expect(nativeHelper('subject-mask', false, '/r', '/src/vulkara')).toBe('/src/vulkara/out/native/subject-mask')
   })
 })

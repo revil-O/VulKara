@@ -1,0 +1,807 @@
+<!-- SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0 · Copyright (C) 2026 Oliver Schmidt -->
+<script setup lang="ts">
+// Develop: RAW and HEIC photos developed without touching them. The native helper (native/develop.swift) holds the
+// photo shown and makes small previews; the settings of each photo live in the data folder (src/main/develop_store.ts),
+// saved a moment after the last change. Exports go into the export folder of the settings, one after another, and
+// wait while pictures are being generated.
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { Aperture, Check, Columns2, Crop as CropIcon, FolderOpen, Images, Plus, RotateCcw, RotateCw, Sparkles, Square, Trash2, WandSparkles } from '@lucide/vue'
+import PageFrame from '../components/PageFrame.vue'
+import HintBadge from '../components/HintBadge.vue'
+import CompareSlider from '../components/CompareSlider.vue'
+import DevelopControls from '../components/DevelopControls.vue'
+import { useSettingsStore } from '../stores/settings'
+import { cleanError } from '../stores/runtimes'
+import { useRouter } from 'vue-router'
+import { useHandoffStore } from '../stores/handoff'
+import { num, t } from '../i18n'
+import { DEFAULT_SETTINGS, DEVELOP_PHOTO, applyTo, type DevelopSettings } from '@shared/develop'
+import { FULL, RATIOS, cropForRatio, dragCrop, handoffFor, isFull, partsRatio, type Can, type Crop, type Ratio } from '../util/develop_ui'
+
+interface Info {
+  raw: boolean
+  supported: boolean
+  reason?: string
+  camera?: string
+  lens?: string
+  width: number
+  height: number
+  defaults: Record<string, unknown>
+  can: Can
+}
+
+interface Photo {
+  path: string
+  settings: DevelopSettings
+  marked: boolean
+  info?: Info
+  error?: string
+  /** the last preview, as the photo's picture in the list (RAW and HEIC can not be shown directly) */
+  thumb?: string
+}
+
+const MAX_PHOTOS = 500
+const settingsStore = useSettingsStore()
+const handoff = useHandoffStore()
+const router = useRouter()
+const photos = ref<Photo[]>([])
+const chosen = ref(0)
+const over = ref(false)
+const previewUrl = ref('')
+const beforeUrl = ref('')
+const comparing = ref(false)
+const cropping = ref(false)
+const frame = ref<Crop>({ ...FULL })
+const ratio = ref<Ratio>('free')
+const natural = ref<[number, number]>([0, 0])
+const presets = ref<Record<string, DevelopSettings>>({})
+const presetChoice = ref('')
+const newPreset = ref('')
+const withGeometry = ref(false)
+const format = ref<'jpeg' | 'tiff16'>('jpeg')
+const exporting = ref(false)
+const progress = ref({ done: 0, total: 0, waiting: false })
+const exported = ref<string[]>([])
+const note = ref('')
+const error = ref('')
+
+const current = computed<Photo | undefined>(() => photos.value[chosen.value])
+const marked = computed(() => photos.value.filter((p) => p.marked))
+// applying and exporting work on the ticked photos, or on all when none is ticked
+const targets = computed(() => (marked.value.length ? marked.value : photos.value))
+const folder = computed(() => settingsStore.values.scanExportDir || '~/VulKara/scans')
+const name = (p: string): string => p.split('/').pop() ?? p
+const url = (p: string): string => window.vk.files.url(p)
+// Vue's proxies do not pass through IPC; this also drops unset optional fields
+const plain = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+
+/** Adds photos (no doubles), by name, with the settings saved for each before. */
+async function add(paths: string[]): Promise<void> {
+  const known = new Set(photos.value.map((p) => p.path))
+  const fresh = [...new Set(paths)].filter((p) => DEVELOP_PHOTO.test(p) && !known.has(p))
+    .sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true })).slice(0, MAX_PHOTOS - photos.value.length)
+  const first = !photos.value.length
+  for (const path of fresh) {
+    const saved = await window.vk.develop.settings(path).catch(() => undefined)
+    photos.value.push({ path, settings: saved ?? { ...DEFAULT_SETTINGS }, marked: false })
+  }
+  if (first && photos.value.length) await select(0)
+}
+
+async function choose(): Promise<void> {
+  await add(await window.vk.develop.choose())
+}
+
+function drop(event: DragEvent): void {
+  over.value = false
+  void add([...(event.dataTransfer?.files ?? [])].map((f) => window.vk.files.pathOf(f)).filter(Boolean))
+}
+
+async function select(i: number): Promise<void> {
+  if (cropping.value) finishCrop()
+  flushSave()
+  chosen.value = i
+  const p = current.value
+  if (!p) return
+  previewUrl.value = p.thumb ?? ''
+  beforeUrl.value = ''
+  beforeKey = ''
+  if (!p.info) {
+    try {
+      p.info = (await window.vk.develop.info(p.path)) as Info
+      p.error = undefined
+    } catch (err) {
+      p.error = cleanError(err)
+    }
+  }
+  if (current.value === p && p.info?.supported) void runPreview()
+}
+
+function removePhoto(i: number): void {
+  if (i === chosen.value) cropping.value = false
+  flushSave()
+  photos.value.splice(i, 1)
+  if (!photos.value.length) {
+    previewUrl.value = ''
+    void window.vk.develop.close()
+    return
+  }
+  if (i < chosen.value) chosen.value--
+  else if (i === chosen.value) void select(Math.min(i, photos.value.length - 1))
+}
+
+// ---- previews: 120 ms after the last change, one at a time, the newest settings win
+let previewTimer: ReturnType<typeof setTimeout> | undefined
+let previewBusy = false
+let previewAgain = false
+let beforeKey = ''
+// false while the page is left (KeepAlive keeps it): no preview may start the helper again
+let shown = true
+
+function schedulePreview(): void {
+  clearTimeout(previewTimer)
+  previewTimer = setTimeout(() => void runPreview(), 120)
+}
+
+async function runPreview(): Promise<void> {
+  if (previewBusy) {
+    previewAgain = true
+    return
+  }
+  const p = current.value
+  if (!shown || !p?.info?.supported) return
+  previewBusy = true
+  try {
+    // while cropping, the helper shows the whole picture and the frame is drawn over it
+    const whole = cropping.value
+    const s = plain(whole ? { ...p.settings, crop: undefined } : p.settings)
+    const out = await window.vk.develop.preview(p.path, s)
+    // the photo keeps its picture in the list even when another one was opened meanwhile
+    if (!whole) p.thumb = url(out)
+    if (current.value === p) previewUrl.value = url(out)
+    if (comparing.value && !cropping.value && current.value === p) await runBefore(p)
+    error.value = ''
+  } catch (err) {
+    error.value = cleanError(err)
+  } finally {
+    previewBusy = false
+    if (previewAgain) {
+      previewAgain = false
+      void runPreview()
+    }
+  }
+}
+
+/** "Before": the camera's own values with the same crop and turn, so both pictures line up; made again only when those change. */
+async function runBefore(p: Photo): Promise<void> {
+  const geometry = { crop: p.settings.crop, rotate: p.settings.rotate, straighten: p.settings.straighten }
+  const key = JSON.stringify([p.path, geometry])
+  if (key === beforeKey && beforeUrl.value) return
+  const out = await window.vk.develop.preview(p.path, plain({ ...DEFAULT_SETTINGS, ...geometry }))
+  if (current.value === p) {
+    beforeUrl.value = url(out)
+    beforeKey = key
+  }
+}
+
+function toggleCompare(): void {
+  comparing.value = !comparing.value
+  if (comparing.value) schedulePreview()
+}
+
+// ---- saving: 500 ms after the last change; switching photos or leaving the page saves at once
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+let pendingSave: Photo | undefined
+
+function scheduleSave(p: Photo): void {
+  if (pendingSave && pendingSave !== p) flushSave()
+  pendingSave = p
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(flushSave, 500)
+}
+
+function flushSave(): void {
+  clearTimeout(saveTimer)
+  const p = pendingSave
+  pendingSave = undefined
+  if (p) window.vk.develop.save(p.path, plain(p.settings)).catch((err) => (error.value = cleanError(err)))
+}
+
+watch(
+  () => [current.value?.path, JSON.stringify(current.value?.settings)] as const,
+  ([path], [old]) => {
+    // a new photo was chosen: select() makes its preview, nothing changed to save
+    if (!path || path !== old || !current.value) return
+    scheduleSave(current.value)
+    schedulePreview()
+  },
+)
+
+// ---- tools of the photo
+function reset(): void {
+  if (current.value) current.value.settings = { ...DEFAULT_SETTINGS }
+  frame.value = { ...FULL }
+}
+
+async function auto(): Promise<void> {
+  const p = current.value
+  if (!p) return
+  try {
+    const r = await window.vk.develop.auto(p.path)
+    p.settings = { ...p.settings, ...(r.settings as Partial<DevelopSettings>), preset: undefined }
+    scheduleSave(p)  // the watch misses it when another photo was opened meanwhile
+  } catch (err) {
+    error.value = cleanError(err)
+  }
+}
+
+function startCrop(): void {
+  const p = current.value
+  if (!p) return
+  comparing.value = false
+  frame.value = { ...(p.settings.crop ?? FULL) }
+  ratio.value = 'free'
+  cropping.value = true
+  schedulePreview()
+}
+
+function finishCrop(): void {
+  const p = current.value
+  cropping.value = false
+  if (!p) return
+  p.settings.crop = isFull(frame.value) ? undefined : { ...frame.value }
+  scheduleSave(p)
+  schedulePreview()
+}
+
+function turn(): void {
+  const p = current.value
+  if (!p) return
+  // the frame belongs to the picture before the turn
+  p.settings.rotate = ((p.settings.rotate + 90) % 360) as DevelopSettings['rotate']
+  p.settings.crop = undefined
+  frame.value = { ...FULL }
+  ratio.value = 'free'
+}
+
+function pickRatio(): void {
+  frame.value = cropForRatio(ratio.value, ...natural.value)
+}
+
+function loaded(event: Event): void {
+  const img = event.target as HTMLImageElement
+  natural.value = [img.naturalWidth, img.naturalHeight]
+}
+
+// dragging the frame or a corner; the pointer is held by the picture so it can leave the frame
+const picture = ref<HTMLElement>()
+let drag: { handle: 'move' | 'nw' | 'ne' | 'sw' | 'se'; x: number; y: number; start: Crop } | undefined
+const HANDLES = ['nw', 'ne', 'sw', 'se'] as const
+
+function down(event: PointerEvent, handle: 'move' | 'nw' | 'ne' | 'sw' | 'se'): void {
+  if (event.button !== 0 || !picture.value) return
+  picture.value.setPointerCapture(event.pointerId)
+  drag = { handle, x: event.clientX, y: event.clientY, start: { ...frame.value } }
+}
+
+function move(event: PointerEvent): void {
+  const r = picture.value?.getBoundingClientRect()
+  if (!drag || !r?.width || !r.height) return
+  frame.value = dragCrop(drag.start, drag.handle, (event.clientX - drag.x) / r.width, (event.clientY - drag.y) / r.height,
+    partsRatio(ratio.value, ...natural.value))
+}
+
+const endDrag = (): void => {
+  drag = undefined
+}
+
+const frameStyle = computed(() => ({
+  left: `${frame.value.x * 100}%`, top: `${frame.value.y * 100}%`, width: `${frame.value.w * 100}%`, height: `${frame.value.h * 100}%`,
+}))
+
+// ---- presets and the other photos
+async function loadPresets(): Promise<void> {
+  presets.value = await window.vk.develop.presets().catch(() => ({}))
+}
+
+function applyPreset(): void {
+  const p = current.value, preset = presets.value[presetChoice.value]
+  if (p && preset) p.settings = { ...applyTo(preset, p.settings, false), preset: presetChoice.value }
+}
+
+async function savePreset(): Promise<void> {
+  const p = current.value, label = newPreset.value.trim()
+  if (!p || !label) return
+  try {
+    await window.vk.develop.savePreset(label, plain({ ...p.settings, preset: label }))
+    await loadPresets()
+    presetChoice.value = label
+    newPreset.value = ''
+    p.settings.preset = label
+    scheduleSave(p)
+  } catch (err) {
+    error.value = cleanError(err)
+  }
+}
+
+async function removePreset(): Promise<void> {
+  if (!presetChoice.value) return
+  try {
+    await window.vk.develop.removePreset(presetChoice.value)
+    presetChoice.value = ''
+    await loadPresets()
+  } catch (err) {
+    error.value = cleanError(err)
+  }
+}
+
+const others = computed(() => targets.value.filter((p) => p !== current.value))
+
+async function applyToOthers(): Promise<void> {
+  const src = current.value
+  if (!src) return
+  const list = others.value
+  try {
+    for (const p of list) {
+      p.settings = applyTo(plain(src.settings), p.settings, withGeometry.value)
+      await window.vk.develop.save(p.path, plain(p.settings))
+    }
+    note.value = t('develop.applied', { n: list.length })
+  } catch (err) {
+    error.value = cleanError(err)
+  }
+}
+
+// ---- export into the export folder
+const exportable = computed(() => targets.value.filter((p) => p.info?.supported !== false))
+
+async function exportPhotos(): Promise<string[]> {
+  if (exporting.value || !exportable.value.length) return []
+  if (cropping.value) finishCrop()
+  flushSave()
+  const list = exportable.value
+  exporting.value = true
+  progress.value = { done: 0, total: list.length, waiting: false }
+  error.value = ''
+  note.value = ''
+  exported.value = []
+  try {
+    const results = await window.vk.develop.export(list.map((p) => ({ path: p.path, settings: plain(p.settings) })), { format: format.value })
+    exported.value = results.flatMap((r) => (r.out ? [r.out] : []))
+    error.value = results.filter((r) => r.error).map((r) => `${name(r.path)}: ${r.error}`).join(' · ')
+  } catch (err) {
+    error.value = cleanError(err)
+  } finally {
+    exporting.value = false
+  }
+  return exported.value
+}
+
+/** Export first (it waits for running pictures), then hand exactly the saved photos on; none saved: stay and show why. */
+async function goOn(page: 'restore' | 'enhance'): Promise<void> {
+  const saved = await exportPhotos()
+  if (!saved.length) return
+  handoff.send(page, handoffFor(page, [...saved]))
+  void router.push({ path: `/${page}`, query: { t: Date.now() } })
+}
+
+const stop = (): Promise<void> => window.vk.develop.stop()
+const openFolder = (): Promise<void> => window.vk.scans.openFolder()
+
+let offProgress: (() => void) | undefined
+onMounted(() => {
+  void settingsStore.load()
+  void loadPresets()
+  offProgress = window.vk.develop.onProgress((done, total, waiting) => (progress.value = { done, total, waiting }))
+})
+
+// KeepAlive keeps the page when it is left: deactivated (also on unmount) ends the helper and its memory,
+// activated (also on the first mount) shows the photo again
+onDeactivated(() => {
+  shown = false
+  if (cropping.value) finishCrop()
+  flushSave()
+  clearTimeout(previewTimer)
+  void window.vk.develop.close()
+})
+
+onActivated(() => {
+  shown = true
+  if (current.value?.info?.supported) schedulePreview()
+})
+
+onBeforeUnmount(() => offProgress?.())
+</script>
+
+<template>
+  <PageFrame :title="t('develop.title')" :subtitle="t('develop.subtitle')">
+    <div class="page-grid">
+      <div
+        v-if="!photos.length" class="empty card" :class="{ over }"
+        @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="drop"
+      >
+        <Aperture :size="28" />
+        <p>{{ t('develop.empty') }}</p>
+        <button class="btn primary" @click="choose"><Images :size="14" /> {{ t('develop.load') }}</button>
+      </div>
+
+      <div v-else class="work" @dragover.prevent @drop.prevent="drop">
+        <ul class="list card">
+          <li v-for="(p, i) in photos" :key="p.path" :class="{ on: i === chosen }" @click="select(i)">
+            <input v-model="p.marked" type="checkbox" :aria-label="t('develop.mark')" @click.stop />
+            <img v-if="p.thumb" :src="p.thumb" alt="" />
+            <span v-else class="thumb"><Aperture :size="16" /></span>
+            <span class="file">{{ name(p.path) }}</span>
+            <button class="btn small ghost" :aria-label="t('develop.remove')" :disabled="exporting" @click.stop="removePhoto(i)"><Trash2 :size="12" /></button>
+          </li>
+          <li class="more"><button class="btn small" @click="choose"><Plus :size="12" /> {{ t('develop.more') }}</button></li>
+        </ul>
+
+        <div v-if="current" class="view">
+          <p v-if="current.error" class="error selectable">{{ t('develop.failed') }}: {{ current.error }}</p>
+          <p v-else-if="!current.info" class="dim">{{ t('develop.loading') }}</p>
+          <div v-else-if="!current.info.supported" class="card unsupported">
+            <b>{{ t('develop.unsupported') }}</b>
+            <small class="dim selectable">{{ current.info.reason }}</small>
+          </div>
+          <template v-else>
+            <div class="tools">
+              <template v-if="!cropping">
+                <button class="btn small" @click="startCrop"><CropIcon :size="12" /> {{ t('develop.crop') }}</button>
+                <button class="btn small" :class="{ on: comparing }" @click="toggleCompare"><Columns2 :size="12" /> {{ t('develop.compare') }}</button>
+                <span class="dim selectable info">
+                  {{ [current.info.camera, current.info.lens, t('develop.photoSize', { w: current.info.width, h: current.info.height })].filter(Boolean).join(' · ') }}
+                </span>
+              </template>
+              <template v-else>
+                <label class="inline">
+                  {{ t('develop.ratio') }}
+                  <select v-model="ratio" class="entry" @change="pickRatio">
+                    <option v-for="r in RATIOS" :key="r" :value="r">{{ r === 'free' ? t('develop.ratioFree') : r }}</option>
+                  </select>
+                </label>
+                <button class="btn small" :aria-label="t('develop.turn')" @click="turn"><RotateCw :size="12" /></button>
+                <label class="inline">
+                  {{ t('develop.straighten') }}
+                  <input v-model.number="current.settings.straighten" type="range" min="-45" max="45" step="0.1" />
+                  <b>{{ num(current.settings.straighten, 1) }}°</b>
+                </label>
+                <HintBadge :text="t('develop.cropHint')" />
+                <span class="grow" />
+                <button class="btn small primary" @click="finishCrop"><Check :size="12" /> {{ t('develop.cropDone') }}</button>
+              </template>
+            </div>
+            <div class="stage">
+              <CompareSlider
+                v-if="comparing && !cropping && beforeUrl && previewUrl" class="shown" :before="beforeUrl" :after="previewUrl"
+                :before-label="t('develop.before')" :after-label="t('develop.after')"
+              />
+              <div
+                v-else-if="previewUrl" ref="picture" class="picture" :class="{ cropping }"
+                @pointermove="move" @pointerup="endDrag" @pointercancel="endDrag"
+              >
+                <img :src="previewUrl" alt="" draggable="false" @load="loaded" />
+                <div v-if="cropping" class="frame" :style="frameStyle" @pointerdown="down($event, 'move')">
+                  <span v-for="h in HANDLES" :key="h" class="handle" :class="h" @pointerdown.stop="down($event, h)" />
+                </div>
+              </div>
+              <p v-else class="dim">{{ t('develop.loading') }}</p>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div v-if="photos.length" class="send">
+        <template v-if="exporting">
+          <span class="dim">{{ progress.waiting ? t('develop.waiting') : t('develop.exporting', { done: progress.done, total: progress.total }) }}</span>
+          <span class="grow" />
+          <button class="btn" @click="stop"><Square :size="11" /> {{ t('develop.stop') }}</button>
+        </template>
+        <template v-else>
+          <span v-if="error" class="error selectable">{{ error }}</span>
+          <span v-else-if="exported.length" class="dim">{{ t('develop.done', { n: exported.length }) }}</span>
+          <span v-else-if="note" class="dim">{{ note }}</span>
+          <span v-else class="dim">{{ t('develop.ready', { n: exportable.length }) }}</span>
+          <span class="grow" />
+          <button v-if="exported.length" class="btn" @click="openFolder"><FolderOpen :size="14" /> {{ t('scans.openFolder') }}</button>
+          <button class="btn primary" :disabled="!exportable.length" @click="exportPhotos">
+            <Aperture :size="14" /> {{ marked.length ? t('develop.exportMarked', { n: exportable.length }) : t('develop.exportAll', { n: exportable.length }) }}
+          </button>
+          <button class="btn" :disabled="!exportable.length" @click="goOn('restore')"><WandSparkles :size="14" /> {{ t('develop.toRestore') }}</button>
+          <button class="btn" :disabled="!exportable.length" @click="goOn('enhance')"><Sparkles :size="14" /> {{ t('develop.toEnhance') }}</button>
+        </template>
+      </div>
+    </div>
+
+    <template #panel>
+      <div class="fields">
+        <template v-if="current?.info?.supported">
+          <div class="buttons">
+            <button class="btn small" @click="auto"><Sparkles :size="12" /> {{ t('develop.auto') }}</button>
+            <HintBadge :text="t('develop.autoHint')" />
+            <button class="btn small" @click="reset"><RotateCcw :size="12" /> {{ t('develop.reset') }}</button>
+            <HintBadge :text="t('develop.resetHint')" />
+          </div>
+
+          <DevelopControls v-model="current.settings" :can="current.info.can" :defaults="current.info.defaults" />
+
+          <div class="field">
+            <span>{{ t('develop.presets') }} <HintBadge :text="t('develop.presetsHint')" /></span>
+            <div class="row">
+              <select v-model="presetChoice" class="entry">
+                <option value="">{{ t('develop.presetNone') }}</option>
+                <option v-for="n in Object.keys(presets)" :key="n" :value="n">{{ n }}</option>
+              </select>
+              <button class="btn small" :disabled="!presetChoice" @click="applyPreset">{{ t('develop.presetApply') }}</button>
+              <button class="btn small ghost" :aria-label="t('develop.presetRemove')" :disabled="!presetChoice" @click="removePreset"><Trash2 :size="12" /></button>
+            </div>
+            <div class="row">
+              <input v-model="newPreset" class="entry" type="text" maxlength="60" spellcheck="false" :placeholder="t('develop.presetName')" @keyup.enter="savePreset" />
+              <button class="btn small" :disabled="!newPreset.trim()" @click="savePreset">{{ t('develop.presetSave') }}</button>
+            </div>
+          </div>
+
+          <div v-if="photos.length > 1" class="field">
+            <span>{{ t('develop.apply') }} <HintBadge :text="t('develop.applyHint')" /></span>
+            <label class="check"><input v-model="withGeometry" type="checkbox" /> {{ t('develop.withGeometry') }}</label>
+            <button class="btn small" :disabled="!others.length || exporting" @click="applyToOthers">
+              {{ marked.length ? t('develop.applyMarked', { n: others.length }) : t('develop.applyAll', { n: others.length }) }}
+            </button>
+          </div>
+        </template>
+
+        <div v-if="photos.length" class="field">
+          <span>{{ t('develop.exportTitle') }}</span>
+          <label class="check"><input v-model="format" type="radio" value="jpeg" /> {{ t('develop.jpeg') }}</label>
+          <label class="check"><input v-model="format" type="radio" value="tiff16" /> {{ t('develop.tiff16') }}</label>
+        </div>
+
+        <div class="field">
+          <span>{{ t('develop.folder') }} <HintBadge :text="t('develop.folderHint')" /></span>
+          <code class="selectable">{{ folder }}</code>
+          <RouterLink to="/settings" class="dim">{{ t('scans.changeFolder') }}</RouterLink>
+        </div>
+      </div>
+    </template>
+  </PageFrame>
+</template>
+
+<style scoped>
+.empty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  min-height: 320px;
+  border: 2px dashed var(--line);
+  text-align: center;
+}
+
+.empty.over {
+  border-color: var(--accent);
+}
+
+.work {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+
+.list {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  max-height: 70vh;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: auto 40px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.list li.on {
+  background: var(--accent-soft);
+}
+
+.list li.more {
+  display: block;
+  cursor: default;
+}
+
+.list img,
+.thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--text-dim);
+}
+
+.file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  min-height: 30px;
+}
+
+.inline {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.inline b {
+  min-width: 42px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.info {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.unsupported {
+  display: grid;
+  gap: 6px;
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+
+.shown {
+  width: 100%;
+  max-width: 100%;
+}
+
+.picture {
+  position: relative;
+  line-height: 0;
+  user-select: none;
+  touch-action: none;
+}
+
+.picture.cropping {
+  overflow: hidden;
+}
+
+.picture img {
+  max-width: 100%;
+  max-height: 68vh;
+  user-select: none;
+}
+
+/* the frame darkens everything around it with its shadow; the picture box cuts the shadow off at its edges */
+.frame {
+  position: absolute;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 50%);
+  cursor: move;
+}
+
+.handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 2px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.handle.nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.handle.ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.handle.sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.handle.se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
+
+.send {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.grow {
+  flex: 1;
+}
+
+.fields,
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.fields {
+  gap: 20px;
+}
+
+.field > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.buttons,
+.row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.row {
+  flex-wrap: wrap;
+}
+
+/* the preset list and name get a row of their own, so names and the placeholder show in full in every language */
+.row .entry {
+  flex: 1 1 100%;
+  min-width: 10em;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+</style>

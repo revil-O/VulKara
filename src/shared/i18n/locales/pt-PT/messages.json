@@ -67,7 +67,8 @@
   "runtimeUpdate": "{page}: há uma atualização de runtime disponível",
   "discord": "Discord: a comunidade do VulKara",
   "coming": "Esta página ainda não faz parte desta versão.",
-  "scans": "Digitalizar"
+  "scans": "Digitalizar",
+  "develop": "Revelar"
  },
  "jobs": {
   "pages": {
@@ -1413,8 +1414,8 @@
    "streamCache": "Cache do streaming do SSD",
    "streamCacheDefault": "Na pasta de cada modelo",
    "streamCacheHint": "Os blocos dos modelos carregados parte a parte a partir do SSD (cerca do dobro do tamanho do modelo em GB). Num SSD interno rápido, o streaming é mais rápido do que num disco externo.",
-   "scans": "Digitalizações recortadas",
-   "scansHint": "Aqui a página Digitalizações guarda as fotografias que recorta, e o Restore as suas cópias quando um lote também deve ir para lá."
+   "scans": "Pasta de exportação",
+   "scansHint": "Onde a página Digitalizar guarda as fotografias recortadas, Restaurar as suas cópias quando um lote também deve ir para lá, e Revelar as fotografias que exporta."
   },
   "engine": {
    "title": "Motor",
@@ -1466,7 +1467,7 @@
    "intro": "Prompts, imagens e caminhos nunca saem deste Mac. Os relatórios de utilização das bibliotecas estão desativados.",
    "hashLookups": "Procurar ficheiros no Civitai pelo checksum",
    "hashLookupsHint": "Para modelos e LoRAs sem origem conhecida (importados do disco): as palavras-gatilho, a pré-visualização e a licença. Isto revela ao Civitai que ficheiros estão neste Mac.",
-   "updateChecks": "Procurar atualizações da app e dos runtimes uma vez por dia",
+   "updateChecks": "Procurar atualizações da app a cada 15 minutos e dos runtimes uma vez por dia",
    "updateChecksHint": "Lê as listas públicas de versões do VulKara no GitHub e dos runtimes no PyPI e no GitHub; nada teu é enviado.",
    "promptCache": "Cache de prompts",
    "promptCacheHint": "Os prompts já codificados ficam guardados neste Mac (no máximo 2 GB), para não voltarem a precisar do codificador de texto: agora {mb} MB.",
@@ -1684,7 +1685,7 @@
    "where": {
     "title": "O que é executado onde",
     "local": "Tudo é calculado neste Mac. Prompts, imagens e vídeos não são enviados para lado nenhum.",
-    "network": "A rede é usada apenas para transferências: os runtimes (pacotes Python, ComfyUI), os modelos e LoRAs com as respetivas descrições e imagens de pré-visualização (Hugging Face, Civitai, com os tokens de acesso guardados nas Definições) e os modelos auxiliares (controlo, deteção de pose e profundidade, ampliação, filtro de conteúdo). Uma vez por dia, se Definições → Privacidade o permitir, as listas públicas de versões da app (GitHub) e dos runtimes são lidas para procurar atualizações.",
+    "network": "A rede é usada apenas para transferências: os runtimes (pacotes Python, ComfyUI), os modelos e LoRAs com as respetivas descrições e imagens de pré-visualização (Hugging Face, Civitai, com os tokens de acesso guardados nas Definições) e os modelos auxiliares (controlo, deteção de pose e profundidade, ampliação, filtro de conteúdo). Se Definições → Privacidade o permitir, a lista pública de versões da app (GitHub) é lida a cada 15 minutos e as dos runtimes uma vez por dia.",
     "runtimesBefore": "Runtimes: Diffusers (PyTorch na GPU), MLX (mflux) e ComfyUI. Os modelos e runtimes não fazem parte da app; são transferidos quando necessário, para as pastas escolhidas em",
     "settingsLink": "Definições",
     "runtimesAfter": "."
@@ -1847,7 +1848,8 @@
     "runtime": "uma instalação de runtime",
     "caption": "uma descrição de imagem",
     "export": "uma exportação de modelo",
-    "scans": "fotografias a ser recortadas de uma digitalização"
+    "scans": "fotografias a ser recortadas de uma digitalização",
+    "develop": "fotografias a serem reveladas"
    }
   },
   "licenses": {
@@ -2003,6 +2005,7 @@
   },
   "dialogs": {
    "pictures": "Imagens",
+   "photos": "Fotografias RAW e HEIC",
    "models": "Modelos",
    "checkpoint": "Checkpoint",
    "photoModels": "Modelos de foto (pesos PyTorch, ONNX)",
@@ -2121,6 +2124,7 @@
    "notExportable": "Só os modelos Stable Diffusion 1.x e SDXL em formato de pasta podem ser exportados como um único ficheiro.",
    "exportStarted": "Entretanto começou outra coisa: exporte quando a fila estiver vazia.",
    "exportNeedsDiffusers": "Exportar requer o runtime Diffusers: instale-o em Definições → Runtimes.",
+   "exportStopped": "A exportação foi interrompida (a app está a ser atualizada ou a fechar); o ficheiro incompleto foi removido.",
    "bakeInstalling": "Está a ser instalado um runtime: incorpore quando terminar.",
    "bakeBusy": "Está uma tarefa em curso: incorpore num modelo quando a fila estiver vazia (é precisa a memória).",
    "bakeChooseModel": "Escolha um modelo em que incorporar.",
@@ -2209,6 +2213,11 @@
   "pose": {
    "needsDiffusers": "As poses são detetadas com o runtime Diffusers: instale-o em Definições → Runtimes",
    "facesNeedDiffusers": "Os rostos são encontrados com o runtime Diffusers: instale-o em Definições → Runtimes"
+  },
+  "develop": {
+   "choosePhoto": "Escolha uma fotografia RAW ou HEIC.",
+   "presetName": "Dê um nome à predefinição.",
+   "busy": "Já estão a ser reveladas fotografias."
   },
   "caption": {
    "needsDiffusers": "O prompt a partir de uma imagem é escrito com o runtime Diffusers: instale-o em Definições → Runtimes",
@@ -2354,5 +2363,91 @@
   "about": "As fotografias são reconhecidas pela cor da tampa do scanner à sua volta, sem IA. A margem branca de papel das cópias antigas é recortada. Com fotografias claras numa tampa branca, pode ser preciso desenhar ou corrigir a moldura à mão. Uma fotografia dividida em duas molduras (uma faixa clara atravessa-a): remova as duas e desenhe uma; duas fotografias a menos de um milímetro: desenhe uma moldura para cada.",
   "restoreNote": "«Restaurar no Restore» envia todas as fotografias exportadas para o Restore como lote; os resultados também vão para a pasta de exportação, com 8 bits por cor. As fotografias recortadas ficam como estão.",
   "word": "Fotografia"
+ },
+ "develop": {
+  "title": "Revelar",
+  "subtitle": "Fotografias RAW e HEIC reveladas, os originais ficam como estão",
+  "empty": "Larga aqui fotografias RAW ou HEIC, ou escolhe ficheiros ou uma pasta inteira. Os originais nunca são alterados.",
+  "load": "Carregar fotografias …",
+  "more": "Adicionar fotografias",
+  "remove": "Remover a fotografia da lista",
+  "mark": "Escolher para aplicar e exportar",
+  "loading": "A abrir a fotografia …",
+  "unsupported": "Esta fotografia não pode ser revelada neste Mac",
+  "failed": "Não foi possível abrir a fotografia",
+  "photoSize": "{w} × {h} px",
+  "auto": "Auto",
+  "autoHint": "O macOS sugere valores para esta fotografia; passam a ser valores normais dos controlos que podes alterar.",
+  "reset": "Repor",
+  "resetHint": "Volta aos valores da câmara, incluindo recorte e rotação.",
+  "crop": "Recortar e rodar",
+  "cropDone": "Concluído",
+  "ratio": "Proporção",
+  "ratioFree": "Livre",
+  "turn": "Rodar um quarto no sentido dos ponteiros do relógio",
+  "straighten": "Endireitar",
+  "cropHint": "Arrasta a moldura ou os seus cantos; a parte mais escura é cortada.",
+  "compare": "Antes / depois",
+  "before": "Antes",
+  "after": "Revelada",
+  "light": "Luz",
+  "colour": "Cor",
+  "detail": "Ruído e nitidez",
+  "lens": "Objetiva",
+  "exposure": "Exposição",
+  "contrast": "Contraste",
+  "highlights": "Altas luzes",
+  "shadows": "Sombras",
+  "highlightRecovery": "Recuperar altas luzes",
+  "highlightRecoveryHint": "Recupera detalhe em zonas claras quase queimadas (macOS 26 ou posterior, nem todas as câmaras).",
+  "temperature": "Temperatura",
+  "temperatureHint": "A luz em que a fotografia foi tirada: mais alto torna a imagem mais quente.",
+  "tint": "Tonalidade",
+  "vibrance": "Vibração",
+  "saturation": "Saturação",
+  "noiseLuminance": "Ruído (luminância)",
+  "noiseColor": "Ruído (cor)",
+  "sharpness": "Nitidez",
+  "detailAmount": "Detalhe",
+  "moire": "Moiré",
+  "lensCorrection": "Correção da objetiva",
+  "lensCorrectionHint": "Corrige a distorção e os cantos escuros da objetiva, quando o macOS a conhece.",
+  "presets": "Predefinições",
+  "presetsHint": "Uma predefinição guarda os controlos, nunca o recorte nem a rotação.",
+  "presetNone": "Escolhe uma predefinição",
+  "presetApply": "Aplicar",
+  "presetRemove": "Eliminar",
+  "presetName": "Nome de uma nova predefinição",
+  "presetSave": "Guardar",
+  "apply": "Outras fotografias",
+  "applyAll": "Aplicar a todas ({n})",
+  "applyMarked": "Aplicar às escolhidas ({n})",
+  "withGeometry": "com recorte e rotação",
+  "applyHint": "Copia as definições desta fotografia para as outras. O recorte e a rotação mudam de fotografia para fotografia, por isso só vão se marcares.",
+  "applied": {
+   "one": "Aplicado a {n} fotografia",
+   "other": "Aplicado a {n} fotografias"
+  },
+  "exportTitle": "Exportar",
+  "format": "Formato",
+  "jpeg": "JPEG (sRGB, qualidade 92)",
+  "tiff16": "TIFF 16 bits (Display P3)",
+  "folder": "Pasta de exportação",
+  "folderHint": "Cada fotografia é guardada como «<nome>.jpg» ou «.tif». Um ficheiro existente nunca é substituído: o novo recebe (2), (3) …",
+  "exportAll": "Exportar todas ({n})",
+  "exportMarked": "Exportar as escolhidas ({n})",
+  "exporting": "A exportar {done} de {total} …",
+  "waiting": "À espera que as imagens terminem …",
+  "stop": "Parar",
+  "done": {
+   "one": "{n} fotografia guardada na pasta de exportação",
+   "other": "{n} fotografias guardadas na pasta de exportação"
+  },
+  "ready": {
+   "one": "{n} fotografia",
+   "other": "{n} fotografias"
+  },
+  "toRestore": "Continuar no Restore",
+  "toEnhance": "Continuar no Enhance"
  }
 }

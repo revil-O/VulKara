@@ -47,7 +47,7 @@ export const DOC_ICONS = {
   'shield-check': 'privacy, guard rails',
   'check': 'supported',
   'x': 'remove, close',
-  'aperture': 'Enhance',
+  'aperture': 'Enhance, Develop',
   'graduation-cap': 'Training',
   'lightbulb': 'Tips',
   'file-clock': 'Changelog',

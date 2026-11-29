@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.11.5 – 2026-11-29
+
+- **Develop: RAW and HEIC photos developed without touching the originals.** A new page next to Scans takes RAW photos
+  (DNG, NEF/NRW, CR2/CR3, ARW/SRF/SR2, RAF, RW2, ORF, PEF, SRW, 3FR, IIQ, ERF, MOS, X3F) and the HEIC/HEIF photos of
+  phones (dropped or chosen, also a whole folder through "Load photos") and develops them with Apple's Core Image: no model, nothing to download.
+  Sliders for light (*Exposure*, *Contrast*, *Highlights*, *Shadows*, *Recover highlights* from macOS 26), colour
+  (*Temperature*, *Tint*, *Vibrance*, *Saturation*), noise and sharpness, lens correction where the photo supports it,
+  crop and turn with a ratio and straightening, *Before / after*, presets, *Auto*, and *Apply to all* (crop and turn
+  only with *with crop and turn*). The settings of each photo are kept in VulKara's data folder, nothing is written next
+  to the photos. *Export* saves JPEG (sRGB, quality 92) or TIFF 16 bit (Display P3) into the export folder (Settings →
+  Folders → *Export folder*, the same folder Scans uses), never overwrites a file, keeps all photo information from
+  the camera, including the GPS location; while pictures are being made it waits.
+  *Continue in Restore* and *Continue in Enhance* export first and open exactly those files there as a batch. The page
+  is only in the app, not in the remote web UI. On a Mac mini M4 with 16 GB six photos of 24 to 61 megapixels export in
+  2.0 s as JPEG and 3.5 s as TIFF 16 bit.
+- **A new VulKara version is noticed within 15 minutes.** The app looks for a release of itself every 15 minutes
+  instead of once a day (Settings → Privacy, as before; never while pictures are made). It sends the last answer's
+  ETag, so an unchanged release list is not downloaded again. The runtimes are still checked once a day.
+- **Fixes from the review of 0.11.2.**
+  - A LoRA or model whose name is taken (also as "Title (version)", or by an import still queued) is installed under a
+    numbered name instead of failing after its download; two versions queued at once no longer collide.
+  - Picking a Civitai version without a picture of its own no longer shows the picture of the version before.
+  - A LoRA's Civitai page that could not be read (offline) is asked for again the next time it opens, not only after
+    a restart.
+  - While an update waits for the running work, Select objects, Select subject, Pose and the face search of Restore
+    no longer start (like everything else).
+  - An export stopped for an update or at quitting says so instead of "exit code 143".
+  - A long session of LoRA searches no longer grows the list of handed-out preview addresses without end; the
+    version menus of the finder no longer work out "installed" at every redraw.
+
 ## 0.11.4 – 2026-11-28
 
 - **Upright: converging verticals straightened.** Enhance has a built-in tool for buildings photographed from below or

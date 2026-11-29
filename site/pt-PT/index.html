@@ -40,13 +40,14 @@
   <meta name="twitter:description" content="App gratuita com código-fonte público para imagens com IA em Mac com Apple silicon: texto para imagem, inpainting, tela de IA, vídeo, restauro de fotografias e treino de LoRAs. Tudo é executado no Mac.">
   <meta name="twitter:image" content="https://www.vulkara.net/social_preview.png">
   <meta name="twitter:image:alt" content="VulKara, o seu gerador local de imagens com IA, com elevada privacidade">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"VulKara","description":"App gratuita com código-fonte público para imagens com IA em Mac com Apple silicon: texto para imagem, inpainting, tela de IA, vídeo, restauro de fotografias e treino de LoRAs. Tudo é executado no Mac.","applicationCategory":"MultimediaApplication","operatingSystem":"macOS","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"license":"https://polyformproject.org/licenses/noncommercial/1.0.0","softwareVersion":"0.11.5","downloadUrl":"https://github.com/revil-O/VulKara/releases/latest","url":"https://www.vulkara.net/pt-PT/","image":"https://www.vulkara.net/social_preview.png","inLanguage":"pt-PT","featureList":["Primeiros passos","Instalação","O ecrã de abertura","A página Início","A janela","A fila","Texto para imagem","Refinar rostos (SD 1.5, SDXL)","Mudar de modelo","Imagens de controlo (ControlNet)","Texto e composições (MOSS-Image)","Estilos","Imagem para imagem","Inpainting","Tela de IA","Vídeo","Ampliar","Melhorar: ferramentas de foto","Restaurar","Digitalizações: fotografias de um scanner de mesa","Revelar: fotografias RAW e HEIC","Editor de pose","Ilusão","LoRAs","Comparar intensidades","A que modelo pertence uma LoRA","Incorporar LoRAs num novo modelo","Treino","Modelos","Instalados","Modelos copiados de outro Mac","Famílias de modelos","Nomes na app","LoRAs para um modelo","Encontrar modelos","Recomendados","Adicionar","Histórico","Favoritos","Dicas e truques","A vista grande","Definições","Runtimes","Pastas","Motor","Aspeto","Conteúdo","Acesso remoto","Privacidade","Tokens de acesso","Hardware, Registos, Novidades, Licenças, Acerca","Comunicar um problema","Regras de conteúdo","Onde ficam os dados","Resolução de problemas"]}</script>
 </head>
 <body>
   <a class="skip" href="#main">Avançar para o conteúdo</a>
 
   <header class="top">
     <div class="wrap">
-      <span class="brandbox"><a class="brand" href="../pt-PT/"><img src="../assets/icon.svg" width="30" height="30" alt="">VulKara</a><a class="ver" href="../changes/" title="Novidades" aria-label="Novidades: v0.11.4">v0.11.4</a></span>
+      <span class="brandbox"><a class="brand" href="../pt-PT/"><img src="../assets/icon.svg" width="30" height="30" alt="">VulKara</a><a class="ver" href="../changes/" title="Novidades" aria-label="Novidades: v0.11.5">v0.11.5</a></span>
       <nav aria-label="VulKara">
         <a href="#features">Funcionalidades</a>
         <a href="#models">Modelos</a>
@@ -371,14 +372,14 @@
             <p>SD 1.5, SDXL (também Pony, Illustrious, NoobAI), SD 3.5, FLUX.1, FLUX.2, FLUX 3, Chroma, Qwen-Image, Z-Image, Krea 2, Ideogram 4, Anima e Wan 2.2 para vídeo. Transferência direta a partir de uma lista de modelos testados, importação do Hugging Face ou do Civitai (pode ser necessário um token de API) por ligação (URL ou criador/nome do modelo) ou a partir de um ficheiro de modelo já transferido.</p>
           </article>
           <article class="card">
+            <div class="tile"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94"/><path d="M9.69 8h11.48"/><path d="m7.38 12 5.74-9.94"/><path d="M9.69 16 3.95 6.06"/><path d="M14.31 16H2.83"/><path d="m16.62 12-5.74 9.94"/></svg></div>
+            <h3>Revelar <span class="new">Novo</span></h3>
+            <p>Fotografias RAW da câmara e HEIC do telemóvel, reveladas no Mac com o Core Image da Apple: luz, cor, ruído, nitidez, correção da objetiva, recorte. Os originais ficam como estão; exporte como JPEG ou TIFF de 16 bits, ou siga diretamente para Restaurar.</p>
+          </article>
+          <article class="card">
             <div class="tile"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M12 6h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M16 6h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/><path d="M8 6h.01"/><path d="M9 22v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/><rect x="4" y="2" width="16" height="20" rx="2"/></svg></div>
             <h3>Linhas convergentes <span class="new">Novo</span></h3>
             <p>Edifícios fotografados de baixo inclinam-se para dentro. Melhorar endireita agora as verticais sem modelo, em bem menos de um segundo; um controlo define quanto, e uma fotografia sem verticais claras fica como está.</p>
-          </article>
-          <article class="card">
-            <div class="tile"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></div>
-            <h3>Digitalizações <span class="new">Novo</span></h3>
-            <p>Fotografias antigas do scanner de mesa: as fotografias de uma digitalização são encontradas sem IA, endireitadas, recortadas da tampa e da margem branca e guardadas como PNG com os 16 bits e o DPI da digitalização – depois, em lote, para Restaurar.</p>
           </article>
           <article class="card full">
             <div class="tile"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></div>

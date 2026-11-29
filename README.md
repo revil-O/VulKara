@@ -50,22 +50,13 @@ The app and its user guide in **English** · [Deutsch](docs/de/USER_GUIDE.md) ·
 > picks the right one. Signed, notarized and self-updating like the Apple silicon version. [What it can do](#requirements)
 
 > [!NOTE]
+> **<img src="docs/icons/aperture.svg" width="16" height="16" alt=""> New in 0.11.5: Develop.** RAW photos from your camera and HEIC from your
+> phone, developed with Apple's Core Image: light, colour, noise, sharpness, lens correction, crop and presets, the
+> originals untouched, exported as JPEG or 16-bit TIFF or straight on to Restore or Enhance. [Develop](#restore-old-photos) · [Changelog](CHANGELOG.md)
+>
 > **<img src="docs/icons/building.svg" width="16" height="16" alt=""> New in 0.11.4: Upright.** Buildings photographed from below lean inwards: Enhance now
 > straightens their verticals without a model, in well under a second. Several pictures can also take a random seed
 > each, and models and LoRAs without a picture get one from their source. [Enhance](#video-upscale-pose-and-illusion) · [Changelog](CHANGELOG.md)
->
-> **<img src="docs/icons/scan-line.svg" width="16" height="16" alt=""> New in 0.11.3: Scans.** Drop your flatbed scans in: the photos on them are found,
-> straightened and cut out of the lid and a white paper border, one PNG each with the scan's 16 bits – and on to Restore
-> as a batch. [Restore and Scans](#restore-old-photos)
->
-> **<img src="docs/icons/sparkles.svg" width="16" height="16" alt=""> Since 0.7.0: FLUX 3 Image Klein.** Black Forest Labs' newest model on the MLX runtime, for text to
-> image and edits with a reference picture, with LoRAs and an optional **prompt upsampler** that turns a short prompt
-> into the full scene description FLUX 3 is trained on. The 6 and 8 bit versions run on a Mac with 16 GB.
-> [Text to image](#text-to-image) · [Supported models](#supported-models)
->
-> **<img src="docs/icons/tablet-smartphone.svg" width="16" height="16" alt=""> Since 0.6.0: VulKara in the browser of your phone.** Watch your pictures, start new ones and share
-> finished ones from an iPhone, iPad or another computer on your home network or over a VPN — encrypted (HTTPS) and
-> behind an access token. Only your Mac computes. [Remote access](#remote-access-in-the-browser)
 
 ## <img src="docs/icons/sparkles.svg" width="22" height="22" alt=""> Coming next: your own characters
 
@@ -263,6 +254,11 @@ kinds of old photos, and your own templates.
 several photos on one scan become one PNG each (*Album 3 – Photo 1.png*), with the scan's 16 bits, DPI and colour
 profile, in about a second without AI. Frames can be corrected by hand, and the cut-out photos go on to Restore as a
 batch whose results land in the same folder.
+
+**Develop** turns RAW photos (DNG, NEF, CR3, ARW, RAF and more) and the HEIC photos of phones into JPEG or 16-bit TIFF
+with Apple's Core Image, without a model: light, colour, noise, sharpness, lens correction, crop and turn, presets, and
+a before/after view. The originals are never changed, every piece of camera information (GPS location included) stays
+in the exported photos, and the photos can go straight on to Restore or Enhance.
 
 ### Video, upscale, pose and illusion
 

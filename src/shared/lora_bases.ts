@@ -211,16 +211,20 @@ export function isInstalled(hit: Pick<LoraHit, 'source' | 'ref' | 'file'> & { an
 /** The hit as one of its Civitai versions shows it: picture, trigger words, size and what the import takes. */
 export function withVersion(hit: LoraHit, v: LoraVersion): LoraHit {
   return { ...hit, ref: v.ref, page: v.ref, version: v.name, baseModel: v.baseModel, triggerWords: v.triggerWords, sizeMb: v.sizeMb,
-    previewUrl: v.previewUrl ?? hit.previewUrl, previewExplicit: v.previewUrl ? v.previewExplicit : hit.previewExplicit, needsToken: v.needsToken }
+    // a version without a picture shows none: the hit's one is that of the version shown before
+    previewUrl: v.previewUrl, previewExplicit: v.previewExplicit, needsToken: v.needsToken }
 }
 
 // importer.safe_name: the folder a name becomes (macOS compares folder names without case)
 const folderOf = (name: string): string => name.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+|[._]+$/g, '').toLowerCase()
 
 /** The name to install a hit under: its title, or with the version added when a LoRA or model of that name is there
- *  already (another version of it, or another one of the same name), so that versions sit side by side. */
-export function installName(hit: Pick<LoraHit, 'title' | 'version'>, assets: Asset[], kind: FindKind = 'lora'): string {
-  const taken = new Set(assets.filter((a) => a.type === kind).map((a) => folderOf(a.name)))
-  if (!taken.has(folderOf(hit.title)) || !hit.version) return hit.title
-  return `${hit.title} (${hit.version})`
+ *  already or on its way (`pending`: the names of queued imports), so that versions sit side by side; a number when
+ *  that is taken too, so the import never fails on an existing folder after its download. */
+export function installName(hit: Pick<LoraHit, 'title' | 'version'>, assets: Asset[], kind: FindKind = 'lora', pending: string[] = []): string {
+  const taken = new Set([...assets.filter((a) => a.type === kind).map((a) => a.name), ...pending].map(folderOf))
+  if (!taken.has(folderOf(hit.title))) return hit.title
+  const base = hit.version ? `${hit.title} (${hit.version})` : hit.title
+  if (base !== hit.title && !taken.has(folderOf(base))) return base
+  for (let n = 2; ; n++) if (!taken.has(folderOf(`${base} (${n})`))) return `${base} (${n})`
 }

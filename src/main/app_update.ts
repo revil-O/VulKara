@@ -26,6 +26,16 @@ const STALL_MS = 60_000
 
 export interface Release { version: string; notesUrl: string; dmgUrl: string; sha256: string; size: number }
 
+/** how often the app looks for a new release of itself (the user, 2026-11-28) */
+export const APP_CHECK_INTERVAL = 15 * 60 * 1000
+
+/** Whether the app should look for a new release now: every 15 minutes (a failed look too), never while pictures
+ *  are made. */
+export function appCheckDue(checkedAt: number | undefined, failed: boolean, now: number, busy: boolean): boolean {
+  if (busy) return false
+  return !checkedAt || failed || now - checkedAt >= APP_CHECK_INTERVAL
+}
+
 /** The newest release if it is newer than current and has a DMG with a checksum; else undefined. */
 export function parseLatest(data: unknown, current: string): Release | undefined {
   const d = data as { tag_name?: unknown; draft?: unknown; prerelease?: unknown; assets?: unknown }
@@ -94,6 +104,7 @@ export class AppUpdater {
   private state: AppUpdateState
   private checking: Promise<AppUpdateState> | undefined
   private release: Release | undefined
+  private etag: string | undefined
   private readonly opts: UpdaterOptions
 
   constructor(opts: UpdaterOptions) {
@@ -125,9 +136,16 @@ export class AppUpdater {
     if (this.checking) return this.checking
     this.checking = (async () => {
       try {
-        const res = await this.opts.fetcher(LATEST_URL, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20_000) })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        this.release = parseLatest(await res.json(), this.opts.current)
+        // with the last ETag GitHub answers 304 when nothing changed (saves the data; without a token it still
+        // counts against the 60 requests an hour)
+        const headers: Record<string, string> = { Accept: 'application/vnd.github+json' }
+        if (this.etag) headers['If-None-Match'] = this.etag
+        const res = await this.opts.fetcher(LATEST_URL, { headers, signal: AbortSignal.timeout(20_000) })
+        if (res.status !== 304) {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          this.release = parseLatest(await res.json(), this.opts.current)
+          this.etag = res.headers.get('ETag') ?? undefined
+        }
         this.set({ checkedAt: Date.now(), available: this.release?.version, notesUrl: this.release?.notesUrl, checkError: undefined })
       } catch (err) {
         this.opts.log?.(`[app update] could not check: ${(err as Error).message}`)

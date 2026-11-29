@@ -1,7 +1,7 @@
 {
   "name": "vulkara",
   "productName": "VulKara",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "description": "Local image and video generation for Apple Silicon Macs",
   "private": true,
   "license": "LicenseRef-PolyForm-Noncommercial-1.0.0",
@@ -19,7 +19,7 @@
     "notices": "node tools/gen_notices.mjs",
     "licenses": "python3 tools/gen_licenses.py",
     "icon": "electron tools/make_icon.mjs",
-    "native": "mkdir -p out/native && xcrun swiftc -O -target $([ \"$VK_ARCH\" = x64 ] && echo x86_64 || echo arm64)-apple-macos14.0 native/subject_mask.swift -o out/native/subject-mask",
+    "native": "mkdir -p out/native && A=$([ \"$VK_ARCH\" = x64 ] && echo x86_64 || echo arm64) && xcrun swiftc -O -target $A-apple-macos14.0 native/subject_mask.swift -o out/native/subject-mask && xcrun swiftc -O -target $A-apple-macos14.0 native/develop.swift -o out/native/develop",
     "package": "electron-vite build && npm run native && electron-builder --config electron-builder.config.cjs --mac --${VK_ARCH:-arm64} --publish never",
     "release": "node tools/release.mjs",
     "start:app": "electron-vite build && npm run native && node tools/dev-app.mjs"

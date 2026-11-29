@@ -11,5 +11,5 @@ export default defineConfig({
     },
   },
   define: { __VK_EDITION__: JSON.stringify('personal'), __VK_BUILD__: JSON.stringify('test'), __VK_ARCH__: JSON.stringify('arm64') },
-  test: { include: ['src/**/*.test.ts'], environment: 'node' },
+  test: { include: ['src/**/*.test.ts', 'tools/**/*.test.mjs'], environment: 'node' },
 })

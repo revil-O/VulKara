@@ -37,6 +37,7 @@ export const PAGES: PageEntry[] = [
   { path: '/upscale', title: 'nav.upscale', icon: Maximize2, group: 'edit', page: () => import('./pages/UpscalePage.vue') },
   { path: '/restore', title: 'nav.restore', icon: WandSparkles, group: 'edit', page: () => import('./pages/RestorePage.vue') },
   { path: '/scans', title: 'nav.scans', icon: ScanLine, group: 'edit', page: () => import('./pages/ScansPage.vue') },
+  { path: '/develop', title: 'nav.develop', icon: Aperture, group: 'edit', page: () => import('./pages/DevelopPage.vue') },
   { path: '/pose', title: 'nav.pose', icon: PersonStanding, group: 'tools', remote: true, page: () => import('./pages/PosePage.vue') },
   { path: '/lora', title: 'nav.lora', icon: Layers, group: 'tools', remote: true, page: () => import('./pages/LoraPage.vue') },
   { path: '/training', title: 'nav.training', icon: GraduationCap, group: 'tools', page: () => import('./pages/TrainingPage.vue') },

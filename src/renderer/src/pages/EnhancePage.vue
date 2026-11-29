@@ -77,6 +77,7 @@ async function refresh(): Promise<void> {
   await load()
   const given = handoff.take('enhance')
   if (given?.inputImage) input.value = given.inputImage
+  if (given?.batch?.length) batch.value = given.batch
 }
 onMounted(() => void imports.start())
 onActivated(refresh)

@@ -3401,3 +3401,91 @@ agreeing lines must spread over a quarter of the width, and a result keeping les
   52 with guidance (two passes per step); float16 instead of bfloat16 on M1/M2 is about 40 % faster.
 - ComfyUI runtime install into an empty folder (2026-10-10): uv 0.12.23 pinned, ComfyUI 0.38.0 and ComfyUI-GGUF
   checked by content hash, 85 packages, a few minutes on a 5 MB/s download.
+
+## 7dc. Draw Things against VulKara on the Mac mini M4 16 GB (2026-11-28)
+
+Why Draw Things is faster (research: plans/COREML_RECHERCHE.md). draw-things-cli v26.1023.0 (`--local --offline`) and
+the released VulKara 0.11.4 (from its DMG, Text to image through the queue), one after the other under the queue lock,
+the same prompt, seed, size and steps; second (warm) run of each; total time including loading. Memory for both from
+the same sampler (wired + active + compressed from `vm_stat`, every 0.5 s, maximum over the run; VulKara's includes
+the app itself).
+
+| Model (1024², seed 11, no CFG) | Draw Things 8 bit (q8p) | Draw Things "8-bit S" (i8x) | VulKara 0.11.4 (MLX, 8 bit) |
+| --- | --- | --- | --- |
+| FLUX.2 [klein] 4B, 4 steps | 47.1 s, 7.7 s/step, system max 10.9 GB | **28.7 s**, 4.5 s/step, 12.0 GB | 49.4 s, system max 13.1 GB (app 6.9 GB) |
+| Z-Image Turbo, 8 steps | 135.7 s, 14.0 s/step, 11.9 GB | **68.1 s**, 6.8 s/step, 11.9 GB | 143.4 s, 11.0 GB (app 9.1 GB) |
+
+All pictures clean; "8-bit S" looks like 8 bit. In plain 8 bit Draw Things is as fast as VulKara (-5 %); the gap is
+its "8-bit S" format (8-bit integer compute): 1.7× (klein) and 2.1× (Z-Image) as fast, at the same memory. Whether it
+used the Neural Engine here is not measured (powermetrics needs sudo). A first comparison against older numbers
+(7bj, 71 s / 192 s) overstated the gap (2.4–2.7×).
+
+Neural Engine check (same day, `powermetrics --samplers ane_power,gpu_power,cpu_power -i 1000`, run by the user with
+sudo; the averages are over each run including loading):
+
+| Run (Draw Things, 1024², no CFG) | time | CPU | GPU | Neural Engine (avg / max) |
+| --- | --- | --- | --- | --- |
+| idle | – | 0.55 W | 0.07 W | 0 W |
+| FLUX.2 [klein] 4B, "8-bit S" | 34.4 s | 3.6 W | 8.4 W | 0.70 / 2.1 W |
+| FLUX.2 [klein] 4B, 8 bit | 49.7 s | 2.3 W | 16.5 W | 0 W |
+| Z-Image Turbo, "8-bit S" | 111.7 s | 2.7 W | 6.3 W | 0.66 / 1.5 W |
+| Z-Image Turbo, 8 bit | 136.3 s | 1.0 W | 18.2 W | 0 W |
+
+Draw Things uses the Neural Engine on the M4 only with its "8-bit S" models, together with the GPU: the GPU draws half
+the power, the ANE works alongside, the CPU more (coordinating). With plain 8 bit the ANE stays off. So the speed-up
+is integer compute plus ANE/GPU sharing; how much each part brings is not separable from power alone. Z-Image "8-bit S"
+took 111.7 s in this run against 68.1 s before (recording running, a cold start after the 8-bit run): open.
+
+## 7dd. Core AI: one transformer block split between Neural Engine and GPU (2026-11-28, Mac mini M4 16 GB)
+
+Apple's Core AI (macOS 27; coreai-torch 0.4.4, the OS runtime with `USE_OS_COREAI=1`), a test environment apart from
+VulKara. Converting the FLUX.2 [klein] 4B denoiser works unchanged (a 1+1-block copy: 0.07 % from PyTorch), but the
+whole block runs on the GPU even with the Neural Engine preferred. Split into three Core AI models, one per part:
+
+| One klein single block (fp16, 4608 tokens, random weights) | time | difference to PyTorch |
+| --- | --- | --- |
+| whole block, GPU (or "Neural Engine preferred": same) | 381.8 ms | 0.0039 |
+| split, all three parts on the GPU | 383.7 ms (in 206 / attention 79 / out 99) | 0.0021 |
+| split, in-projection on the Neural Engine, rest GPU | **254.9 ms** (in 78 / attention 78 / out 99) | 0.0022 |
+| split, in- and out-projection on the Neural Engine | 331.7 ms (out 176: slower there) | 0.0101 |
+
+With the split running for 60 s, `powermetrics` (started by the user with sudo) shows the Neural Engine at 1.95 W on
+average (max 1.97 W, idle 0) and the GPU at 12.2 W: the in-projection really runs on the Neural Engine, 2.7× as fast
+as on the GPU, and the block as a whole 1.5×. Not yet measured: the whole denoiser with real weights (5 double + 20
+single blocks), the hand-over cost between the parts in an app, and the memory.
+
+The whole klein 4B denoiser with its real weights (fp16; the cut version 134 pieces, 72 of them big linears; converting
+took 47 min and 32 GB on the M2, the uncut one 5 min and 16.8 GB), on the Mac mini:
+
+| FLUX.2 [klein] 4B denoiser, 1024², one call (= one step) | process memory | time |
+| --- | --- | --- |
+| PyTorch MPS, bf16 (diffusers, whole picture: 93 s, system max 15.4 GB) | – | 11.2 s |
+| Core AI, one model, GPU | **8.0 GB** | **9.8 s** (first load 131 s: specialization, then cached) |
+| Core AI, cut into 134 models, all GPU | 30.9 GB (swaps on 16 GB) | 107.9 s |
+| Core AI, cut, input projections on the Neural Engine | 30.8 GB (swaps) | 113.3 s |
+
+Both are as exact as PyTorch (0.6–1 % of the largest value). Core AI itself is lean and a little faster than PyTorch on
+the GPU; cutting the model into many Core AI models multiplies the memory (each keeps its own buffers) and makes it
+unusable on 16 and 24 GB. A gain from the Neural Engine for a whole model needs a split with few pieces (or a single
+model whose parts Core AI places itself), which Core AI 1.0 does not offer. Core AI's specialization cache
+(`~/Library/Caches/coreai-cache`, 7–19 GB) belongs on the test disk.
+
+## 7de. Develop: RAW and HEIC with Core Image (2026-11-28, Mac mini M4 16 GB)
+
+The Develop page (`develop` helper, Apple Core Image, no model) in the app test on the Mac mini M4 with 16 GB. Six
+photos of 24 to 61 megapixels: Canon EOS RP (CR3), Nikon Z 6 and Z 30 (NEF), Sony A7 III (ARW), iPhone 12 Pro (DNG) and
+one HEIC. Not yet measured on the Intel Mac.
+
+| What | time | memory |
+| --- | --- | --- |
+| first preview of a 24-MP NEF, decoding included | about 0.3 s | |
+| each further slider change in the helper | 4–12 ms | |
+| each further slider change in the app, to the new picture | about 150 ms (120 ms of it the deliberate debounce) | |
+| export of all six as JPEG (sRGB, quality 92) | 2.0 s (0.33 s per photo) | +0.6 GB |
+| export of all six as TIFF 16 bit (Display P3) | 3.5 s (0.58 s per photo) | +0.9 GB |
+
+Intel Mac (i5-7360U, 0.11.5 release build x64, 2026-11-29): opening a 24-MP NEF (decode + first preview) 5.2 s; JPEG
+export of two photos 4.9 s; TIFF 16 bit export of six photos (24–61 MP) 27.6 s, with a slider moved every 3 s during the
+export: every preview waited behind the renders and none ended the export (the preview timeout feared in the final
+review did not occur). On the Mac mini the release build opens the same NEF in 0.5 s and exports two JPEGs in 1.0 s.
+

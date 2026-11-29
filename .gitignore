@@ -12,3 +12,7 @@ site/datenschutz/
 site/changes/
 site/benchmarks/
 site/results/
+site/robots.txt
+site/sitemap.xml
+site/llms.txt
+site/llms-full.txt

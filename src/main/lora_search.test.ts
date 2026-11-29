@@ -5,7 +5,7 @@ import { ALL_BASES, BASE_GROUPS, LORA_BASES, loraBase } from '@shared/lora_bases
 import type { Asset } from '@shared/types'
 import {
   allowedHost, civitaiThumb, civitaiUrl, clearSearchCache, decodeCursor, encodeCursor, hfNextCursor, hfUrl, parseCivitai,
-  parseHf, pickLoraFile, pickModelFile, previewPicture, readLimited, searchLoras, spellSd, type FetchLike,
+  ISSUED_MAX, parseHf, pickLoraFile, pickModelFile, previewPicture, readLimited, rememberPreview, searchLoras, spellSd, type FetchLike,
 } from './lora_search'
 
 const sdxl = loraBase('sdxl')!
@@ -369,6 +369,17 @@ describe('searching', () => {
 })
 
 describe('preview pictures', () => {
+  it('keeps only the newest handed-out addresses, so a long session does not grow the list without end', async () => {
+    clearSearchCache()
+    const url = (i: number): string => `https://image.civitai.com/x/${i}/width=320/p.jpeg`
+    for (let i = 0; i <= ISSUED_MAX; i++) rememberPreview(url(i), false)
+    const asked: string[] = []
+    const fetcher: FetchLike = async (u) => (asked.push(String(u)), new Response('', { status: 404 }))
+    await previewPicture(url(0), { fetcher, safe: true })  // the oldest one is forgotten: not fetched
+    await previewPicture(url(ISSUED_MAX), { fetcher, safe: true })
+    expect(asked).toEqual([url(ISSUED_MAX)])
+  })
+
   beforeEach(clearSearchCache)
   const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3])
 
