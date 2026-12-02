@@ -161,12 +161,15 @@ def _save(data, folder, name=FILE):
 
 
 class _HttpsOnly(urllib.request.HTTPRedirectHandler):
-    """A redirect may not leave https."""
+    """A redirect may not leave https, and a token does not follow it to another host."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if urllib.parse.urlparse(newurl).scheme != "https":
             raise ValueError("The picture moved to a plain http address")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlparse(newurl).hostname != urllib.parse.urlparse(req.full_url).hostname:
+            new.remove_header("Authorization")  # urllib copies it to any host; a token belongs to its own host
+        return new
 
 
 def _get(url):

@@ -11,6 +11,6 @@ describe('environment of the Python processes', () => {
     expect(env.PYTHONPATH).toBeUndefined()
     expect(env.HF_ENDPOINT).toBeUndefined()
     expect(env.HF_TOKEN).toBeUndefined()
-    expect(env).toMatchObject({ HF_HUB_DISABLE_TELEMETRY: '1', DO_NOT_TRACK: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1' })
+    expect(env).toMatchObject({ HF_HUB_DISABLE_TELEMETRY: '1', DO_NOT_TRACK: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1', ORT_DISABLE_TELEMETRY: '1' })
   })
 })

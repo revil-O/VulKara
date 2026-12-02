@@ -53,6 +53,7 @@ export default {
   lamaMissing: 'LaMa not available ({reason}), filling simply',
   downloadingUpscaler: 'Downloading the upscaling model (64 MB)',
   enlarging: 'Enlarging',
+  textMaySwap: 'This Mac has less memory than the text encoder needs: reading the prompt may use the swap and take longer, the picture itself runs as usual',
   startingComfy: 'Starting ComfyUI',
   downloadingControlnet: 'Downloading ControlNet ({size} GB, one-time)',
   downloadingPreprocessor: 'Downloading {name} preprocessor ({size} GB, one-time)',

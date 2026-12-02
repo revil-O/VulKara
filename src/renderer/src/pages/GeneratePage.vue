@@ -18,7 +18,7 @@ import { useQueueStore } from '../stores/queue'
 import { useImportsStore } from '../stores/imports'
 import { cleanError } from '../stores/runtimes'
 import { guidanceHint, stepsHint } from '../util/model_fit'
-import { MAX_LORAS, MODES, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, modelDefaults, emptyForm, formProblem, lorasFor, modelsFor, keepsPicture, takesFaceDetail, takesReferences, takesTurbo, takesUpsampler, takesSound, takesFps, maxVideoSeconds, fixedSampling, turboLora, upsamplerHelper, requiredHelper, removes, removeHelper, removeMethods, TURBO, type GenerateForm, type Mode } from '../util/job_form'
+import { MAX_LORAS, MODES, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, modelDefaults, emptyForm, formProblem, lorasFor, noLorasFamily, modelsFor, keepsPicture, takesFaceDetail, takesReferences, takesTurbo, takesUpsampler, takesSound, takesFps, maxVideoSeconds, fixedSampling, turboLora, upsamplerHelper, requiredHelper, removes, removeHelper, removeMethods, TURBO, type GenerateForm, type Mode } from '../util/job_form'
 import { MAX_REFERENCES } from '@shared/engine_job'
 import { DEFAULT_SIZES, RATIOS, VIDEO_1080P_MIN_RAM_GB, ratioOf, sizeForRatio } from '../util/sizes'
 import { useSystemStore } from '../stores/system'
@@ -73,6 +73,7 @@ const REMOVE_METHODS = removeMethods()
 const models = computed(() => modelsFor(props.mode, assets.models))
 const model = computed(() => models.value.find((m) => m.id === form.modelId))
 const loras = computed(() => lorasFor(model.value, assets.loras))
+const noLoras = computed(() => noLorasFamily(model.value))
 const samplers = computed(() => samplersFor(model.value?.meta))
 // the chosen sampler stays in the form across models; one a model lacks shows (and runs) as its default
 const samplerShown = computed({
@@ -686,7 +687,8 @@ const labelPreview = computed(() => {
             </select>
           </label>
 
-          <div v-if="loras.length && does.loras" class="field">
+          <p v-if="noLoras && does.loras" class="dim">{{ t('generate.panel.noLoras', { family: noLoras }) }}</p>
+          <div v-else-if="loras.length && does.loras" class="field">
             <span>{{ t('generate.panel.loras') }}</span>
             <div v-for="(l, i) in form.loras" :key="i" class="lora">
               <select v-model="l.id"><option v-for="a in loras" :key="a.id" :value="a.id">{{ a.title }}</option></select>

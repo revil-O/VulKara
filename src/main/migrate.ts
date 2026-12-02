@@ -4,7 +4,7 @@
 
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve as resolvePath, sep } from 'node:path'
 import { log } from './log'
 import { processEnv } from './env'
 
@@ -13,16 +13,18 @@ import { processEnv } from './env'
  * now that Chroma runs, for the Chroma checkpoints the first check marked as not runnable; -3: once more, now that
  * Z-Image runs, for the labels of Z-Image LoRAs that said no model can use them.
  */
-/** starts at which a move to the trash that keeps failing (a read-only drive) is given up */
+/** starts at which the check gives up on a move to the trash that keeps failing (a read-only drive) or a model file that stays unreadable */
 export const RECHECK_TRIES = 3
-export const RECHECK_FLAG = 'loras-rechecked-7'  // 4: sub-bases out of model.json "variant"; 5: FLUX.2 [klein] inpaints; 6: advice as negative prompt; 7: whole models filed as LoRAs
+export const RECHECK_FLAG = 'loras-rechecked-8'  // 4: sub-bases out of model.json "variant"; 5: FLUX.2 [klein] inpaints; 6: advice as negative prompt; 7: whole models filed as LoRAs; 8: Ming-Image files imported as Z-Image
 
 /**
  * Once: the installed LoRAs and models are checked again with the current detection (engines/diffusers/recheck.py,
  * run with the Diffusers runtime): a LoRA filed under the wrong family or without its sub-base (FLUX.2 [klein]
  * 4B / 9B), a Chroma checkpoint filed as FLUX.1 (it becomes a Chroma model, its base takes FLUX.1's T5 and VAE over),
- * a whole model filed as a LoRA (GhostMix v2: its folder goes to the trash, the model can be imported again).
- * Each changed manifest is kept as .bak. Without the runtime it
+ * a whole model filed as a LoRA (GhostMix v2: its folder goes to the trash, the model can be imported again), a
+ * Ming-Image file imported as Z-Image (it becomes a Ming-Image model; its Z-Image base folder goes to the trash).
+ * Each changed manifest is kept as .bak. A model file that could not be read is left alone and checked again at the
+ * next start (RECHECK_TRIES at most). Without the runtime it
  * waits for a later start, as it does for a models or LoRA folder on a drive that is not connected (exit 3); the flag
  * is written only after a run that ended well. Resolves true when it ran.
  */
@@ -50,21 +52,26 @@ export function recheckLibrary(command: { command: string; args: string[]; env?:
       let failed = false
       for (const line of lines) {
         log(`installed LoRAs / models checked again: ${line}`)
-        let item: { type?: string; folder?: string; not_lora?: boolean } = {}
+        let item: { type?: string; folder?: string; not_lora?: boolean; trash?: string; retry?: boolean } = {}
         try { item = JSON.parse(line) } catch { /* not a report line */ }
-        if (item.type === 'lora' && item.not_lora && item.folder) {
-          await trash(item.folder).catch((err) => {
+        if (item.retry) failed = true  // a model file that could not be read (drive away, cut-off download): not done yet
+        // a re-sorted model's old base: only a folder inside the model's own folder (checked here too)
+        const base = item.type === 'model' && item.trash && item.folder ? resolvePath(item.trash) : undefined
+        const gone = item.type === 'lora' && item.not_lora ? item.folder
+          : base && item.folder && base.startsWith(resolvePath(item.folder) + sep) ? base : undefined
+        if (gone) {
+          await trash(gone).catch((err) => {
             failed = true
-            log(`moving ${item.folder} to the trash failed: ${String(err)}`)
+            log(`moving ${gone} to the trash failed: ${String(err)}`)
           })
         }
       }
-      // a failed move is tried again at the next start, RECHECK_TRIES starts at most (the count beside the flag)
+      // a failed move or an unreadable model is tried again at the next start, RECHECK_TRIES starts at most (the count beside the flag)
       const tries = join(dataDir, `${RECHECK_FLAG}.tries`)
       const count = failed ? Number(existsSync(tries) ? readFileSync(tries, 'utf8') : 0) + 1 : 0
       if (failed && count < RECHECK_TRIES) writeFileSync(tries, String(count))
       else {
-        if (failed) log(`a move to the trash failed ${count} times: the start check gives up`)
+        if (failed) log(`a move to the trash or an unreadable model file failed ${count} times: the start check gives up`)
         writeFileSync(flag, '')
         rmSync(tries, { force: true })
       }

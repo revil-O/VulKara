@@ -11,7 +11,7 @@ import type { Asset } from '@shared/types'
 import { t } from '../i18n'
 
 // families only ComfyUI runs (i18n-ok: family names)
-const COMFY_ONLY = ['Wan', 'Anima', 'Lumina 2', 'MOSS-Image', 'Fibo 2.0']
+const COMFY_ONLY = ['Wan', 'Anima', 'Lumina 2', 'MOSS-Image', 'Ming-Image', 'Fibo 2.0']
 
 export interface CuratedModel {
   id: string
@@ -25,6 +25,8 @@ export interface CuratedModel {
   min_ram_gb: number
   /** the least memory when the engine streams the 16 bit model from the SSD (only where that needs less) */
   min_ram_gb_streamed?: number
+  /** below this much memory the text encoder is larger than the free memory: reading the prompt may use the swap */
+  min_ram_gb_no_swap?: number
   download_gb: number
   /** the service whose access token the download needs */
   needs_token: 'hf' | 'civitai' | null
@@ -58,6 +60,9 @@ export function memoryFit(m: CuratedModel, ramGb: number): 'memory' | 'streamed'
   if (!ramGb || m.min_ram_gb <= ramGb) return 'memory'
   return m.min_ram_gb_streamed && m.min_ram_gb_streamed <= ramGb ? 'streamed' : 'none'
 }
+
+/** Whether reading the prompt may use the swap on a Mac with this much memory (the picture itself runs as usual). */
+export const textMaySwap = (m: CuratedModel, ramGb: number): boolean => !!m.min_ram_gb_no_swap && !!ramGb && ramGb < m.min_ram_gb_no_swap
 
 export const importRequest = (m: CuratedModel): ImportRequest => ({ source: m.source, ref: m.ref, file: m.file, name: m.id })
 

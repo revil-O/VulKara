@@ -3,7 +3,8 @@
 """Installed LoRAs and models checked again with the current detection (registry.lora_identity, model_variant,
 is_chroma): a LoRA filed under the wrong family (a kohya FLUX.1 LoRA taken for SDXL, a Qwen-Image 2.1 LoRA for
 Qwen-Image …), a missing sub-base (FLUX.2 [klein] 4B / 9B), a Chroma checkpoint filed as FLUX.1 [schnell] or marked
-as not runnable before Chroma was supported (it becomes a Chroma model; its base takes FLUX.1's T5 and VAE over), the
+as not runnable before Chroma was supported (it becomes a Chroma model; its base takes FLUX.1's T5 and VAE over), a
+Ming-Image file imported as Z-Image (it becomes a Ming-Image model; the app moves its Z-Image base to the trash), the
 label of a LoRA whose family became runnable (Z-Image) that still says no model can use it, a maker's advice kept as
 the negative prompt (Juggernaut XL).
 
@@ -118,6 +119,48 @@ def chroma_manifest(folder, m, ram_gb=None):
             "img2img": True, "inpaint": True, "inpaint_only": False, "runtime": "diffusers", "kind": "image"}
 
 
+def _ming_file(folder, m):
+    """Whether the file of a model imported as Z-Image is Ming-Image (Z-Image's DiT without the pad tokens, imported
+    before Ming-Image was known); None when the file can not be read (a drive not connected, a cut-off download)."""
+    try:
+        path = os.path.join(folder, m["file"])
+        return registry.detect_from_single_file(_single_file_shapes(path), path)[0] == "ming_image"
+    except registry.UnsupportedModel:
+        return False  # read, but no model the detection knows: the same at every start, no retry
+    except (OSError, ValueError):
+        return None
+
+
+def ming_manifest(folder, m, ram_gb=None):
+    """The manifest fields of a Ming-Image file once imported as Z-Image, as an import of it would write them: ComfyUI
+    runs it, the Z-Image base goes (its text encoder and VAE are downloaded when it is first used,
+    importer.ensure_comfy_base), memory plan."""
+    import importer
+    spec = registry.ARCHS["ming_image"]
+    comps = dict(spec["fallback_params"])
+    # the file counts by its size in 16 bit equivalents: GGUF and int8 as the import counts them, bf16 as its parameters
+    # (an FP8 file was converted to GGUF on the Z-Image import)
+    comps[spec["denoiser"]] = os.path.getsize(os.path.join(folder, m["file"])) / 2e9
+    plan = importer.make_plan({"arch": "ming_image", "components": comps, "denoiser": spec["denoiser"],
+                               "layout": "comfy_files"}, m.get("quant_request") or "auto", ram_gb)
+    side = {"width": plan["default_side"], "height": plan["default_side"]} if plan.get("default_side") else {}
+    return {"arch": "ming_image", "family": spec["family"], "label": spec["label"], "unsupported": None,
+            "layout": "comfy_files", "runtime": "comfyui", "files": {"diffusion_model": m["file"]},
+            "base_repo": spec["base_repo"], "base_dir": None, "denoiser": spec["denoiser"], "components": comps,
+            "plan": plan, "min_ram_gb": plan["min_ram_gb"], "defaults": {**spec["defaults"], **side},
+            "resolutions": spec["resolutions"], "negative_prompt": spec["negative_prompt"], "img2img": spec["img2img"],
+            "inpaint": False, "inpaint_only": False, "user_loras": False, "sub_base": None, "kind": "image"}
+
+
+def _own_base(folder, m):
+    """The Z-Image base folder of a model re-sorted to Ming-Image, for the trash: only when it lies inside the model's
+    own folder (links resolved), never a shared folder or one outside it."""
+    import importer
+    base = os.path.normpath(str(importer._base_folder(folder, m)))
+    real, own = os.path.realpath(base), os.path.realpath(folder)
+    return base if os.path.isdir(real) and real.startswith(own + os.sep) else None
+
+
 def _advice_negative(m):
     """A negative prompt read before maker_settings knew advice from a prompt (Juggernaut XL's "Start with no
     negative, …"): out of the maker's settings, and out of the defaults while it is still the maker's."""
@@ -133,14 +176,21 @@ def _advice_negative(m):
 
 
 def model_changes(folder, m, ram_gb=None):
-    """{field: (old, new)} for a model."""
+    """{field: (old, new)} for a model, or {"error": text, "retry": True} when its file can not be read yet."""
     out = _advice_negative(m)
     arch = m.get("arch")
     single = m.get("layout") == "single_denoiser" and m.get("file")
-    # a Chroma checkpoint imported as FLUX.1, or marked as not runnable when Chroma was not supported yet
-    if single and ((arch in ("flux1_schnell", "flux1_dev") and _is_chroma_file(folder, m))
-                   or (arch == "chroma" and m.get("unsupported"))):
-        for field, new in chroma_manifest(folder, m, ram_gb).items():
+    # a Chroma checkpoint imported as FLUX.1, or marked as not runnable when Chroma was not supported yet; a Ming-Image
+    # file imported as Z-Image
+    chroma = single and ((arch in ("flux1_schnell", "flux1_dev") and _is_chroma_file(folder, m))
+                         or (arch == "chroma" and m.get("unsupported")))
+    ming = bool(single and arch == "z_image") and _ming_file(folder, m)  # None: only a file that can not be read
+    if ming is None:
+        # left alone (never changed because of a read error), but the check is not done: tried again at the next start
+        return {"error": "file can not be read, checked again at the next start", "retry": True}
+    if chroma or ming:
+        new_fields = chroma_manifest(folder, m, ram_gb) if chroma else ming_manifest(folder, m, ram_gb)
+        for field, new in new_fields.items():
             if m.get(field) != new and not (new is None and field not in m):
                 out[field] = (m.get(field), new)
         old_ram = (m.get("plan") or {}).get("ram_gb")
@@ -241,6 +291,10 @@ def recheck(models_dir, loras_dir, apply=False, ram_gb=None):
                         base = "not changed (%s): missing parts are downloaded when it is first used" % e
                     if base:
                         item["base"] = base
+                if kind == "model" and changes.get("arch", (None, None))[1] == "ming_image":
+                    trash = _own_base(folder, data)  # before the manifest: it names the old base
+                    if trash:
+                        item["trash"] = trash  # the app moves it to the trash (src/main/migrate.ts)
                 if apply:
                     _apply(path, data, changes)
             report.append(item)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { controlsFor, cropForRatio, dragCrop, shown, type Can } from './develop_ui'
+import { controlsFor, cropForRatio, dragCrop, exportSummary, listKey, nudgeCrop, previewsToDelete, shown, type Can } from './develop_ui'
 
 const none: Can = { noise: false, sharpness: false, detail: false, moire: false, lensCorrection: false, highlightRecovery: false, localToneMap: false }
 const all: Can = { noise: true, sharpness: true, detail: true, moire: true, lensCorrection: true, highlightRecovery: true, localToneMap: true }
@@ -66,4 +66,63 @@ describe('the crop frame', () => {
     expect(kept.y + kept.h).toBeCloseTo(0.7)
     expect(kept.y).toBeGreaterThanOrEqual(0)
   })
+})
+
+describe('listKey', () => {
+  const m = { meta: false, ctrl: false, alt: false, repeat: false }
+  it('moves the selection and stays at the ends', () => {
+    expect(listKey('ArrowDown', m, 1, 3, false)).toEqual({ select: 2 })
+    expect(listKey('ArrowDown', m, 2, 3, false)).toEqual({ select: 2 })
+    expect(listKey('ArrowUp', m, 0, 3, false)).toEqual({ select: 0 })
+    expect(listKey('Home', m, 2, 3, false)).toEqual({ select: 0 })
+    expect(listKey('End', m, 0, 3, false)).toEqual({ select: 2 })
+  })
+  it('removes and toggles', () => {
+    expect(listKey('Delete', m, 1, 3, false)).toEqual({ remove: 1 })
+    expect(listKey('Backspace', m, 1, 3, false)).toEqual({ remove: 1 })
+    expect(listKey(' ', m, 1, 3, false)).toEqual({ toggle: 1 })
+  })
+  it('ignores keys with command, control or option, and a repeating remove', () => {
+    for (const k of ['meta', 'ctrl', 'alt']) {
+      expect(listKey('Backspace', { ...m, [k]: true }, 1, 3, false)).toBeNull()
+      expect(listKey('ArrowUp', { ...m, [k]: true }, 1, 3, false)).toBeNull()
+    }
+    expect(listKey('Delete', { ...m, repeat: true }, 1, 3, false)).toBeNull()
+    expect(listKey('ArrowDown', { ...m, repeat: true }, 1, 3, false)).toEqual({ select: 2 })
+  })
+  it('ignores keys while another control has focus (inField)', () => {
+    expect(listKey('ArrowDown', m, 1, 3, true)).toBeNull()
+    expect(listKey(' ', m, 1, 3, true)).toBeNull()
+  })
+  it('ignores keys in a field, an empty list and other keys', () => {
+    expect(listKey('Delete', m, 1, 3, true)).toBeNull()
+    expect(listKey('ArrowDown', m, 0, 0, false)).toBeNull()
+    expect(listKey('a', m, 0, 3, false)).toBeNull()
+  })
+})
+
+describe('nudgeCrop', () => {
+  const c = { x: 0.2, y: 0.2, w: 0.5, h: 0.5 }
+  const m = { shift: false, alt: false }
+  it('moves by 0.01, 0.002 with Alt, and stays in the picture', () => {
+    expect(nudgeCrop(c, 'ArrowRight', m, null)!.x).toBeCloseTo(0.21)
+    expect(nudgeCrop(c, 'ArrowLeft', { ...m, alt: true }, null)!.x).toBeCloseTo(0.198)
+    expect(nudgeCrop({ ...c, x: 0.5 }, 'ArrowRight', m, null)!.x).toBeCloseTo(0.5)
+  })
+  it('resizes with Shift', () => {
+    expect(nudgeCrop(c, 'ArrowRight', { ...m, shift: true }, null)!.w).toBeCloseTo(0.51)
+  })
+  it('ignores other keys', () => expect(nudgeCrop(c, 'a', m, null)).toBeNull())
+})
+
+describe('exportSummary', () => {
+  it('reports all ok, mixed and all failed', () => {
+    expect(exportSummary([{ path: '/a/x.jpg', out: '/o/x.jpg' }])).toMatchObject({ saved: ['/o/x.jpg'], failed: [], canGoOn: true, askFirst: false })
+    expect(exportSummary([{ path: '/a/x.jpg', out: '/o/x.jpg' }, { path: '/a/y.jpg', error: 'bad' }])).toMatchObject({ failed: [{ name: 'y.jpg', error: 'bad' }], canGoOn: true, askFirst: true })
+    expect(exportSummary([{ path: '/a/y.jpg', error: 'bad' }])).toMatchObject({ saved: [], canGoOn: false, askFirst: false })
+  })
+})
+
+describe('previewsToDelete', () => {
+  it('keeps the files still in use', () => expect(previewsToDelete(['a', 'b', 'c'], ['b'])).toEqual(['a', 'c']))
 })

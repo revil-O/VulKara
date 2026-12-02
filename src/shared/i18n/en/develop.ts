@@ -61,6 +61,8 @@ export default {
   withGeometry: 'with crop and turn',
   applyHint: "Copies this photo's settings to the other photos. Crop and turn differ from photo to photo, so they only go along when ticked.",
   applied: { one: 'Applied to {n} photo', other: 'Applied to {n} photos' },
+  noPhotos: 'No photos found (RAW or HEIC, only the top level of a folder).',
+  cut: 'Only the first {n} photos were taken.',
   exportTitle: 'Export',
   format: 'Format',
   jpeg: 'JPEG (sRGB, quality 92)',
@@ -76,4 +78,9 @@ export default {
   ready: { one: '{n} photo', other: '{n} photos' },
   toRestore: 'Continue in Restore',
   toEnhance: 'Continue in Enhance',
+  list: 'Photos',
+  frameLabel: 'Crop frame (arrow keys move it, Shift resizes, ⌥ for fine steps)',
+  presetChoose: 'Choose a preset',
+  exportPartial: '{saved} saved, {failed} failed',
+  confirmGoOn: '{failed} failed – continue with the {saved} saved?',
 } as const

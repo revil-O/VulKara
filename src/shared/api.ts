@@ -132,6 +132,12 @@ export interface ViewerPayload {
   index: number
 }
 
+/** What a radar info window hands back to the main window: check one entry or import it. */
+export interface RadarAction {
+  type: 'check' | 'import'
+  id: string
+}
+
 /** What a viewer window hands back to the main window. */
 export interface ViewerAction {
   /** reuse: the job's settings into the form of page; continue: the file as input of page */
@@ -531,6 +537,88 @@ export interface ImportRequest {
   force?: boolean
 }
 
+/** One installed model checked for a newer version at its source. */
+export interface ModelUpdateItem {
+  /** the model's folder */
+  asset: string
+  name: string
+  source: 'hf' | 'civitai'
+  /** false when the source cannot tell (no hashes recorded, gated repository, removed page) */
+  checkable: boolean
+  current?: string
+  newer?: { ref: string; name: string; date: string; size?: number }
+  /** what to hand to imports.add to fetch the newer version */
+  request?: ImportRequest
+}
+
+export interface ModelUpdatesStatus {
+  checkedAt?: number
+  error?: string
+  items: ModelUpdateItem[]
+  /** `<asset>|<ref>` of newer versions the user turned down */
+  dismissed: string[]
+}
+
+/** A newly published model the radar found (one line of the Python radar), with the stage the app gives it. */
+export interface RadarEntry {
+  id: string
+  source: 'hf' | 'comfy-org' | 'civitai' | 'mflux'
+  ref: string | null
+  title: string
+  url: string
+  created?: string | null
+  license?: string | null
+  gated?: boolean
+  base_model?: string | null
+  /** Hugging Face library_name (diffusers, diffusion-single-file, gguf, mlx) */
+  library?: string | null
+  family?: string
+  /** the diffusers pipeline class named in the model's config */
+  class_name?: string | null
+  derivative_of?: string | null
+  /** how many finetunes and quantizations of this model the run saw */
+  derivatives?: number
+  stage: 'A' | 'B' | 'C' | 'D' | 'E' | 'guess' | 'unknown'
+  /** what the app would have to do (set by the user's check, stage C) */
+  plan?: unknown
+  reason?: string
+  /** when a run last saw the entry (ms) */
+  checkedAt?: number
+  /** short description from the model card, fetched when the info window opens; '' = none found */
+  about?: string
+  aboutAt?: number
+  /** the Civitai model is NSFW: the text is shown only when safe mode is off */
+  aboutNsfw?: boolean
+}
+
+/** One model of the Radar list: every entry the run found for it, put together for display (see groupRadar). */
+export interface RadarModel {
+  key: string
+  name: string
+  /** best stage of the entries */
+  stage: RadarEntry['stage']
+  /** the entry with the best stage (a tie: the original before the sources) */
+  lead: RadarEntry
+  /** the maker's Hugging Face entry, when the run found one */
+  original?: RadarEntry
+  /** the original (if Hugging Face) and every Comfy-Org, mflux and Civitai entry */
+  sources: RadarEntry[]
+  /** further Hugging Face entries of other accounts */
+  copies: number
+  entries: RadarEntry[]
+}
+
+export interface RadarStatus {
+  /** end of the last complete run (ms); the next run asks from here */
+  checkedAt?: number
+  /** the last attempt, complete or not (ms): the schedule waits from here */
+  attemptedAt?: number
+  /** why the last run ended early: 'rate' (Hugging Face limit) or 'offline' */
+  stopped?: string
+  entries: RadarEntry[]
+  enums: string[]
+}
+
 /** What an import would bring, found out without downloading it. */
 export interface ImportInfo {
   kind: 'model' | 'lora'
@@ -541,6 +629,8 @@ export interface ImportInfo {
   minRamGb?: number
   /** too large for the memory: it runs streamed from the SSD (minRamGb is then what that needs) */
   streamed?: boolean
+  /** the text encoder is larger than the free memory: reading the prompt may use the swap */
+  textMaySwap?: boolean
   /** how the model would be compressed to fit */
   quant?: string
   inPlace: boolean
@@ -596,6 +686,28 @@ export interface VulkaraApi {
     /** asks PyPI and GitHub; force: also when the last check is younger than 12 hours */
     checkUpdates(force?: boolean): Promise<RuntimeUpdates>
     onUpdates(fn: (updates: RuntimeUpdates) => void): () => void
+  }
+  radar: {
+    status(): Promise<RadarStatus>
+    /** asks the sources; force: also when the last run is younger than an hour */
+    check(force?: boolean): Promise<RadarStatus>
+    setResult(id: string, result: { stage: 'C' | 'E'; plan?: unknown; reason?: string }): Promise<RadarStatus>
+    /** short description of an entry's model card (fetched once, kept 30 days); undefined when there is none */
+    about(id: string): Promise<string | undefined>
+    onChanged(fn: (status: RadarStatus) => void): () => void
+    /** opens the model's info window (a window of its own) */
+    info(model: RadarModel): Promise<void>
+    /** in the info window: the model it was opened with */
+    infoPayload(): Promise<RadarModel | undefined>
+    /** in the info window: ask the main window to check or import an entry */
+    act(action: RadarAction): Promise<void>
+    onAction(fn: (action: RadarAction) => void): () => void
+  }
+  modelUpdates: {
+    status(): Promise<ModelUpdatesStatus>
+    check(): Promise<ModelUpdatesStatus>
+    dismiss(asset: string, ref: string): Promise<ModelUpdatesStatus>
+    onChanged(fn: (status: ModelUpdatesStatus) => void): () => void
   }
   queue: {
     add(job: Omit<Job, 'id'>, count?: number): Promise<string[]>
@@ -731,7 +843,11 @@ export interface VulkaraApi {
   }
   develop: {
     /** RAW and HEIC photos or folders of them, chosen in a dialog; every one granted to the pages */
-    choose(): Promise<string[]>
+    choose(): Promise<{ photos: string[]; cut: boolean }>
+    /** dropped photos and folders read like choose(): the photos (folders one level deep, at most 500), `cut` when more were there */
+    expand(paths: string[]): Promise<{ photos: string[]; cut: boolean }>
+    /** deletes finished preview files (only inside the helper's preview folder); returns how many */
+    forget(paths: string[]): Promise<number>
     /** what the helper knows of the photo (size, camera, ...) */
     info(path: string): Promise<Record<string, any>>
     /** vk-file path of a fresh preview with these settings */

@@ -72,10 +72,11 @@ describe('imports', () => {
 
   it('translates the dry run of the importer', async () => {
     expect(toInfo({ arch: 'sdxl', label: 'SDXL', download_gb: 6.9, gated: false, plan: { fits: true, min_ram_gb: 12, quant: { unet: 'none' } } }))
-      .toEqual({ kind: 'model', label: 'SDXL', downloadGb: 6.9, gated: false, fits: true, minRamGb: 12, streamed: false, quant: undefined, inPlace: false, note: undefined, triggerWords: undefined })
+      .toEqual({ kind: 'model', label: 'SDXL', downloadGb: 6.9, gated: false, fits: true, minRamGb: 12, streamed: false, textMaySwap: false, quant: undefined, inPlace: false, note: undefined, triggerWords: undefined })
     expect(toInfo({ type: 'lora', label: 'Style (SDXL)', download_gb: 0.2, trigger_words: ['styl3'], plan: { quant: { transformer: 'q8' } } }))
       .toMatchObject({ kind: 'lora', triggerWords: ['styl3'], quant: 'q8' })
     expect(toInfo({ label: 'FLUX.1', plan: { fits: true, streamed: true, min_ram_gb: 14 } })).toMatchObject({ streamed: true, minRamGb: 14 })
+    expect(toInfo({ label: 'Ming-Image', plan: { fits: true, text_may_swap: true } }).textMaySwap).toBe(true)
     // Civitai: the versions of the model to choose another
     expect(toInfo({ type: 'lora', source: 'civitai', model_id: 7, version_id: 71, model_name: 'Grain', version_name: 'v2',
       versions: [{ id: 71, name: 'v2', base_model: 'SDXL 1.0', usable: true, reason: '' }, { id: 70, name: 'v1', usable: false, reason: 'only a .pt file' }, { name: 'no id' }] }).civitai)

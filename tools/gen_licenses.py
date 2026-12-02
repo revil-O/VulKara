@@ -225,6 +225,15 @@ GITHUB_HELPERS = [
          license_url="https://github.com/sczhou/CodeFormer/blob/master/LICENSE", model="no", outputs="no",
          note="For non-commercial use only: restored faces may not be used commercially. VulKara is free and downloads "
               "the weights from the project on first use."),
+    dict(group="Helper models", id=None, title="RestoreFormer++ (faces, Restore)",
+         source="https://github.com/wzhouxiff/RestoreFormerPlusPlus/releases/tag/v1.0.0", license="Apache-2.0",
+         license_url="https://github.com/wzhouxiff/RestoreFormerPlusPlus/blob/main/LICENSE", model="no", outputs="yes",
+         note="Apache-2.0, no limits on the outputs. VulKara downloads the weights from the project on first use and "
+              "reads them as numbers only (no executable code)."),
+    dict(group="Helper models", id=None, title="Depth Anything V2 Base (depth control pictures)",
+         source="https://huggingface.co/depth-anything/Depth-Anything-V2-Base-hf", license="CC BY-NC 4.0",
+         license_url="https://creativecommons.org/licenses/by-nc/4.0/", model="no", outputs="no",
+         note="For non-commercial use only. VulKara downloads the weights from Hugging Face on first use."),
     # Apache-2.0 on Hugging Face, but trained from SDXL Inpainting 0.1, whose licence and use restrictions carry over
     dict(group="Helper models", id=None, title="RORem (object removal, Inpainting)",
          source="https://huggingface.co/LetsThink/RORem",
@@ -249,6 +258,8 @@ GITHUB_HELPERS = [
 # curated models downloaded from a repackaging: the maker's page as the source, and what the entry adds
 OVERRIDES = {
     "MOSS-Image": dict(source="https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT"),
+    "ming-image-0.2-design": dict(
+        note="Ming-Image 0.2 Design by inclusionAI, repackaged for ComfyUI by Comfy-Org."),
     "MOSS-Image-8step-DMD": dict(note="lodestones' 8-step DMD LoRA (Apache 2.0) merged into MOSS-Image SFT."),
     "LTX-2.3-MLX-4bit": dict(source="https://huggingface.co/Lightricks/LTX-2.3",
                              note="Free use below USD 10 million annual revenue; companies above need a paid commercial licence from Lightricks. The use restrictions of Attachment A apply to the model and its outputs; Lightricks claims no rights in the outputs. Quantized to 4 bit for MLX by dgrauet (ltx-2.3-mlx-q4)."),

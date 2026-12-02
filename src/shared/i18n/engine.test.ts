@@ -20,6 +20,7 @@ const LINES = [
   'Downloading SeedVR2 (7.3 GB, one-time) 40%', 'Downloading the Z-Image Turbo training adapter (0.3 GB, one-time) 12%', 'Upscaling (SeedVR2)', 'Decoding (SeedVR2)',
   'The result is 2048 × 1536: SeedVR2 makes at most 2048 pixels on the longer side',
   'Faces not refined: no network',
+  'This Mac has less memory than the text encoder needs: reading the prompt may use the swap and take longer, the picture itself runs as usual',
   'Outpaint LoRA not available: extended with FLUX.2 [klein] 9B',
   'FLUX.2 [klein] 9B extends less well; without LoRAs of its own, an installed FLUX.2 [klein] 4B would extend',
 ]
@@ -42,5 +43,6 @@ describe('engine status lines in German', () => {
   it('are translated with the decimal mark of the language', () => {
     expect(engineText('de', 'Downloading ControlNet (2.5 GB, one-time) 12%')).toMatch(/2,5 GB.* 12%$/)
     expect(engineText('de', 'Decoding')).not.toBe('Decoding')
+    expect(engineText('de', 'This Mac has less memory than the text encoder needs: reading the prompt may use the swap and take longer, the picture itself runs as usual')).toMatch(/^Dieser Mac/)
   })
 })

@@ -5,7 +5,7 @@
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, net, powerSaveBlocker, ShareMenu, shell, type IpcMainInvokeEvent } from 'electron'
 import { type ChildProcess, execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { totalmem } from 'node:os'
 import { describeMac, macModel } from './mac_model'
@@ -18,7 +18,7 @@ import { anyEngineInstalled, dispatch, forgetMlxRefusals, guard, stopEngines, st
 import { History } from './history'
 import { FileAccess } from './file_access'
 import { unlabelledOf } from './unlabelled'
-import { ImportQueue, processRunner, publicRef } from './imports'
+import { ImportError, ImportQueue, processRunner, publicRef } from './imports'
 import { PhotoSelector, installedTools, recommendedTools } from './photo_tools'
 import { pruneSelections, selectionsDir, subjectMask, nativeHelper } from './subject_mask'
 import { listHelpers, usesNonCommercialHelper } from './helpers'
@@ -35,7 +35,7 @@ import { loraDetails, setCategory, setTriggerWords } from './loras'
 import { previewPicture, searchLoras, type FetchLike } from './lora_search'
 import { captionImage, detect, detectPose, findFaces } from './pose'
 import { checkPhotos, exportCopy } from './scans'
-import { DevelopHelper, exportPhotos } from './develop'
+import { DevelopHelper, exportPhotos, grantPhotos, onlyDropped, rememberDropped } from './develop'
 import { loadPresets, loadSettings, removePreset, savePreset, saveSettings } from './develop_store'
 import { DEVELOP_EXT, DEVELOP_PHOTO, cleanSettings } from '../shared/develop'
 import { Trainer, folderImages } from './training'
@@ -43,16 +43,19 @@ import { JobQueue } from './queue'
 import { runTool } from './tool_process'
 import { dirSize, engineCommand, installRuntime, listRuntimes, removeRuntime, staleRuntimes, updateTargets, type RuntimeId } from './runtimes'
 import { AUTO_INTERVAL, UpdateChecker } from './runtime_updates'
+import { ABOUT_MAX_BYTES, ModelRadar, readCapped, type RadarRun } from './model_radar'
+import { ModelUpdates, tokenOnRetry } from './model_updates'
+import curatedModels from '@shared/data/curated_models.json'
 import { APP_CHECK_INTERVAL, AppUpdater, appCheckDue } from './app_update'
 import { checkToken, getToken, hasToken, setToken, type TokenService } from './secrets'
-import { closeViewers, isViewer, openViewer, viewerPayload } from './viewer'
+import { closeViewers, isRadarInfo, isViewer, openRadarInfo, openViewer, radarAction, radarInfoPayload, viewerPayload } from './viewer'
 import { isMonitor, monitorContents } from './monitor_window'
 import { confirmSplash, isSplash, splashState } from './splash'
 import { engineLine, mainLanguage, t } from './i18n'
 import { MAX_REFERENCES } from '@shared/engine_job'
 import { engineEnv, getSettings, helpersDir, historyDir, imagesDir, isValidSetting, modelsDir, scanExportDir, settableByPage, lorasDir, onSettingChanged, setSetting } from './settings'
 import type { LoraSearchRequest } from '@shared/lora_bases'
-import type { AppUpdateState, FoundPhotos, ImportJob, ImportRequest, QueueSnapshot, TrainingRequest, UpdateWork, ViewerAction, ViewerItem } from '@shared/api'
+import type { AppUpdateState, FoundPhotos, ImportJob, ImportRequest, QueueSnapshot, RadarAction, RadarModel, TrainingRequest, UpdateWork, ViewerAction, ViewerItem } from '@shared/api'
 import { FOLDER_KEYS, type FolderKey, type Settings } from '@shared/settings'
 import type { Job } from '@shared/types'
 
@@ -245,6 +248,7 @@ const imports = new ImportQueue(
       log(`[import] the model could not be linked into the models folder: ${(err as Error).message}`)
     }
     send('assets:change')
+    if (getSettings().modelUpdateChecks) void checkModelUpdates()
     // the preview picture from the source passes the content filter like a result (safe mode included)
     const preview = typeof result.model_path === 'string' ? join(result.model_path, 'preview.jpg') : ''
     if (preview && existsSync(preview)) {
@@ -392,6 +396,66 @@ const runtimeUpdates = (): UpdateChecker => (updateChecker ??= new UpdateChecker
   log,
 }))
 
+// newer versions of installed models at Hugging Face / Civitai (model_updates.ts)
+let modelUpdatesChecker: ModelUpdates | undefined
+const modelUpdates = (): ModelUpdates => (modelUpdatesChecker ??= new ModelUpdates({
+  fetcher: tokenOnRetry((url, init) => net.fetch(url, { ...init, signal: AbortSignal.timeout(20_000) }), () => getToken('huggingface')),
+  file: join(dataDir(), 'model-updates.json'),
+  log,
+}))
+
+/** Checks the installed models (never LoRAs: they have their own version check) and tells the pages. */
+let modelUpdatesRunning: Promise<unknown> | undefined
+function checkModelUpdates(): Promise<unknown> {
+  return (modelUpdatesRunning ??= (async () => {
+    const assets = listAssets().filter((a) => a.type === 'model').flatMap((a) => {
+      const manifest = readJsonFile(join(a.folder, 'model.json'))
+      return manifest ? [{ folder: a.folder, manifest }] : []
+    })
+    send('modelUpdates:changed', await modelUpdates().check(assets))
+  })().finally(() => { modelUpdatesRunning = undefined }))
+}
+
+function readJsonFile(path: string): Record<string, unknown> | undefined {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+  } catch {
+    return undefined
+  }
+}
+
+const RADAR_TIMEOUT = 5 * 60_000
+
+/** The Python radar (engines/diffusers/radar.py): one `__radar__` line; undefined when it fails or takes too long. */
+function runRadar(since: number, enums: string[], safe: boolean): Promise<RadarRun | undefined> {
+  // the curated list is bundled into the JS: the script reads it from a file
+  const curated = join(dataDir(), 'curated_models.json')
+  const enumsFile = join(dataDir(), 'radar-enums.json')
+  writeFileSync(curated, JSON.stringify(curatedModels))
+  writeFileSync(enumsFile, JSON.stringify(enums))
+  const cmd = engineCommand('diffusers', ['radar', String(since), curated, ...(safe ? ['--safe'] : []), '--enums', enumsFile])
+  if (!cmd) return Promise.resolve(undefined)
+  let result: RadarRun | undefined
+  let proc: ChildProcess | undefined
+  const timer = setTimeout(() => { log('[radar] took too long and was stopped'); proc?.kill() }, RADAR_TIMEOUT)
+  return runTool(cmd, engineEnv(), (tag, payload) => { if (tag === '__radar__') result = payload as unknown as RadarRun }, (p) => { proc = p })
+    .then((end) => {
+      if (end.code !== 0) log(`[radar] no result (exit ${end.code})`)
+      return end.code === 0 ? result : undefined
+    }, (err) => { log(`[radar] failed: ${String(err)}`); return undefined })
+    .finally(() => clearTimeout(timer))
+}
+
+let modelRadarCache: ModelRadar | undefined
+const modelRadar = (): ModelRadar => (modelRadarCache ??= new ModelRadar({ run: runRadar, file: join(dataDir(), 'model-radar.json'), log }))
+// one run at a time: the schedule's tick and the "Turn on" click share it
+let radarRunning: Promise<unknown> | undefined
+const radarCheck = (force: boolean): Promise<unknown> => (radarRunning ??= (async () => {
+  const result = await modelRadar().check(force, !getSettings().allowExplicit)
+  send('radar:changed', result)
+  return result
+})().finally(() => { radarRunning = undefined }))
+
 // the app's own update: the newest release on GitHub (app_update.ts)
 let appUpdater: AppUpdater | undefined
 const appUpdate = (): AppUpdater => (appUpdater ??= new AppUpdater({
@@ -412,6 +476,10 @@ export const appUpdateBusy = (): boolean => ['downloading', 'checking', 'restart
  *  (every 15 minutes), the runtimes' packages (once a day, and not while one is installed). */
 function scheduleUpdateChecks(): void {
   const tick = (): void => {
+    // the model checks have their own switches, independent of the runtimes' one
+    const { modelUpdateChecks, modelRadar: radarOn } = getSettings()
+    if (modelUpdateChecks && modelUpdates().olderThan(AUTO_INTERVAL) && !busy() && !installing.size) void checkModelUpdates()
+    if (radarOn && modelRadar().olderThan(7 * 86_400_000) && !busy()) void radarCheck(false)
     if (!getSettings().updateChecks) return
     const own = appUpdate().status()
     if (appCheckDue(own.checkedAt, !!own.checkError, Date.now(), busy())) void appUpdate().check()
@@ -426,6 +494,8 @@ function scheduleUpdateChecks(): void {
 // what a viewer window may ask for; everything else is for the main window only
 // every window asks for the app's language (i18n:lang) before it shows its page
 const VIEWER_CHANNELS = new Set(['viewer:payload', 'viewer:act', 'files:saveAs', 'files:reveal', 'files:share', 'files:copyImage', 'i18n:lang'])
+// a radar info window only reads its model and its description and hands a check or import back
+const RADAR_CHANNELS = new Set(['radar:infoPayload', 'radar:about', 'radar:act', 'i18n:lang'])
 const SPLASH_CHANNELS = new Set(['splash:state', 'splash:confirm', 'app:info', 'i18n:lang'])
 // the monitor window only reads: the stats, the Mac, the queue
 const MONITOR_CHANNELS = new Set(['system:stats', 'system:hardware', 'queue:snapshot', 'i18n:lang'])
@@ -439,9 +509,10 @@ function handleFrom(channel: string, fn: SenderHandler): void {
     // only the app's own pages, not a frame something loaded into them
     const fromMain = !!win && event.sender === win.webContents
     const fromViewer = VIEWER_CHANNELS.has(channel) && isViewer(event.sender)
+    const fromRadar = RADAR_CHANNELS.has(channel) && isRadarInfo(event.sender)
     const fromSplash = SPLASH_CHANNELS.has(channel) && isSplash(event.sender)
     const fromMonitor = MONITOR_CHANNELS.has(channel) && isMonitor(event.sender)
-    if (!(fromMain || fromViewer || fromSplash || fromMonitor) || event.senderFrame !== event.sender.mainFrame) throw new Error('not allowed')
+    if (!(fromMain || fromViewer || fromRadar || fromSplash || fromMonitor) || event.senderFrame !== event.sender.mainFrame) throw new Error('not allowed')
     return (fn as (e: IpcMainInvokeEvent, ...a: unknown[]) => unknown)(event, ...args)
   })
 }
@@ -453,10 +524,12 @@ function handle(channel: string, fn: Handler): void {
 
 export function registerIpc(): void {
   void pruneSelections(selectionsDir(dataDir()), (path) => history.hasFile(path))
+  const dropped = new Set<string>() // every path really dropped (folders too): develop:expand reads only these
   ipcMain.on('files:dropped', (event, path: unknown) => {
     // synchronous, so the picture can be shown right after; only the main window's own page
-    if (win && event.sender === win.webContents && event.senderFrame === event.sender.mainFrame && typeof path === 'string' && (isMedia(path) || DEVELOP_PHOTO.test(path))) {
-      fileAccess.grantFile(path)
+    if (win && event.sender === win.webContents && event.senderFrame === event.sender.mainFrame && typeof path === 'string') {
+      if (isAbsolute(path)) rememberDropped(dropped, path)
+      if (isMedia(path) || DEVELOP_PHOTO.test(path)) fileAccess.grantFile(path)
     }
     event.returnValue = true
   })
@@ -560,6 +633,51 @@ export function registerIpc(): void {
     send('runtimes:updatesChanged', checker.status())  // checking
     const result = await pending
     send('runtimes:updatesChanged', result)
+    return result
+  })
+  handle('radar:status', () => modelRadar().status())
+  handle('radar:check', (force: boolean) => radarCheck(force === true))
+  handle('radar:about', (id: string) => {
+    if (typeof id !== 'string') throw new Error('Invalid radar id')
+    return modelRadar().about(id, async (url) => {
+      const res = await net.fetch(url, { headers: { 'User-Agent': 'VulKara' }, signal: AbortSignal.timeout(20_000) })
+      if (!res.ok) return { ok: false, status: res.status }
+      const md = url.endsWith('.md')
+      // a JSON answer over the cap is refused (no description), a README is cut (its first paragraphs are what counts)
+      if (!md && Number(res.headers.get('content-length')) > ABOUT_MAX_BYTES) {
+        await res.body?.cancel()
+        return { ok: true, status: res.status }
+      }
+      const { text, cut } = await readCapped(res.body)
+      return { ok: true, status: res.status, ...(md ? { text } : cut ? {} : { json: JSON.parse(text) }) }
+    }, !getSettings().allowExplicit)
+  })
+  handle('radar:setResult', (id: string, r: { stage: 'C' | 'E'; plan?: unknown; reason?: string }) => {
+    if (typeof id !== 'string' || !r || (r.stage !== 'C' && r.stage !== 'E')) throw new Error('Invalid radar result')
+    const result = modelRadar().setResult(id, { stage: r.stage, plan: r.plan, reason: typeof r.reason === 'string' ? r.reason : undefined })
+    send('radar:changed', result)
+    return result
+  })
+  handle('radar:info', (model: RadarModel) => {
+    if (!model || typeof model.name !== 'string' || !model.lead || typeof model.lead.id !== 'string') return
+    openRadarInfo(model, win)
+  })
+  handleFrom('radar:infoPayload', (event) => radarInfoPayload(event.sender))
+  handle('radar:act', (a: RadarAction) => {
+    const action = radarAction(a)
+    if (!action || !win || win.isDestroyed()) return
+    send('radar:action', action)
+    if (win.isMinimized()) win.restore()
+    win.focus()
+  })
+  handle('modelUpdates:status', () => modelUpdates().status())
+  handle('modelUpdates:check', async () => {
+    await checkModelUpdates()
+    return modelUpdates().status()
+  })
+  handle('modelUpdates:dismiss', (asset: string, ref: string) => {
+    const result = modelUpdates().dismiss(String(asset), String(ref))
+    send('modelUpdates:changed', result)
     return result
   })
   scheduleUpdateChecks()
@@ -754,7 +872,11 @@ export function registerIpc(): void {
       quant: req.quant && QUANTS.includes(req.quant) ? req.quant : getSettings().defaultQuant, force: req.force === true,
     }
   }
-  handle('imports:inspect', (req: ImportRequest) => imports.inspect(checked(req)))
+  // the error's name reaches the page as a prefix of its message: the radar tells "not supported" from a failed request by it
+  handle('imports:inspect', (req: ImportRequest) => imports.inspect(checked(req)).catch((err) => {
+    if (err instanceof ImportError && err.code === 'UnsupportedModel') throw Object.assign(new Error(err.message), { name: 'UnsupportedModel' })
+    throw err
+  }))
   handle('imports:add', (req: ImportRequest, title: string) => {
     holdForUpdate()
     if (installing.size) throw new Error(t('main.assets.importInstalling'))
@@ -1144,23 +1266,24 @@ export function registerIpc(): void {
     fileAccess.check(path)
     return path
   }
-  // RAW and HEIC photos or folders of them (the picture chooser leaves these out); every one granted to the pages
+  // RAW and HEIC photos or folders of them (the picture chooser leaves these out); the photo files are granted to the pages
   handle('develop:choose', async () => {
-    if (!win) return []
+    if (!win) return { photos: [], cut: false }
     const res = await dialog.showOpenDialog(win, { properties: ['openFile', 'openDirectory', 'multiSelections'],
       filters: [{ name: t('main.dialogs.photos'), extensions: DEVELOP_EXT }] })
-    if (res.canceled) return []
-    const out: string[] = []
-    for (const p of res.filePaths) {
-      if (statSync(p, { throwIfNoEntry: false })?.isDirectory()) {
-        fileAccess.grantFolder(p)
-        out.push(...readdirSync(p).filter((f) => DEVELOP_PHOTO.test(f) && !f.startsWith('.')).sort().slice(0, 500).map((f) => join(p, f)))
-      } else if (DEVELOP_PHOTO.test(p)) {
-        fileAccess.grantFile(p)
-        out.push(p)
-      }
-    }
-    return [...new Set(out)]
+    if (res.canceled) return { photos: [], cut: false }
+    const { photos, cut } = grantPhotos(res.filePaths, fileAccess)
+    return { photos, cut }
+  })
+  // dropped files and folders, read like the dialog; only paths that were really dropped, and only the photo files are granted, never a folder
+  handleFrom('develop:expand', (_event, paths: unknown) => {
+    const { photos, cut } = grantPhotos(onlyDropped(paths, dropped), fileAccess)
+    return { photos, cut }
+  })
+  // finished preview files of the page; DevelopHelper.forget only deletes inside its own preview folder
+  handleFrom('develop:forget', (_event, paths: unknown) => {
+    if (!Array.isArray(paths) || paths.length > 1000 || !paths.every((p) => typeof p === 'string')) throw new Error('develop:forget: expected at most 1000 paths')
+    return developer().forget(paths)
   })
   handle('develop:info', (path: unknown) => developer().info(developFile(path)))
   handle('develop:auto', (path: unknown) => developer().auto(developFile(path)))
@@ -1182,7 +1305,15 @@ export function registerIpc(): void {
     if (developing) throw new Error(t('main.develop.busy'))
     if (!Array.isArray(items) || !items.length) throw new Error(t('main.develop.choosePhoto'))
     const o = (options ?? {}) as { format?: unknown }
-    const checked = items.map((it: { path?: unknown; settings?: unknown }) => ({ path: developFile(it?.path), settings: cleanSettings(it?.settings) }))
+    const checked = items.map((it: { path?: unknown; settings?: unknown }) => {
+      const settings = cleanSettings(it?.settings)
+      try {
+        return { path: developFile(it?.path), settings }
+      } catch (e) {
+        // a photo gone (moved, its disk unplugged) fails alone; exportPhotos counts it, the rest is exported
+        return { path: String(it?.path ?? ''), settings, error: (e as Error).message }
+      }
+    })
     const run = { stopped: false }
     developing = run
     try {

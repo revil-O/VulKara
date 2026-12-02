@@ -30,7 +30,8 @@ ACTIVATIONS_GB = {"sd1": 1.9, "sd2": 4.0, "sdxl": 1.5, "sd3": 2.0, "flux1": 2.5,
                   "qwen_image": 3.5, "qwen_image21": 2.8,
                   # Fibo 2.0 (ComfyUI, int8): an edit at 1024² runs the picture's tokens beside the new ones, 5.2 GB
                   # over the loaded model (MEASUREMENTS 7ai)
-                  "fibo2": 5.0}
+                  "fibo2": 5.0,
+                  "ming_image": 3.0}  # Z-Image's value; at 1024² the plan matched within 0.5 GB (MEASUREMENTS 7df)
 # families whose denoiser is streamed in 16 bit instead of held in 4 bit: Chroma1-Flash paints coarse noise from a
 # 4 bit transformer, Chroma1-HD swapped 4.4 GB loading it; streamed both are clean without swap (MEASUREMENTS 7cr)
 NO_Q4_FAMILIES = ("chroma",)
@@ -151,6 +152,14 @@ def short_of(need_gb, held_gb, total_gb=None):
         return head + "macOS moves other programs to the swap, the picture is usually as fast"
     return head + "this picture may take many times longer, close other programs or wait for the other engine's job"
 
+
+# a 16 GB Mac holds the Ming-Image text encoder only through the swap; the registry flag text_may_swap tells it
+TEXT_SWAP_NOTE = "This Mac has less memory than the text encoder needs: reading the prompt may use the swap and take longer, the picture itself runs as usual"
+
+
+def job_notes(manifest, short):
+    """The notes a job starts with: the memory shortage (if any) and the text encoder's swap."""
+    return ([short] if short else []) + ([TEXT_SWAP_NOTE] if (manifest.get("plan") or {}).get("text_may_swap") else [])
 
 # this much read back from the swap per step means other programs fight the job for memory: beside a running VM a FLUX
 # step took 81.6 instead of 47.4 s and read 59 GB back for two steps (MEASUREMENTS 7ct); a quiet Mac reads none

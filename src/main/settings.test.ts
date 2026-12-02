@@ -33,6 +33,15 @@ describe('settings', () => {
     expect(Object.hasOwn(getSettings(), 'constructor')).toBe(false)
   })
 
+  it('has the model update switches with their defaults and takes only booleans', () => {
+    expect(getSettings().modelUpdateChecks).toBe(true)
+    expect(getSettings().modelRadar).toBe(false)
+    for (const key of ['modelUpdateChecks', 'modelRadar']) {
+      expect(isValidSetting(key, true)).toBe(true)
+      expect(isValidSetting(key, 'yes')).toBe(false)
+    }
+  })
+
   it('lets a page reset a folder but not point it somewhere', () => {
     expect(settableByPage('runtimesDir', '/tmp/evil')).toBe(false)
     expect(settableByPage('helpersDir', '/Volumes/x')).toBe(false)

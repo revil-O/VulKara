@@ -61,6 +61,7 @@ const RULES: Rule[] = [
   [/^LaMa not available \((.*)\), filling simply$/, 'engine.lamaMissing', ['reason']],
   [/^Downloading the upscaling model \(64 MB\)$/, 'engine.downloadingUpscaler'],
   [/^Enlarging$/, 'engine.enlarging'],
+  [/^This Mac has less memory than the text encoder needs: /, 'engine.textMaySwap'],
   [/^Starting ComfyUI$/, 'engine.startingComfy'],
   [/^Downloading ControlNet \(([\d.]+) GB, one-time\)$/, 'engine.downloadingControlnet', ['size']],
   [/^Downloading (.+) preprocessor \(([\d.]+) GB, one-time\)$/, 'engine.downloadingPreprocessor', ['name', 'size']],

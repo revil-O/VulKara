@@ -4,7 +4,7 @@
 // photo shown and makes small previews; the settings of each photo live in the data folder (src/main/develop_store.ts),
 // saved a moment after the last change. Exports go into the export folder of the settings, one after another, and
 // wait while pictures are being generated.
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, nextTick, onMounted, ref, watch } from 'vue'
 import { Aperture, Check, Columns2, Crop as CropIcon, FolderOpen, Images, Plus, RotateCcw, RotateCw, Sparkles, Square, Trash2, WandSparkles } from '@lucide/vue'
 import PageFrame from '../components/PageFrame.vue'
 import HintBadge from '../components/HintBadge.vue'
@@ -16,7 +16,7 @@ import { useRouter } from 'vue-router'
 import { useHandoffStore } from '../stores/handoff'
 import { num, t } from '../i18n'
 import { DEFAULT_SETTINGS, DEVELOP_PHOTO, applyTo, type DevelopSettings } from '@shared/develop'
-import { FULL, RATIOS, cropForRatio, dragCrop, handoffFor, isFull, partsRatio, type Can, type Crop, type Ratio } from '../util/develop_ui'
+import { FULL, RATIOS, cropForRatio, dragCrop, exportSummary, handoffFor, isFull, listKey, nudgeCrop, partsRatio, previewsToDelete, type Can, type Crop, type DevelopNote, type Ratio } from '../util/develop_ui'
 
 interface Info {
   raw: boolean
@@ -38,6 +38,7 @@ interface Photo {
   error?: string
   /** the last preview, as the photo's picture in the list (RAW and HEIC can not be shown directly) */
   thumb?: string
+  thumbFile?: string
 }
 
 const MAX_PHOTOS = 500
@@ -49,6 +50,9 @@ const chosen = ref(0)
 const over = ref(false)
 const previewUrl = ref('')
 const beforeUrl = ref('')
+// the files behind previewUrl and beforeUrl, to delete them when replaced
+let previewFile = ''
+let beforeFile = ''
 const comparing = ref(false)
 const cropping = ref(false)
 const frame = ref<Crop>({ ...FULL })
@@ -62,8 +66,10 @@ const format = ref<'jpeg' | 'tiff16'>('jpeg')
 const exporting = ref(false)
 const progress = ref({ done: 0, total: 0, waiting: false })
 const exported = ref<string[]>([])
-const note = ref('')
+const note = ref<DevelopNote | null>(null)
 const error = ref('')
+// the last export: how many were saved and which failed (preview and other errors stay in error)
+const exportError = ref<{ saved: number; failed: { name: string; error: string }[] } | null>(null)
 
 const current = computed<Photo | undefined>(() => photos.value[chosen.value])
 const marked = computed(() => photos.value.filter((p) => p.marked))
@@ -72,40 +78,66 @@ const targets = computed(() => (marked.value.length ? marked.value : photos.valu
 const folder = computed(() => settingsStore.values.scanExportDir || '~/VulKara/scans')
 const name = (p: string): string => p.split('/').pop() ?? p
 const url = (p: string): string => window.vk.files.url(p)
+/** Deletes the old preview files nothing shows any more (list pictures, the open picture, "Before"). */
+function sweep(old: (string | undefined)[]): void {
+  const keep = [...photos.value.map((p) => p.thumbFile ?? ''), previewFile, beforeFile]
+  const gone = previewsToDelete(old.filter((f): f is string => !!f), keep)
+  if (gone.length) void window.vk.develop.forget(gone).catch(() => {})
+}
 // Vue's proxies do not pass through IPC; this also drops unset optional fields
 const plain = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
 /** Adds photos (no doubles), by name, with the settings saved for each before. */
-async function add(paths: string[]): Promise<void> {
+async function add(paths: string[]): Promise<boolean> {
   const known = new Set(photos.value.map((p) => p.path))
-  const fresh = [...new Set(paths)].filter((p) => DEVELOP_PHOTO.test(p) && !known.has(p))
-    .sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true })).slice(0, MAX_PHOTOS - photos.value.length)
+  const all = [...new Set(paths)].filter((p) => DEVELOP_PHOTO.test(p) && !known.has(p))
+    .sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }))
+  const fresh = all.slice(0, MAX_PHOTOS - photos.value.length)
   const first = !photos.value.length
   for (const path of fresh) {
     const saved = await window.vk.develop.settings(path).catch(() => undefined)
     photos.value.push({ path, settings: saved ?? { ...DEFAULT_SETTINGS }, marked: false })
   }
   if (first && photos.value.length) await select(0)
+  return fresh.length < all.length
+}
+
+// say so when nothing usable came or the list was cut
+async function addFound({ photos: found, cut }: { photos: string[]; cut: boolean }): Promise<void> {
+  const cutHere = await add(found)
+  note.value = !found.length ? { key: 'develop.noPhotos' } : cut || cutHere ? { key: 'develop.cut', args: { n: MAX_PHOTOS } } : null
 }
 
 async function choose(): Promise<void> {
-  await add(await window.vk.develop.choose())
+  await addFound(await window.vk.develop.choose())
 }
 
-function drop(event: DragEvent): void {
+// dropped folders are read like "Choose"
+async function drop(event: DragEvent): Promise<void> {
   over.value = false
-  void add([...(event.dataTransfer?.files ?? [])].map((f) => window.vk.files.pathOf(f)).filter(Boolean))
+  const paths = [...(event.dataTransfer?.files ?? [])].map((f) => window.vk.files.pathOf(f)).filter(Boolean)
+  if (!paths.length) return
+  try {
+    await addFound(await window.vk.develop.expand(paths))
+  } catch (err) {
+    error.value = cleanError(err)
+  }
 }
 
 async function select(i: number): Promise<void> {
   if (cropping.value) finishCrop()
   flushSave()
   chosen.value = i
+  void nextTick(() => document.getElementById(`develop-photo-${i}`)?.scrollIntoView({ block: 'nearest' }))
   const p = current.value
   if (!p) return
+  const old = [previewFile, beforeFile]
   previewUrl.value = p.thumb ?? ''
+  previewFile = p.thumbFile ?? ''
   beforeUrl.value = ''
+  beforeFile = ''
   beforeKey = ''
+  sweep(old)
   if (!p.info) {
     try {
       p.info = (await window.vk.develop.info(p.path)) as Info
@@ -120,14 +152,18 @@ async function select(i: number): Promise<void> {
 function removePhoto(i: number): void {
   if (i === chosen.value) cropping.value = false
   flushSave()
-  photos.value.splice(i, 1)
+  const [gone] = photos.value.splice(i, 1)
   if (!photos.value.length) {
+    const old = [gone.thumbFile, previewFile, beforeFile]
     previewUrl.value = ''
+    previewFile = beforeFile = ''
+    sweep(old)
     void window.vk.develop.close()
     return
   }
   if (i < chosen.value) chosen.value--
   else if (i === chosen.value) void select(Math.min(i, photos.value.length - 1))
+  sweep([gone.thumbFile])
 }
 
 // ---- previews: 120 ms after the last change, one at a time, the newest settings win
@@ -157,8 +193,10 @@ async function runPreview(): Promise<void> {
     const s = plain(whole ? { ...p.settings, crop: undefined } : p.settings)
     const out = await window.vk.develop.preview(p.path, s)
     // the photo keeps its picture in the list even when another one was opened meanwhile
-    if (!whole) p.thumb = url(out)
-    if (current.value === p) previewUrl.value = url(out)
+    const old = [previewFile, p.thumbFile]
+    if (!whole) { p.thumb = url(out); p.thumbFile = out }
+    if (current.value === p) { previewUrl.value = url(out); previewFile = out }
+    sweep(old)
     if (comparing.value && !cropping.value && current.value === p) await runBefore(p)
     error.value = ''
   } catch (err) {
@@ -179,9 +217,12 @@ async function runBefore(p: Photo): Promise<void> {
   if (key === beforeKey && beforeUrl.value) return
   const out = await window.vk.develop.preview(p.path, plain({ ...DEFAULT_SETTINGS, ...geometry }))
   if (current.value === p) {
+    const old = [beforeFile]
     beforeUrl.value = url(out)
+    beforeFile = out
     beforeKey = key
-  }
+    sweep(old)
+  } else sweep([out])
 }
 
 function toggleCompare(): void {
@@ -346,7 +387,7 @@ async function applyToOthers(): Promise<void> {
       p.settings = applyTo(plain(src.settings), p.settings, withGeometry.value)
       await window.vk.develop.save(p.path, plain(p.settings))
     }
-    note.value = t('develop.applied', { n: list.length })
+    note.value = { key: 'develop.applied', args: { n: list.length } }
   } catch (err) {
     error.value = cleanError(err)
   }
@@ -355,35 +396,63 @@ async function applyToOthers(): Promise<void> {
 // ---- export into the export folder
 const exportable = computed(() => targets.value.filter((p) => p.info?.supported !== false))
 
-async function exportPhotos(): Promise<string[]> {
-  if (exporting.value || !exportable.value.length) return []
+async function exportPhotos(): Promise<ReturnType<typeof exportSummary> | null> {
+  if (exporting.value || !exportable.value.length) return null
   if (cropping.value) finishCrop()
   flushSave()
   const list = exportable.value
   exporting.value = true
   progress.value = { done: 0, total: list.length, waiting: false }
   error.value = ''
-  note.value = ''
+  note.value = null
+  exportError.value = null
   exported.value = []
+  let summary: ReturnType<typeof exportSummary> | null = null
   try {
     const results = await window.vk.develop.export(list.map((p) => ({ path: p.path, settings: plain(p.settings) })), { format: format.value })
-    exported.value = results.flatMap((r) => (r.out ? [r.out] : []))
-    error.value = results.filter((r) => r.error).map((r) => `${name(r.path)}: ${r.error}`).join(' · ')
+    summary = exportSummary(results)
+    exported.value = summary.saved
+    if (summary.failed.length) exportError.value = { saved: summary.saved.length, failed: summary.failed }
   } catch (err) {
-    error.value = cleanError(err)
+    exportError.value = { saved: 0, failed: [{ name: '', error: cleanError(err) }] }
   } finally {
     exporting.value = false
   }
-  return exported.value
+  return summary
 }
 
 /** Export first (it waits for running pictures), then hand exactly the saved photos on; none saved: stay and show why. */
 async function goOn(page: 'restore' | 'enhance'): Promise<void> {
-  const saved = await exportPhotos()
-  if (!saved.length) return
-  handoff.send(page, handoffFor(page, [...saved]))
+  const sum = await exportPhotos()
+  if (!sum?.canGoOn) return
+  if (sum.askFirst && !confirm(t('develop.confirmGoOn', { failed: sum.failed.length, saved: sum.saved.length }))) return
+  handoff.send(page, handoffFor(page, [...sum.saved]))
   void router.push({ path: `/${page}`, query: { t: Date.now() } })
 }
+
+// ---- keyboard: the list of photos (window listener while the page is shown) and the crop frame
+// the list keys count only when the list itself or nothing in particular has focus (not the preview, slider, summary, badge ...)
+const notListFocus = (el: EventTarget | null): boolean => el !== document.body && !(el as HTMLElement | null)?.classList?.contains('list')
+
+function listKeys(event: KeyboardEvent): void {
+  if (cropping.value || event.defaultPrevented || exporting.value) return
+  const a = listKey(event.key, { meta: event.metaKey, ctrl: event.ctrlKey, alt: event.altKey, repeat: event.repeat }, chosen.value, photos.value.length, notListFocus(event.target))
+  if (!a) return
+  event.preventDefault()
+  if (a.select !== undefined) void select(a.select)
+  else if (a.remove !== undefined) removePhoto(a.remove)
+  else if (a.toggle !== undefined) photos.value[a.toggle].marked = !photos.value[a.toggle].marked
+}
+
+function frameKey(event: KeyboardEvent): void {
+  const next = nudgeCrop(frame.value, event.key, { shift: event.shiftKey, alt: event.altKey }, partsRatio(ratio.value, ...natural.value) ?? null)
+  if (!next) return
+  event.preventDefault()
+  frame.value = next
+}
+
+// a note is kept as a key so it re-translates when the language changes
+const noteText = (n: DevelopNote): string => (t as (key: string, args?: DevelopNote['args']) => string)(n.key, n.args)
 
 const stop = (): Promise<void> => window.vk.develop.stop()
 const openFolder = (): Promise<void> => window.vk.scans.openFolder()
@@ -399,6 +468,7 @@ onMounted(() => {
 // activated (also on the first mount) shows the photo again
 onDeactivated(() => {
   shown = false
+  window.removeEventListener('keydown', listKeys)
   if (cropping.value) finishCrop()
   flushSave()
   clearTimeout(previewTimer)
@@ -407,10 +477,14 @@ onDeactivated(() => {
 
 onActivated(() => {
   shown = true
+  window.addEventListener('keydown', listKeys)
   if (current.value?.info?.supported) schedulePreview()
 })
 
-onBeforeUnmount(() => offProgress?.())
+onBeforeUnmount(() => {
+  offProgress?.()
+  window.removeEventListener('keydown', listKeys)
+})
 </script>
 
 <template>
@@ -422,19 +496,27 @@ onBeforeUnmount(() => offProgress?.())
       >
         <Aperture :size="28" />
         <p>{{ t('develop.empty') }}</p>
+        <p v-if="error" class="error selectable">{{ error }}</p>
+        <p v-if="note" class="dim">{{ noteText(note) }}</p>
         <button class="btn primary" @click="choose"><Images :size="14" /> {{ t('develop.load') }}</button>
       </div>
 
       <div v-else class="work" @dragover.prevent @drop.prevent="drop">
-        <ul class="list card">
-          <li v-for="(p, i) in photos" :key="p.path" :class="{ on: i === chosen }" @click="select(i)">
+        <ul
+          class="list card" role="listbox" tabindex="0" :aria-label="t('develop.list')"
+          :aria-activedescendant="`develop-photo-${chosen}`"
+        >
+          <li
+            v-for="(p, i) in photos" :id="`develop-photo-${i}`" :key="p.path" role="option" :aria-selected="i === chosen"
+            :class="{ on: i === chosen }" @click="select(i)"
+          >
             <input v-model="p.marked" type="checkbox" :aria-label="t('develop.mark')" @click.stop />
             <img v-if="p.thumb" :src="p.thumb" alt="" />
             <span v-else class="thumb"><Aperture :size="16" /></span>
             <span class="file">{{ name(p.path) }}</span>
             <button class="btn small ghost" :aria-label="t('develop.remove')" :disabled="exporting" @click.stop="removePhoto(i)"><Trash2 :size="12" /></button>
           </li>
-          <li class="more"><button class="btn small" @click="choose"><Plus :size="12" /> {{ t('develop.more') }}</button></li>
+          <li class="more" role="presentation"><button class="btn small" @click="choose"><Plus :size="12" /> {{ t('develop.more') }}</button></li>
         </ul>
 
         <div v-if="current" class="view">
@@ -471,7 +553,7 @@ onBeforeUnmount(() => offProgress?.())
                 <button class="btn small primary" @click="finishCrop"><Check :size="12" /> {{ t('develop.cropDone') }}</button>
               </template>
             </div>
-            <div class="stage">
+            <div class="stage" tabindex="-1">
               <CompareSlider
                 v-if="comparing && !cropping && beforeUrl && previewUrl" class="shown" :before="beforeUrl" :after="previewUrl"
                 :before-label="t('develop.before')" :after-label="t('develop.after')"
@@ -481,7 +563,10 @@ onBeforeUnmount(() => offProgress?.())
                 @pointermove="move" @pointerup="endDrag" @pointercancel="endDrag"
               >
                 <img :src="previewUrl" alt="" draggable="false" @load="loaded" />
-                <div v-if="cropping" class="frame" :style="frameStyle" @pointerdown="down($event, 'move')">
+                <div
+                  v-if="cropping" class="frame" role="group" tabindex="0" :aria-label="t('develop.frameLabel')" :style="frameStyle"
+                  @pointerdown="down($event, 'move')" @keydown="frameKey"
+                >
                   <span v-for="h in HANDLES" :key="h" class="handle" :class="h" @pointerdown.stop="down($event, h)" />
                 </div>
               </div>
@@ -491,6 +576,7 @@ onBeforeUnmount(() => offProgress?.())
         </div>
       </div>
 
+      <p v-if="photos.length && note && !exporting" class="dim">{{ noteText(note) }}</p>
       <div v-if="photos.length" class="send">
         <template v-if="exporting">
           <span class="dim">{{ progress.waiting ? t('develop.waiting') : t('develop.exporting', { done: progress.done, total: progress.total }) }}</span>
@@ -499,9 +585,12 @@ onBeforeUnmount(() => offProgress?.())
         </template>
         <template v-else>
           <span v-if="error" class="error selectable">{{ error }}</span>
+          <details v-if="exportError" class="failures selectable">
+            <summary class="error">{{ exportError.saved || exportError.failed[0]?.name ? t('develop.exportPartial', { saved: exportError.saved, failed: exportError.failed.length }) : exportError.failed[0]?.error }}</summary>
+            <ul><li v-for="f in exportError.failed" :key="f.name + f.error">{{ f.name ? `${f.name}: ` : '' }}{{ f.error }}</li></ul>
+          </details>
           <span v-else-if="exported.length" class="dim">{{ t('develop.done', { n: exported.length }) }}</span>
-          <span v-else-if="note" class="dim">{{ note }}</span>
-          <span v-else class="dim">{{ t('develop.ready', { n: exportable.length }) }}</span>
+          <span v-else-if="!error" class="dim">{{ t('develop.ready', { n: exportable.length }) }}</span>
           <span class="grow" />
           <button v-if="exported.length" class="btn" @click="openFolder"><FolderOpen :size="14" /> {{ t('scans.openFolder') }}</button>
           <button class="btn primary" :disabled="!exportable.length" @click="exportPhotos">
@@ -528,7 +617,7 @@ onBeforeUnmount(() => offProgress?.())
           <div class="field">
             <span>{{ t('develop.presets') }} <HintBadge :text="t('develop.presetsHint')" /></span>
             <div class="row">
-              <select v-model="presetChoice" class="entry">
+              <select v-model="presetChoice" class="entry" :aria-label="t('develop.presetChoose')">
                 <option value="">{{ t('develop.presetNone') }}</option>
                 <option v-for="n in Object.keys(presets)" :key="n" :value="n">{{ n }}</option>
               </select>
@@ -536,7 +625,7 @@ onBeforeUnmount(() => offProgress?.())
               <button class="btn small ghost" :aria-label="t('develop.presetRemove')" :disabled="!presetChoice" @click="removePreset"><Trash2 :size="12" /></button>
             </div>
             <div class="row">
-              <input v-model="newPreset" class="entry" type="text" maxlength="60" spellcheck="false" :placeholder="t('develop.presetName')" @keyup.enter="savePreset" />
+              <input v-model="newPreset" class="entry" type="text" maxlength="60" spellcheck="false" :placeholder="t('develop.presetName')" :aria-label="t('develop.presetName')" @keyup.enter="savePreset" />
               <button class="btn small" :disabled="!newPreset.trim()" @click="savePreset">{{ t('develop.presetSave') }}</button>
             </div>
           </div>
@@ -683,6 +772,7 @@ onBeforeUnmount(() => offProgress?.())
 
 .stage {
   display: grid;
+  outline: none; /* tabindex -1: a click takes the focus off the page, so the list keys leave the picture alone */
   place-items: center;
   padding: 18px;
   border-radius: var(--radius-m);
@@ -712,6 +802,17 @@ onBeforeUnmount(() => offProgress?.())
 }
 
 /* the frame darkens everything around it with its shadow; the picture box cuts the shadow off at its edges */
+.frame:focus-visible,
+.list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.failures ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
 .frame {
   position: absolute;
   border: 1px solid #fff;

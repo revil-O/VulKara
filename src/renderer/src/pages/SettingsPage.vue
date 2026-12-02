@@ -440,6 +440,20 @@ const THEMES: { id: 'system' | 'light' | 'dark'; title: PlainKey; icon: typeof M
             </div>
             <input type="checkbox" :checked="settings.values.updateChecks" @change="settings.set('updateChecks', ($event.target as HTMLInputElement).checked)" />
           </label>
+          <label class="row">
+            <div class="grow">
+              <strong>{{ t('settings.privacy.modelUpdateChecks') }}</strong>
+              <p class="dim">{{ t('settings.privacy.modelUpdateChecksHint') }}</p>
+            </div>
+            <input type="checkbox" :checked="settings.values.modelUpdateChecks" @change="settings.set('modelUpdateChecks', ($event.target as HTMLInputElement).checked)" />
+          </label>
+          <label class="row">
+            <div class="grow">
+              <strong>{{ t('settings.privacy.modelRadar') }}</strong>
+              <p class="dim">{{ t('settings.privacy.modelRadarHint') }}</p>
+            </div>
+            <input type="checkbox" :checked="settings.values.modelRadar" @change="settings.set('modelRadar', ($event.target as HTMLInputElement).checked)" />
+          </label>
           <div class="row">
             <div class="grow">
               <strong>{{ t('settings.privacy.promptCache') }}</strong>

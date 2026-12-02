@@ -166,17 +166,36 @@ def _repo_plan_files(files, model_index):
 # (repo, file) -> SHA-256 the Hub lists for a large file, from _hf_repo_info: a file of another model is only taken
 # over when its content is the same (a path and a size can match by chance: FLUX.1's and SD 3.5's VAE)
 _LFS_SHA256 = {}
+_REPO_REV = {}  # repo -> commit sha the Hub listed, recorded in source.revision
 
 
 def _hf_repo_info(repo, token):
     from huggingface_hub import HfApi
     api = HfApi(token=token)
     info = api.model_info(repo, files_metadata=True)
-    sizes = {s.rfilename: (s.size or 0) for s in info.siblings}
+    _remember_hashes(repo, info)
+    return api, {s.rfilename: (s.size or 0) for s in info.siblings}
+
+
+def _remember_hashes(repo, info):
+    if getattr(info, "sha", None):
+        _REPO_REV[repo] = info.sha
     for s in info.siblings:
         if getattr(s, "lfs", None):
             _LFS_SHA256[(repo, s.rfilename)] = s.lfs.sha256
-    return api, sizes
+
+
+WEIGHT_EXT = (".safetensors", ".gguf", ".bin", ".pt", ".pth")
+
+
+def _source_stamp(repo, files):
+    """source.revision / source.files of a Hugging Face import: the repo commit and the LFS SHA-256 of the
+    downloaded weight files, as far as the Hub listed them (the updater compares them with the Hub later)."""
+    out = {"revision": _REPO_REV[repo]} if repo in _REPO_REV else {}
+    got = _hashes(repo, [f for f in files if f.lower().endswith(WEIGHT_EXT)])
+    if got:
+        out["files"] = got
+    return out
 
 
 def _hashes(repo, files):
@@ -498,7 +517,9 @@ def inspect(source, ref, file=None, token=None, name_hint=""):
     if source == "hf":
         from huggingface_hub import HfApi
         api = HfApi(token=token)
-        size = {s.rfilename: s.size for s in api.model_info(ref, files_metadata=True).siblings}.get(file)
+        listed = api.model_info(ref, files_metadata=True)
+        _remember_hashes(ref, listed)
+        size = {s.rfilename: s.size for s in listed.siblings}.get(file)
         if size is None:
             raise ValueError("File %s not found in %s" % (file, ref))
         if file.endswith(".safetensors"):
@@ -525,17 +546,9 @@ def inspect(source, ref, file=None, token=None, name_hint=""):
     spec = registry.ARCHS[arch]
     if layout == "comfy_files":
         base_files = (spec.get("comfy") or {}).get("base_files") or {}
-        repo_sizes, base_sizes, base_sha256 = {}, {}, {}
-        for part, value in base_files.items():
-            repo, repo_file = base_file_source(spec["base_repo"], value)
-            try:
-                if repo not in repo_sizes:
-                    repo_sizes[repo] = _hf_repo_info(repo, token)[1]
-                base_sizes[part] = repo_sizes[repo].get(repo_file, 0)
-                if (repo, repo_file) in _LFS_SHA256:
-                    base_sha256[part] = _LFS_SHA256[(repo, repo_file)]
-            except Exception as e:
-                info["base_warning"] = str(e)
+        base_sizes, base_sha256, warning = _comfy_base_listing(spec["base_repo"], base_files, token)
+        if warning:
+            info["base_warning"] = warning
         params = dict(spec["fallback_params"])
         if den_params and not spec.get("fixed_params"):
             params[spec["denoiser"]] = den_params
@@ -705,6 +718,8 @@ def make_plan(info, quant="auto", ram_gb=None):
         image = spec.get("kind") != "video"
         plan = memory.plan(info["components"], info["denoiser"], spec["family"], ram, quant="none", allow_staging=True,
                            denoiser_fixed_gb=info.get("denoiser_fixed_gb"), staging_frees_denoiser=image)
+        if spec.get("text_may_swap"):
+            return _swap_plan(info, spec, plan, ram)
         if plan["fits"] or not _comfy_streamable(info):
             return plan
         # too large: ComfyUI's LOW_VRAM mode copies the layers in from the mapped GGUF file (engines/comfy/main.py)
@@ -755,6 +770,22 @@ def make_plan(info, quant="auto", ram_gb=None):
         streamed["streamed"] = True
         return streamed
     return plan
+
+
+def _swap_plan(info, spec, plan, ram):
+    """Ming-Image: its 12.8 GB text encoder may not fit next to the image part on a small Mac. The model is not refused
+    then: the plan counts the image part alone and flags that the text may swap while it reads the prompt."""
+    if ram >= 32:
+        plan["default_side"] = 2048  # the maker's recommended size, written into the manifest's defaults
+    plan["text_may_swap"] = False
+    if plan["fits"]:
+        return plan
+    comps = {n: p for n, p in info["components"].items() if not n.startswith("text_encoder")}
+    image = memory.plan(comps, info["denoiser"], spec["family"], ram, quant="none", allow_staging=True,
+                        denoiser_fixed_gb=info.get("denoiser_fixed_gb"), staging_frees_denoiser=True)
+    if not image["fits"]:
+        return plan
+    return {**image, "text_may_swap": True, "staged_text_encoder": True, "text_gb": plan["text_gb"]}
 
 
 # share of a GGUF denoiser ComfyUI keeps resident in LOW_VRAM (the Diffusers engine's: memory.stream_resident_share)
@@ -1313,14 +1344,17 @@ def run_import(source, ref, name, file=None, quant="auto", dry_run=False, force=
             "arch": info["arch"], "family": spec["family"], "label": spec["label"],
             "denoiser": info["denoiser"], "components": info["components"],
             "quant_request": quant, "plan": plan, "min_ram_gb": plan["min_ram_gb"],
-            "defaults": {**spec["defaults"], **info.get("overrides", {})},
+            "defaults": {**spec["defaults"], **info.get("overrides", {}),
+                         **({"width": plan["default_side"], "height": plan["default_side"]} if plan.get("default_side") else {})},
             "resolutions": spec["resolutions"], "negative_prompt": spec["negative_prompt"],
             "img2img": bool(spec.get("img2img_pipeline")) or spec["family"] == "flux2" or bool(spec.get("img2img")),
             "runtime": spec.get("runtime") or "diffusers",
             "inpaint": bool(spec.get("inpaint_pipeline") or spec.get("inpaint")), "inpaint_only": bool(spec.get("inpaint_only")),
             "content_filtered": bool(spec.get("content_filtered")),
             "kind": spec.get("kind") or "image",
-            "source": {"type": source, "ref": ref, "file": file},
+            "source": {"type": source, "ref": ref, "file": file,
+                       **(_source_stamp(ref, info.get("files") if isinstance(info.get("files"), list) else [file] if file else [])
+                          if source == "hf" else {})},
             "imported_at": int(time.time()), "imported_on": imported_on(),
         })
         manifest.update(meta_override or {})
@@ -1395,6 +1429,23 @@ def import_ckpt(path, name, quant="auto", dry_run=False, force=False, token=None
             tmp.unlink()  # the import holds a hard link (or copy)
 
 
+def _comfy_base_listing(base_repo, base_files, token):
+    """({part: bytes}, {part: SHA-256}, warning) of a ComfyUI model's base files as the Hub lists them: what
+    _existing_base_file needs to take a file over from another model. A part the Hub does not answer for is left out."""
+    repo_sizes, sizes, hashes, warning = {}, {}, {}, None
+    for part, value in base_files.items():
+        repo, repo_file = base_file_source(base_repo, value)
+        try:
+            if repo not in repo_sizes:
+                repo_sizes[repo] = _hf_repo_info(repo, token)[1]
+            sizes[part] = repo_sizes[repo].get(repo_file, 0)
+            if (repo, repo_file) in _LFS_SHA256:
+                hashes[part] = _LFS_SHA256[(repo, repo_file)]
+        except Exception as e:
+            warning = str(e)
+    return sizes, hashes, warning
+
+
 def base_file_source(base_repo, value):
     """A comfy base file: "path" in the model's base repo, or "owner/repo::path" in another repo."""
     repo, _, path = value.rpartition("::")
@@ -1449,11 +1500,91 @@ def _download_single_file(info, target, token):
     return path
 
 
+def _abort_xet():
+    """Cancels the running Xet download (what huggingface_hub does on Ctrl-C)."""
+    try:
+        from huggingface_hub.utils._xet import abort_xet_session
+    except ImportError:
+        return
+    abort_xet_session()
+
+
+def _report_bar(report, stage):
+    """A progress bar class for hf_hub_download that calls `report` during the download (at most once a second): the
+    ComfyUI engine's report raises its stop exception there, kept in Bar.stop. A plain download ends with it; Xet's
+    downloader drops exceptions of its progress callback, so its download is cancelled (measured on hf-xet 1.6)."""
+    from huggingface_hub.utils import tqdm
+
+    class Bar(tqdm):
+        last = 0.0
+        stop = None
+
+        def update(self, n=1):
+            out = super().update(n)
+            if time.monotonic() - Bar.last >= 1:
+                Bar.last = time.monotonic()
+                try:
+                    report(stage, -1)
+                except Exception as e:
+                    Bar.stop = e
+                    _abort_xet()
+                    raise
+            return out
+    return Bar
+
+
+def _comfy_base_files(info, target, token, report=None):
+    """{part: path in the model folder} of a ComfyUI model's base files (text encoder, VAE): the same file another
+    imported model has, else downloaded once into <model>/base."""
+    from huggingface_hub import hf_hub_download
+    files = {}
+    sizes = info.get("base_sizes") or {}
+    for part, value in (info.get("base_files") or {}).items():
+        repo, repo_file = base_file_source(info["base_repo"], value)
+        local = target / "base" / repo_file
+        found = _existing_base_file(target, repo_file, sizes.get(part), (info.get("base_sha256") or {}).get(part))
+        if found:
+            local.parent.mkdir(parents=True, exist_ok=True)
+            _link_or_copy(str(found), local)
+        else:
+            stage = "Downloading %s" % os.path.basename(repo_file)
+            (report or progress)(stage, -1)
+            bar = _report_bar(report, stage) if report else None
+            try:
+                local = hf_hub_download(repo, repo_file, local_dir=str(target / "base"), token=token,
+                                        **({"tqdm_class": bar} if bar else {}))
+            except Exception:
+                if bar and bar.stop:
+                    raise bar.stop from None  # stopped: not the cancelled download's own error
+                raise
+        # both resolved: the download returns a real path, the models folder may be a symlink
+        files[part] = os.path.relpath(os.path.realpath(local), os.path.realpath(target))
+    return files
+
+
+def ensure_comfy_base(model_dir, m, token=None, report=None):
+    """The base files a ComfyUI model does not have yet (a Ming-Image file the start check re-sorted from Z-Image has
+    only its own file, recheck.ming_manifest): fetched as its import would, written into model.json. Returns the
+    manifest. A base file gone from the disk (base/ deleted, put back from the Trash) is fetched again."""
+    spec = registry.ARCHS.get(m.get("arch")) or {}
+    files = m.get("files") or {}
+    missing = {p: v for p, v in ((spec.get("comfy") or {}).get("base_files") or {}).items()
+               if p not in files or not os.path.isfile(os.path.join(model_dir, files[p]))}
+    if m.get("layout") != "comfy_files" or not missing:
+        return m
+    ensure_install_room(model_dir)  # the free-space rule of installs: Ming-Image's text encoder alone is 12.8 GB
+    base_repo = m.get("base_repo") or spec["base_repo"]
+    sizes, hashes, _ = _comfy_base_listing(base_repo, missing, token)  # offline: downloaded as before
+    info = {"base_files": missing, "base_repo": base_repo, "base_sizes": sizes, "base_sha256": hashes}
+    m = dict(m, files={**files, **_comfy_base_files(info, Path(model_dir), token, report)})
+    _write_json(Path(model_dir) / MANIFEST, m)
+    return m
+
+
 def _materialize_comfy(info, target, token):
     """Diffusion model, text encoder and VAE as files ComfyUI loads as they are: the model (linked or
     copied), the text encoder / VAE that came with it, else the base files (downloaded once, or linked
     when another imported model already has the same file)."""
-    from huggingface_hub import hf_hub_download
     ext = os.path.splitext(info.get("file") or info["ref"])[1].lower() or ".safetensors"  # .gguf stays .gguf
     dst = target / ("diffusion_model" + ext)
     if info["source"] == "hf":
@@ -1466,20 +1597,7 @@ def _materialize_comfy(info, target, token):
     for part, path in (info.get("companions") or {}).items():
         _link_or_copy(path, target / (part + ".safetensors"))
         files[part] = part + ".safetensors"
-    base = info.get("base_files") or {}
-    sizes = info.get("base_sizes") or {}
-    for part, value in base.items():
-        repo, repo_file = base_file_source(info["base_repo"], value)
-        local = target / "base" / repo_file
-        found = _existing_base_file(target, repo_file, sizes.get(part), (info.get("base_sha256") or {}).get(part))
-        if found:
-            local.parent.mkdir(parents=True, exist_ok=True)
-            _link_or_copy(str(found), local)
-        else:
-            progress("Downloading %s" % os.path.basename(repo_file), -1)
-            local = hf_hub_download(repo, repo_file, local_dir=str(target / "base"), token=token)
-        # both resolved: the download returns a real path, the models folder may be a symlink
-        files[part] = os.path.relpath(os.path.realpath(local), os.path.realpath(target))
+    files.update(_comfy_base_files(info, target, token))
     return {"layout": "comfy_files", "files": files, "file": files["diffusion_model"], "file_format": "safetensors",
             "sha256": _sha256(str(dst)), "base_repo": info["base_repo"]}
 

@@ -26,6 +26,12 @@ describe('which LoRAs fit which model', () => {
     expect(modelVariant(flux2dev.meta)).toBe('dev')
   })
 
+  it('ming takes no LoRA', () => {
+    const ming = asset('model', { arch: 'ming_image', family: 'ming_image', noLoras: true })
+    expect(loraFits(asset('lora', { family: 'ming_image' }), ming)).toBe(false)
+    expect(familyTitle('ming_image')).toBe('Ming-Image')
+  })
+
   it('lets a LoRA or model without a known sub-base through (the engine checks the layers)', () => {
     expect(loraFits(older, klein4)).toBe(true)
     expect(loraFits(lora9, asset('model', { arch: 'flux2_klein', family: 'flux2' }))).toBe(true)

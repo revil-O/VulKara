@@ -80,6 +80,7 @@ export default {
     couldNotCheck: 'could not check ({reason})',
     noAnswer: 'no answer in time',
     noConnection: 'no connection',
+    rateLimit: 'Hugging Face rate limit nearly reached, the rest is checked later',
     tooLarge: 'answer too large',
     unreadable: 'unreadable answer',
     unexpectedPypi: 'unexpected answer from PyPI',

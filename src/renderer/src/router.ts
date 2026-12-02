@@ -74,6 +74,7 @@ const pages: RouteRecordRaw[] = SHOWN.map((p) => ({
 const routes: RouteRecordRaw[] = [
   ...pages,
   { path: '/viewer', component: () => import('./pages/ViewerPage.vue'), meta: { bare: true } },
+  { path: '/radar-info', component: () => import('./pages/RadarInfoPage.vue'), meta: { bare: true } },
   { path: '/splash', component: () => import('./pages/SplashPage.vue'), meta: { bare: true } },
   { path: '/monitor', component: () => import('./pages/MonitorPage.vue'), meta: { bare: true } },
 ]

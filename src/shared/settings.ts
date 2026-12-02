@@ -63,6 +63,12 @@ export interface Settings {
   hashLookups: boolean
   /** the runtimes' newer versions are looked up once a day (public PyPI and GitHub lists) */
   updateChecks: boolean
+  /** installed models are checked once a day for a newer version at Hugging Face or Civitai (public lists) */
+  modelUpdateChecks: boolean
+  /** once a week the radar looks for newly published models (public Hugging Face, Civitai and mflux lists) */
+  modelRadar: boolean
+  /** the one-time note on the Updates tab (what is asked, where to switch it off) was read */
+  modelUpdatesHintSeen: boolean
   /** serve the app to a browser on the local network (Generate + monitor), behind a token */
   remoteAccess: boolean
   /** the port the remote web UI listens on */
@@ -103,6 +109,9 @@ export const DEFAULT_SETTINGS: Settings = {
   firstPictureMade: false,
   hashLookups: false,
   updateChecks: true,
+  modelUpdateChecks: true,
+  modelRadar: false,
+  modelUpdatesHintSeen: false,
   remoteAccess: false,
   remotePort: 8787,
   remoteToken: '',

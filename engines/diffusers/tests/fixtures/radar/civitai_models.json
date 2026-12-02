@@ -1,0 +1,132 @@
+{
+ "items": [
+  {
+   "id": 3039453,
+   "name": "One obsession_MOSS",
+   "type": "Checkpoint",
+   "nsfw": false,
+   "modelVersions": [
+    {
+     "id": 3461667,
+     "name": "SFT v1",
+     "baseModel": "MOSS Image",
+     "publishedAt": "2026-11-25T11:21:12.496Z"
+    },
+    {
+     "id": 3454365,
+     "name": "BASE v1",
+     "baseModel": "MOSS Image",
+     "publishedAt": "2026-11-06T14:47:13.118Z"
+    }
+   ]
+  },
+  {
+   "id": 3042737,
+   "name": "Hassaku MOSS",
+   "type": "Checkpoint",
+   "nsfw": false,
+   "modelVersions": [
+    {
+     "id": 3490739,
+     "name": "v0.2",
+     "baseModel": "MOSS Image",
+     "publishedAt": "2026-11-27T02:47:35.293Z"
+    },
+    {
+     "id": 3458685,
+     "name": "v0.1",
+     "baseModel": "MOSS Image",
+     "publishedAt": "2026-11-09T02:42:51.046Z"
+    }
+   ]
+  },
+  {
+   "id": 3057373,
+   "name": "KromeRealism",
+   "type": "Checkpoint",
+   "nsfw": false,
+   "modelVersions": [
+    {
+     "id": 3494643,
+     "name": "v2.0",
+     "baseModel": "Krea 2 Turbo",
+     "publishedAt": "2026-11-29T13:19:25.349Z"
+    },
+    {
+     "id": 3478318,
+     "name": "v1.0",
+     "baseModel": "Krea 2 Turbo",
+     "publishedAt": "2026-11-18T13:19:00.299Z"
+    }
+   ]
+  },
+  {
+   "id": 3069104,
+   "name": "Nova Euro AM",
+   "type": "Checkpoint",
+   "nsfw": false,
+   "modelVersions": [
+    {
+     "id": 3495278,
+     "name": "v1.0:2.9B",
+     "baseModel": "Anima",
+     "publishedAt": "2026-11-29T22:45:40.654Z"
+    }
+   ]
+  },
+  {
+   "id": 2162463,
+   "name": "ItN's Illustrious Merge",
+   "type": "Checkpoint",
+   "nsfw": false,
+   "modelVersions": [
+    {
+     "id": 2559810,
+     "name": "Special",
+     "baseModel": "Illustrious",
+     "publishedAt": "2026-01-03T01:25:00.000Z"
+    },
+    {
+     "id": 2563919,
+     "name": "Special Plus",
+     "baseModel": "Illustrious",
+     "publishedAt": "2026-01-04T08:55:00.000Z"
+    }
+   ]
+  },
+  {
+   "id": 3045541,
+   "name": "MiniMax H3 Image",
+   "type": "Checkpoint",
+   "nsfw": false,
+   "modelVersions": [
+    {
+     "id": 3463368,
+     "name": "H3 Image",
+     "baseModel": "MiniMax H3 Image",
+     "publishedAt": "2026-11-13T17:40:32.176Z"
+    }
+   ]
+  },
+  {
+   "id": 277058,
+   "name": "epiCRealism XL",
+   "type": "Checkpoint",
+   "nsfw": false,
+   "modelVersions": [
+    {
+     "id": 2514955,
+     "name": "Pure_fix",
+     "baseModel": "SDXL 1.0",
+     "publishedAt": "2025-12-18T15:41:24.384Z"
+    },
+    {
+     "id": 2444158,
+     "name": "Pure",
+     "baseModel": "SDXL 1.0",
+     "publishedAt": "2025-12-17T12:34:53.966Z"
+    }
+   ]
+  }
+ ]
+}

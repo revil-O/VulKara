@@ -50,13 +50,14 @@ The app and its user guide in **English** · [Deutsch](docs/de/USER_GUIDE.md) ·
 > picks the right one. Signed, notarized and self-updating like the Apple silicon version. [What it can do](#requirements)
 
 > [!NOTE]
+> **<img src="docs/icons/radar.svg" width="16" height="16" alt=""> New in 0.11.6: Ming-Image and the model radar.** Ming-Image 0.2 Design draws clean
+> text into pictures and runs on ComfyUI, even on a 16 GB Mac. Models has a radar (off until you switch it on) that
+> lists new picture models once a week, one entry per model, with what VulKara can do with each, and an updater that
+> reports new versions of installed models. [Models](#models) · [Changelog](CHANGELOG.md)
+>
 > **<img src="docs/icons/aperture.svg" width="16" height="16" alt=""> New in 0.11.5: Develop.** RAW photos from your camera and HEIC from your
 > phone, developed with Apple's Core Image: light, colour, noise, sharpness, lens correction, crop and presets, the
 > originals untouched, exported as JPEG or 16-bit TIFF or straight on to Restore or Enhance. [Develop](#restore-old-photos) · [Changelog](CHANGELOG.md)
->
-> **<img src="docs/icons/building.svg" width="16" height="16" alt=""> New in 0.11.4: Upright.** Buildings photographed from below lean inwards: Enhance now
-> straightens their verticals without a model, in well under a second. Several pictures can also take a random seed
-> each, and models and LoRAs without a picture get one from their source. [Enhance](#video-upscale-pose-and-illusion) · [Changelog](CHANGELOG.md)
 
 ## <img src="docs/icons/sparkles.svg" width="22" height="22" alt=""> Coming next: your own characters
 
@@ -88,7 +89,7 @@ it over your own network, as a web UI in the browser.
 
 ### <img src="docs/icons/boxes.svg" width="20" height="20" alt=""> Many models, one app
 SD 1.5 / 2.x, SDXL (also Pony, Illustrious, NoobAI), SD 3.5, FLUX.1, FLUX.2, FLUX 3 Image Klein, Chroma, Qwen-Image,
-Z-Image, Krea 2, Ideogram 4, ERNIE-Image, Anima, Lumina 2, Pony V7 (AuraFlow), MOSS-Image, Fibo 2.0, and video with LTX-2.3 (with sound) and Wan 2.2. Choose from a tested list, or import any model from Hugging Face, Civitai or a file.
+Z-Image, Krea 2, Ideogram 4, ERNIE-Image, Anima, Lumina 2, Pony V7 (AuraFlow), MOSS-Image, Ming-Image, Fibo 2.0, and video with LTX-2.3 (with sound) and Wan 2.2. Choose from a tested list, or import any model from Hugging Face, Civitai or a file; a radar shows newly published models and whether VulKara runs them, and installed models are checked for newer versions.
 The app speaks English, German, Spanish and Portuguese (Brazil and Portugal); a new language is a folder of JSON files.
 
 </td>
@@ -330,6 +331,14 @@ apart; and a LoRA of which fewer than 90 % of its layers fit the chosen model is
 <td><b>Recommended</b>: a tested list with memory and download size for this Mac.</td>
 <td><b>Add</b>: import from Hugging Face, Civitai, a file or a folder. A repository of single files (GGUF quantizations) lists its files to pick from.</td>
 </tr>
+<tr>
+<td><img src="docs/screenshots/models_radar.jpg" alt="Model radar"></td>
+<td><img src="docs/screenshots/models_updates.jpg" alt="Model updates"></td>
+</tr>
+<tr>
+<td><b>Radar</b> (off until switched on): newly published models from Hugging Face, Comfy-Org, mflux and Civitai, once a week, each with an honest stage from "recommended, measured on 16 GB" to "not supported"; one entry per model, <b>Info</b> opens a window with what it is, where it lies and what VulKara found; <b>Check</b> runs the import's check without a download.</td>
+<td><b>Updates</b>: installed models with a newer version at Hugging Face (only when a model file changed) or Civitai; <b>Update</b> imports it beside the old one, which is offered for removal afterwards.</td>
+</tr>
 </table>
 
 Imports get sensible names (the repository's name when the file is called `model.safetensors` or the like), take files
@@ -477,6 +486,7 @@ Mac is never used or changed.
 | ERNIE-Image (Turbo 8 steps, text in pictures) | MLX | <img src="docs/icons/check.svg" width="14" height="14" alt="yes"> | | | <img src="docs/icons/check.svg" width="14" height="14" alt="yes"> | | yes (Apache 2.0) |
 | AuraFlow, Pony V7 (GGUF; the repositories on Diffusers) | ComfyUI, Diffusers | <img src="docs/icons/check.svg" width="14" height="14" alt="yes"> | | | <img src="docs/icons/check.svg" width="14" height="14" alt="yes"> | | with conditions (Pony License) |
 | MOSS-Image (text in pictures; 50 steps or the 8-step DMD version, about 4½ min per picture on an M2) | ComfyUI | <img src="docs/icons/check.svg" width="14" height="14" alt="yes"> | | | | | yes (Apache 2.0) |
+| Ming-Image 0.2 Design (design, posters and text in pictures; 12 steps, about 7 min per picture at 1024 px on a Mac mini M4 with 16 GB) | ComfyUI | <img src="docs/icons/check.svg" width="14" height="14" alt="yes"> | | | | | yes (MIT) |
 | Fibo 2.0 Edit Turbo (edits a picture by instruction, also inside a mask or up to four together; 4 steps, about 6 min per edit on an M2; ComfyUI from 20 GB, MLX on 16 GB) | ComfyUI, MLX | <img src="docs/icons/check.svg" width="14" height="14" alt="yes"> | <img src="docs/icons/check.svg" width="14" height="14" alt="yes"> | | | | no (CC BY-NC 4.0) |
 | Wan 2.2 5B / 14B (video) | ComfyUI | video | | | | | yes (Apache 2.0) |
 | LTX-2.3 (video with sound from a prompt or a start picture; 4 bit, about 5 min for 2 s on a Mac mini M4 with 16 GB) | MLX | video | | | | | below USD 10 M revenue |

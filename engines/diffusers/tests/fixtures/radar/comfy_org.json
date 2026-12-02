@@ -1,0 +1,845 @@
+[
+ {
+  "id": "Comfy-Org/LongCat-Video-Avatar",
+  "cardData": {
+   "license": "mit",
+   "tags": [
+    "comfyui",
+    "diffusion-single-file"
+   ],
+   "base_model": [
+    "meituan-longcat/LongCat-Video-Avatar-1.6"
+   ],
+   "pipeline_tag": "image-to-video"
+  },
+  "gated": false,
+  "lastModified": "2026-11-18T23:03:58.000Z",
+  "config": {},
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "image-to-video",
+   "base_model:meituan-longcat/LongCat-Video-Avatar-1.6",
+   "base_model:finetune:meituan-longcat/LongCat-Video-Avatar-1.6",
+   "license:mit",
+   "region:us"
+  ],
+  "pipeline_tag": "image-to-video",
+  "library_name": "diffusion-single-file",
+  "createdAt": "2026-11-18T21:17:14.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "audio_encoders/whisper_large_v3_encoder_fp16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/longcat-avatar-1.6_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "loras/longcat-avatar-1.6_dmd_lora_rank128_bf16.safetensors"
+   },
+   {
+    "rfilename": "loras/longcat-avatar-1.6_opsd_lora_rank128_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/umt5_xxl_fp16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/umt5_xxl_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "vae/wan_2.1_vae.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/WeVisOne-VL",
+  "cardData": {
+   "license": "apache-2.0",
+   "tags": [
+    "comfyui"
+   ],
+   "base_model": [
+    "tencent/WeVisOne-VL-2B",
+    "tencent/WeVisOne-VL-4B"
+   ]
+  },
+  "gated": false,
+  "lastModified": "2026-11-09T11:56:30.000Z",
+  "config": {},
+  "tags": [
+   "comfyui",
+   "base_model:tencent/WeVisOne-VL-2B",
+   "base_model:finetune:tencent/WeVisOne-VL-2B",
+   "license:apache-2.0",
+   "region:us"
+  ],
+  "createdAt": "2026-11-09T11:28:05.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "text_encoders/wevisone_vl_2b_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/wevisone_vl_2b_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/wevisone_vl_4b_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/wevisone_vl_4b_int8_convrot.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/MiniMax-H3-Image",
+  "cardData": {
+   "license": "other",
+   "license_name": "minimax-h3-image-community-license-agreement",
+   "license_link": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE",
+   "tags": [
+    "comfyui",
+    "diffusion-single-file"
+   ],
+   "base_model": [
+    "MiniMaxAI/MiniMax-H3-Image"
+   ],
+   "pipeline_tag": "text-to-image"
+  },
+  "gated": false,
+  "lastModified": "2026-11-23T10:46:27.000Z",
+  "config": {},
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "text-to-image",
+   "base_model:MiniMaxAI/MiniMax-H3-Image",
+   "base_model:finetune:MiniMaxAI/MiniMax-H3-Image",
+   "license:other",
+   "region:us"
+  ],
+  "pipeline_tag": "text-to-image",
+  "library_name": "diffusion-single-file",
+  "createdAt": "2026-11-08T20:37:23.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "diffusion_models/minimax_h3_image_pruned_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/minimax_h3_image_pruned_w4a8.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/qwen3.8_27b_minimax_h3_image_pe_w4a8_gptq.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+   },
+   {
+    "rfilename": "vae/minimax_h3_image_vae_fp16.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/Fibo-2.0",
+  "cardData": {
+   "license": "cc-by-nc-4.0",
+   "base_model": [
+    "briaai/Fibo-2.0-edit-turbo",
+    "briaai/Fibo-2.0-dev"
+   ],
+   "tags": [
+    "comfyui",
+    "diffusion-single-file"
+   ],
+   "pipeline_tag": "image-to-image"
+  },
+  "gated": false,
+  "lastModified": "2026-10-28T12:14:46.000Z",
+  "config": {},
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "image-to-image",
+   "arxiv:2511.06876",
+   "base_model:briaai/Fibo-2.0-dev",
+   "base_model:finetune:briaai/Fibo-2.0-dev",
+   "license:cc-by-nc-4.0",
+   "region:us"
+  ],
+  "pipeline_tag": "image-to-image",
+  "library_name": "diffusion-single-file",
+  "createdAt": "2026-10-20T18:53:36.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "diffusion_models/fibo2_dev_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/fibo2_dev_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/fibo2_edit_turbo_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/fibo2_edit_turbo_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "loras/fibo_2.0_turbo_lora_avg_rank_270_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/qwen3vl_4b_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/qwen3vl_4b_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "vae/flux2-vae.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/Ming-Image",
+  "cardData": {
+   "license": "mit",
+   "tags": [
+    "comfyui",
+    "diffusion-single-file"
+   ],
+   "base_model": [
+    "inclusionAI/Ming-Image-0.1-Design",
+    "inclusionAI/Ming-Image-0.1-Design-Layer"
+   ]
+  },
+  "gated": false,
+  "lastModified": "2026-11-27T09:11:22.000Z",
+  "config": {},
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "base_model:inclusionAI/Ming-Image-0.1-Design",
+   "base_model:finetune:inclusionAI/Ming-Image-0.1-Design",
+   "license:mit",
+   "region:us"
+  ],
+  "library_name": "diffusion-single-file",
+  "createdAt": "2026-09-24T07:13:14.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "diffusion_models/ming_image_0.1_design_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/ming_image_0.1_design_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/ming_image_0.1_design_layer_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/ming_image_0.1_design_layer_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/ming_image_0.2_design_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/ming_image_0.2_design_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/ming_image_0.1_ling_mini_2.0_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/ming_image_0.1_ling_mini_2.0_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/ming_image_0.1_ling_mini_2.0_layer_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/ming_image_0.1_ling_mini_2.0_layer_int8_convrot.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/Qwen-Image-2.1",
+  "cardData": {
+   "license": "other",
+   "license_name": "qwen-research",
+   "license_link": "https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE",
+   "tags": [
+    "comfyui",
+    "diffusion-single-file"
+   ],
+   "base_model": [
+    "Qwen/Qwen-Image-2.1"
+   ],
+   "pipeline_tag": "text-to-image"
+  },
+  "gated": false,
+  "lastModified": "2026-10-29T23:54:55.000Z",
+  "config": {},
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "text-to-image",
+   "base_model:Qwen/Qwen-Image-2.1",
+   "base_model:finetune:Qwen/Qwen-Image-2.1",
+   "license:other",
+   "region:us"
+  ],
+  "pipeline_tag": "text-to-image",
+  "library_name": "diffusion-single-file",
+  "createdAt": "2026-09-15T19:41:09.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "diffusion_models/qwen_image_2.1_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/qwen_image_2.1_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/qwen_image_2.1_turbo_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "loras/p_q_image_2.1_5_steps_v0.1_comfyui_bf16.safetensors"
+   },
+   {
+    "rfilename": "loras/p_q_image_2.1_6_steps_upsampled_v0.2_comfyui_bf16.safetensors"
+   },
+   {
+    "rfilename": "loras/p_q_image_2.1_6_steps_v0.2_comfyui_bf16.safetensors"
+   },
+   {
+    "rfilename": "loras/p_q_image_2.1_8_steps_v0.1_comfyui_bf16.safetensors"
+   },
+   {
+    "rfilename": "loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors"
+   },
+   {
+    "rfilename": "model_patches/qwen_image_2.1_fun_controlnet_union_bf16.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/Ming-3.0-TTS",
+  "lastModified": "2026-10-28T02:12:01.000Z",
+  "library_name": "diffusion-single-file",
+  "pipeline_tag": "text-to-speech",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "text-to-speech",
+   "base_model:inclusionAI/Ming-3.0-tts-tiny",
+   "base_model:finetune:inclusionAI/Ming-3.0-tts-tiny",
+   "license:mit",
+   "region:us"
+  ],
+  "gated": false,
+  "cardData": {
+   "tags": [
+    "comfyui",
+    "diffusion-single-file"
+   ],
+   "base_model": [
+    "inclusionAI/Ming-3.0-tts-tiny"
+   ],
+   "license": "mit",
+   "pipeline_tag": "text-to-speech"
+  },
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "checkpoints/ming3_tts_tiny_int8_convrot.safetensors"
+   }
+  ],
+  "createdAt": "2026-10-23T00:34:17.000Z"
+ },
+ {
+  "id": "Comfy-Org/RelayVSR",
+  "createdAt": "2026-11-05T11:54:26.000Z",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "unconditional-image-generation",
+   "base_model:kopper/RelayVSR",
+   "base_model:finetune:kopper/RelayVSR",
+   "license:apache-2.0",
+   "region:us"
+  ],
+  "pipeline_tag": "unconditional-image-generation",
+  "library_name": "diffusion-single-file",
+  "gated": false,
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/relayvsr_x4_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "vae/relayvsr_flash_vae_x2_fp32.safetensors"
+   },
+   {
+    "rfilename": "vae/relayvsr_flash_vae_x4_fp32.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/marigold-v2-0",
+  "createdAt": "2026-09-10T16:33:35.000Z",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "base_model:huawei-bayerlab/marigold-v2-0",
+   "base_model:finetune:huawei-bayerlab/marigold-v2-0",
+   "license:apache-2.0",
+   "region:us"
+  ],
+  "library_name": "diffusion-single-file",
+  "gated": false,
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "diffusion_models/qwen_image_edit_2509_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "embeddings/marigold_v2_albedo_conditioning.safetensors"
+   },
+   {
+    "rfilename": "embeddings/marigold_v2_depth_conditioning.safetensors"
+   },
+   {
+    "rfilename": "embeddings/marigold_v2_normals_conditioning.safetensors"
+   },
+   {
+    "rfilename": "loras/marigold_v2_albedo.safetensors"
+   },
+   {
+    "rfilename": "loras/marigold_v2_depth_log_stage2.safetensors"
+   },
+   {
+    "rfilename": "loras/marigold_v2_normals.safetensors"
+   },
+   {
+    "rfilename": "vae/marigold_v2_albedo_vae.safetensors"
+   },
+   {
+    "rfilename": "vae/marigold_v2_depth_log_stage2_vae.safetensors"
+   },
+   {
+    "rfilename": "vae/marigold_v2_normals_vae.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/MiniMax-Music-3",
+  "createdAt": "2026-08-08T03:59:45.000Z",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "base_model:MiniMaxAI/MiniMax-Music3",
+   "base_model:finetune:MiniMaxAI/MiniMax-Music3",
+   "license:apache-2.0",
+   "region:us"
+  ],
+  "library_name": "diffusion-single-file",
+  "gated": false,
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "diffusion_models/minimax_music3_dit_fp16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/minimax_music3_dit_fp32.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/minimax_music3_dit_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/minimax_music3_text_encoder_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/minimax_music3_text_encoder_pruned_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/minimax_music3_text_encoder_pruned_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "vae/minimax_music3_dav.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/Wan-Animate-2",
+  "createdAt": "2026-07-14T23:36:50.000Z",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "license:apache-2.0",
+   "region:us"
+  ],
+  "library_name": "diffusion-single-file",
+  "gated": false,
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "clip_vision/clip_vision_h.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/wan_animate_2_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/wan_animate_2_distill_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/wan_animate_2_distill_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/wan_animate_2_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/umt5_xxl_fp16.safetensors"
+   },
+   {
+    "rfilename": "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+   },
+   {
+    "rfilename": "vae/Wan2_1_VAE_bf16.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/Pixal3D",
+  "createdAt": "2026-06-30T21:55:58.000Z",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "base_model:TencentARC/Pixal3D",
+   "base_model:finetune:TencentARC/Pixal3D",
+   "license:mit",
+   "region:us"
+  ],
+  "library_name": "diffusion-single-file",
+  "gated": false,
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "clip_vision/dino_v3_L_naf_fp32.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/pixal3d_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/pixal3d_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/pixal3d_multiview_bf16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/pixal3d_multiview_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "pixal3d_test_jester.json"
+   },
+   {
+    "rfilename": "vae/trellis_2_shape_vae_bf16.safetensors"
+   },
+   {
+    "rfilename": "vae/trellis_2_texture_vae_bf16.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/RT-DETR",
+  "createdAt": "2026-06-21T14:10:26.000Z",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "license:apache-2.0",
+   "region:us"
+  ],
+  "library_name": "diffusion-single-file",
+  "gated": false,
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "diffusion_models/rt_detr_v4-x-hgnet_fp16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/rt_detr_v4-x-hgnet_fp32.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/SeedVR2",
+  "createdAt": "2026-06-06T15:41:37.000Z",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "base_model:ByteDance-Seed/SeedVR2-3B",
+   "base_model:finetune:ByteDance-Seed/SeedVR2-3B",
+   "license:apache-2.0",
+   "region:us"
+  ],
+  "library_name": "diffusion-single-file",
+  "gated": false,
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_3b_fp16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_3b_fp8_e4m3fn.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_3b_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_3b_mxfp8.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_3b_nvfp4.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_3b_old_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_fp16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_fp8_e4m3fn.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_mxfp8.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_nvfp4.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_sharp_fp16.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_sharp_fp8_e4m3fn.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_sharp_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_sharp_mxfp8.safetensors"
+   },
+   {
+    "rfilename": "diffusion_models/seedvr2_7b_sharp_nvfp4.safetensors"
+   },
+   {
+    "rfilename": "vae/ema_vae_fp16.safetensors"
+   },
+   {
+    "rfilename": "vae/seedvr2_ema_vae_fp16.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Comfy-Org/Z-Image",
+  "createdAt": "2026-01-27T01:23:23.000Z",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "base_model:Tongyi-MAI/Z-Image",
+   "base_model:finetune:Tongyi-MAI/Z-Image",
+   "license:apache-2.0",
+   "region:us"
+  ],
+  "library_name": "diffusion-single-file",
+  "gated": false,
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "split_files/diffusion_models/z_image_bf16.safetensors"
+   },
+   {
+    "rfilename": "split_files/diffusion_models/z_image_int8_convrot.safetensors"
+   },
+   {
+    "rfilename": "split_files/text_encoders/qwen_3_4b.safetensors"
+   },
+   {
+    "rfilename": "split_files/text_encoders/qwen_3_4b_fp4_mixed.safetensors"
+   },
+   {
+    "rfilename": "split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors"
+   },
+   {
+    "rfilename": "split_files/vae/ae.safetensors"
+   }
+  ],
+  "lastModified": "2026-09-23T08:03:07.000Z"
+ },
+ {
+  "id": "Comfy-Org/Qwen-Image",
+  "createdAt": "2025-08-05T02:44:50.000Z",
+  "tags": [
+   "diffusion-single-file",
+   "comfyui",
+   "base_model:DiffSynth-Studio/Qwen-Image-Distill-Full",
+   "base_model:finetune:DiffSynth-Studio/Qwen-Image-Distill-Full",
+   "license:apache-2.0",
+   "region:us"
+  ],
+  "library_name": "diffusion-single-file",
+  "gated": false,
+  "config": {},
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "non_official/diffusion_models/README.md"
+   },
+   {
+    "rfilename": "non_official/diffusion_models/qwen_image_distill_full_bf16.safetensors"
+   },
+   {
+    "rfilename": "non_official/diffusion_models/qwen_image_distill_full_fp8_e4m3fn.safetensors"
+   },
+   {
+    "rfilename": "split_files/diffusion_models/qwen_image_2512_bf16.safetensors"
+   },
+   {
+    "rfilename": "split_files/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors"
+   },
+   {
+    "rfilename": "split_files/diffusion_models/qwen_image_bf16.safetensors"
+   },
+   {
+    "rfilename": "split_files/diffusion_models/qwen_image_fp8_e4m3fn.safetensors"
+   },
+   {
+    "rfilename": "split_files/diffusion_models/qwen_image_fp8_hq.safetensors"
+   },
+   {
+    "rfilename": "split_files/diffusion_models/qwen_image_fp8mixed.safetensors"
+   },
+   {
+    "rfilename": "split_files/diffusion_models/qwen_image_nvfp4.safetensors"
+   },
+   {
+    "rfilename": "split_files/text_encoders/qwen_2.5_vl_7b.safetensors"
+   },
+   {
+    "rfilename": "split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"
+   },
+   {
+    "rfilename": "split_files/text_encoders/qwen_2.5_vl_7b_nvfp4.safetensors"
+   },
+   {
+    "rfilename": "split_files/vae/qwen_image_vae.safetensors"
+   }
+  ],
+  "lastModified": "2026-09-23T08:06:14.000Z"
+ }
+]

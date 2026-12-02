@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { TURBO, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, emptyForm, removeHelper, removeMethods, keepsPicture, maxVideoSeconds, takesFps, takesFaceDetail, formPage, formProblem, lorasFor, modelsFor, takesTurbo, takesUpsampler, upsamplerHelper, takesSound, takesTextToVideo, requiredHelper, fixedSampling, type RemoveMethod } from './job_form'
+import { TURBO, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, emptyForm, removeHelper, removeMethods, keepsPicture, maxVideoSeconds, takesFps, takesFaceDetail, formPage, formProblem, lorasFor, noLorasFamily, modelsFor, takesTurbo, takesUpsampler, upsamplerHelper, takesSound, takesTextToVideo, requiredHelper, fixedSampling, type RemoveMethod } from './job_form'
 import type { Asset, ModelMeta } from '@shared/types'
 import { EDITION } from '@shared/edition'
 
@@ -394,5 +394,14 @@ describe('removing an object on Inpainting', () => {
     expect(form).toMatchObject({ inpaintAction: 'remove', removeMethod: 'lama', seed: 3 })
     applyJob(form, { id: '2', page: 'inpaint', prompt: 'a cat', modelId: '', modelDir: '/models/xl', width: 1024, height: 1024, seed: 1 }, [SDXL], [])
     expect(form).toMatchObject({ inpaintAction: 'repaint', removeMethod: 'lama', modelId: 'model:xl' })
+  })
+})
+
+describe('the hint for a model that takes no LoRAs', () => {
+  const MING = model('ming', { arch: 'ming_image', family: 'ming_image', noLoras: true })
+  it('names the family of a model that refuses LoRAs, nothing for the others', () => {
+    expect(noLorasFamily(MING)).toBe('Ming-Image')
+    expect(noLorasFamily(SDXL)).toBe('')
+    expect(noLorasFamily(undefined)).toBe('')
   })
 })

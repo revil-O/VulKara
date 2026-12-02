@@ -40,6 +40,23 @@ export function makeApi(call: Call, on: On, extra: BridgeExtra): VulkaraApi {
       checkUpdates: (force) => call('runtimes:checkUpdates', force === true),
       onUpdates: (fn) => on('runtimes:updatesChanged', fn),
     },
+    radar: {
+      status: () => call('radar:status'),
+      check: (force) => call('radar:check', force === true),
+      setResult: (id, result) => call('radar:setResult', id, result),
+      about: (id) => call('radar:about', id),
+      onChanged: (fn) => on('radar:changed', fn),
+      info: (model) => call('radar:info', model),
+      infoPayload: () => call('radar:infoPayload'),
+      act: (action) => call('radar:act', action),
+      onAction: (fn) => on('radar:action', fn),
+    },
+    modelUpdates: {
+      status: () => call('modelUpdates:status'),
+      check: () => call('modelUpdates:check'),
+      dismiss: (asset, ref) => call('modelUpdates:dismiss', asset, ref),
+      onChanged: (fn) => on('modelUpdates:changed', fn),
+    },
     queue: {
       add: (job, count) => call('queue:add', job, count),
       cancel: (jobId) => call('queue:cancel', jobId),
@@ -137,6 +154,8 @@ export function makeApi(call: Call, on: On, extra: BridgeExtra): VulkaraApi {
     },
     develop: {
       choose: () => call('develop:choose'),
+      expand: (paths) => call('develop:expand', paths),
+      forget: (paths) => call('develop:forget', paths),
       info: (path) => call('develop:info', path),
       preview: (path, settings) => call('develop:preview', path, settings),
       auto: (path) => call('develop:auto', path),

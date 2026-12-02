@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { CURATED, GROUPS, curatedHits, importRequest, installedAs, licencePage, memoryFit, offers } from './curated'
+import { CURATED, GROUPS, curatedHits, importRequest, installedAs, licencePage, memoryFit, offers, textMaySwap } from './curated'
 import { editionFor } from '@shared/edition'
 import type { Asset } from '@shared/types'
 
@@ -51,6 +51,22 @@ describe('recommended models', () => {
     expect(memoryFit(gguf, 24)).toBe('memory')
     expect(memoryFit(gguf, 16)).toBe('streamed')
     expect(memoryFit(gguf, 8)).toBe('none')
+  })
+
+  it('ming is comfy only and needs 16 GB', () => {
+    const ming = CURATED.find((m) => m.id === 'ming-image-0.2-design')!
+    expect(ming.family).toBe('Ming-Image')
+    expect(ming.min_ram_gb).toBe(16)
+    expect(memoryFit(ming, 16)).toBe('memory')
+    expect(memoryFit(ming, 8)).toBe('none')
+    expect(offers(editionFor('x64'), ming)).toBe(false)  // the Intel build has no ComfyUI
+  })
+
+  it('warns that reading the prompt may swap on a Mac below the no-swap memory', () => {
+    const ming = CURATED.find((m) => m.id === 'ming-image-0.2-design')!
+    expect(textMaySwap(ming, 16)).toBe(true)
+    expect(textMaySwap(ming, 24)).toBe(false)
+    expect(textMaySwap(CURATED.find((m) => m.id === 'MOSS-Image')!, 16)).toBe(false)
   })
 
   it('names the recommended models a search means, however it spells them', () => {

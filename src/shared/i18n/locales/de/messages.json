@@ -290,6 +290,7 @@
    "loras": "LoRAs",
    "remove": "Entfernen",
    "addLora": "LoRA hinzufügen",
+   "noLoras": "{family} nimmt noch keine LoRAs.",
    "negative": "Nicht im Bild",
    "negativePlaceholder": "Was das Bild nicht zeigen soll",
    "seeds": "Seeds",
@@ -1144,11 +1145,21 @@
  },
  "models": {
   "title": "Modelle",
-  "subtitle": "{models} Modelle · {loras} LoRAs",
+  "subtitle": "{models} · {loras}",
+  "countModels": {
+   "one": "{n} Modell",
+   "other": "{n} Modelle"
+  },
+  "countLoras": {
+   "one": "{n} LoRA",
+   "other": "{n} LoRAs"
+  },
   "tabs": {
    "installed": "Installiert",
    "recommended": "Empfohlen",
-   "add": "Hinzufügen"
+   "add": "Hinzufügen",
+   "radar": "Radar",
+   "updates": "Updates"
   },
   "diffusersMissing": "Downloads und Importe nutzen die Diffusers-Runtime.",
   "diffusersInstall": "Installiere sie unter Einstellungen → Runtimes.",
@@ -1215,6 +1226,7 @@
    "introHint": "„Installieren“ lädt ein Modell von seinem Herausgeber herunter. Die Speicherangaben zeigen, was ein Modell braucht; Modelle, die nur per SSD-Streaming passen, sind entsprechend gekennzeichnet.",
    "streamedTag": "{gb} GB RAM · SSD-Streaming",
    "streamedHint": "Zu groß für den Arbeitsspeicher dieses Macs: Es läuft per Streaming von der SSD, langsamer, in voller Qualität.",
+   "textSwapHint": "Auf diesem Mac ist der Text-Encoder größer als der freie Speicher: Das Lesen des Prompts kann die Auslagerung nutzen und länger dauern. Das Bild selbst läuft wie gewohnt.",
    "ramTag": "{gb} GB RAM",
    "downloadTag": "{gb} GB Download",
    "tooLittleMemory": "Braucht mehr Arbeitsspeicher, als dieser Mac hat.",
@@ -1279,6 +1291,122 @@
    "done": "Fertig: „{name}“ ist jetzt unter deinen Modellen.",
    "stopped": "Einbacken abgebrochen.",
    "bake": "Einbacken"
+  },
+  "radar": {
+   "introHint": "Einmal pro Woche liest das Radar öffentliche Listen neuer Modelle; nichts von dir wird gesendet. „Prüfen“ fragt bei Hugging Face die Dateikopfzeilen eines Modells ab (kein Download) und sagt, ob VulKara es ausführen kann.",
+   "off": "Das Modell-Radar ist aus",
+   "offText": "Es sucht einmal pro Woche nach neu veröffentlichten Modellen und zeigt dir, welche VulKara ausführen kann. Es liest nur öffentliche Listen.",
+   "enable": "Einschalten",
+   "empty": "Noch keine neuen Modelle gefunden.",
+   "stopped": {
+    "rate": "Der letzte Lauf endete am Limit von Hugging Face; er setzt später fort.",
+    "offline": "Der letzte Lauf fand keine Verbindung; er versucht es später erneut."
+   },
+   "refresh": "Jetzt suchen",
+   "lastChecked": "Zuletzt geprüft am {date}",
+   "lastAttempt": "Zuletzt versucht am {date}",
+   "check": "Prüfen",
+   "checking": "Prüft …",
+   "installed": "Installiert",
+   "stage": {
+    "A": "Empfohlen, auf 16 GB gemessen",
+    "B": "Empfohlen, auf 24 GB getestet",
+    "C": "Familie läuft, dieses Modell ungetestet",
+    "D": "Die Runtime kann es, VulKara noch nicht",
+    "E": "Nicht unterstützt",
+    "guess": "Ungeprüft",
+    "unknown": "Unbekannt"
+   },
+   "checkFailed": "Prüfung nicht möglich: {error}",
+   "info": {
+    "close": "Schließen",
+    "meaningTitle": "Was heißt das für dich?",
+    "aboutTitle": "Worum es geht",
+    "loading": "lädt …",
+    "meaning": {
+     "A": "Läuft auf einem Mac mit 16 GB, gemessen von uns. Du kannst es direkt importieren.",
+     "B": "Läuft, getestet auf einem Mac mit 24 GB. Auf 16 GB nur, wenn der Speicherplan es erlaubt.",
+     "C": "Die Modellfamilie kennt VulKara. Dieses Modell selbst wurde noch nicht ausprobiert.",
+     "guess": "Noch offen. Wo es einen „Prüfen“-Knopf gibt, liest er die Dateiangaben bei Hugging Face (kein Download) und sagt dann, ob VulKara es kann.",
+     "D": "ComfyUI oder mflux können es schon, VulKara hat dafür noch keinen Weg. Es bleibt im Radar.",
+     "E": "VulKara kann es nicht ausführen.",
+     "unknown": "Noch nicht bekannt."
+    },
+    "facts": {
+     "family": "Familie",
+     "licence": "Lizenz",
+     "access": "Zugang",
+     "found": "Gefunden",
+     "pipeline": "Pipeline"
+    },
+    "access": {
+     "gated": "zugangsbeschränkt",
+     "free": "frei"
+    },
+    "whereTitle": "Wo es liegt",
+    "kind": {
+     "original": "Original (Hersteller)",
+     "comfy": "ComfyUI-Paket",
+     "mflux": "MLX (mflux)",
+     "civitai": "Civitai-Grundmodell"
+    },
+    "note": {
+     "original": "Hugging Face",
+     "comfy": "Hugging Face",
+     "comfyUsed": "von VulKara genutzt",
+     "mflux": "neu in mflux",
+     "civitai": "neues Grundmodell auf Civitai"
+    },
+    "copies": {
+     "one": "+ {n} Kopie eines anderen Kontos (nicht vom Hersteller)",
+     "other": "+ {n} Kopien anderer Konten (nicht vom Hersteller)"
+    },
+    "resultTitle": "Ergebnis der Prüfung mit VulKara",
+    "download": "Download etwa {gb} GB",
+    "importButton": "Importieren…"
+   },
+   "headline": "Modell-Radar: Was gibt es Neues – und kann VulKara es?",
+   "explain": "Einmal pro Woche schaut VulKara, welche Bildmodelle neu erschienen sind (Hugging Face, ComfyUI, mflux, Civitai). Jedes Modell steht nur einmal da, auch wenn es an mehreren Stellen liegt.",
+   "step1": {
+    "title": "1 · Ansehen",
+    "text": "Ein Klick auf den Namen eines Modells öffnet seine Infos."
+   },
+   "step2": {
+    "title": "2 · Prüfen",
+    "text": "Bei „Ungeprüft“ fragt VulKara die Dateien ab (ohne Download) und sagt, ob es läuft."
+   },
+   "step3": {
+    "title": "3 · Importieren",
+    "text": "Was läuft, lässt sich direkt importieren – mit Speicherplan für diesen Mac."
+   },
+   "infos": "Infos",
+   "factFamily": "Familie {name}",
+   "factLicence": "Lizenz {name}",
+   "sources": {
+    "one": "{n} Quelle",
+    "other": "{n} Quellen"
+   },
+   "copies": {
+    "one": "Original + {n} Kopie eines anderen Kontos",
+    "other": "Original + {n} Kopien anderer Konten"
+   }
+  },
+  "updates": {
+   "hintTitle": "Was die Update-Prüfung liest",
+   "hint": "Einmal täglich fragt VulKara bei Hugging Face und Civitai, ob es eine neuere Fassung deiner installierten Modelle gibt. Gesendet wird nur der öffentliche Name des Repositorys (Hugging Face) bzw. die Modell-ID (Civitai), sonst nichts.",
+   "hintSetting": "Ausschalten unter Einstellungen → Datenschutz",
+   "hintOk": "Verstanden",
+   "empty": "Alle prüfbaren Modelle sind aktuell.",
+   "checkNow": "Jetzt prüfen",
+   "lastChecked": "Zuletzt geprüft am {date}",
+   "checking": "Prüft …",
+   "newer": "Neuer: {name} ({date})",
+   "update": "Aktualisieren",
+   "dismiss": "Ausblenden",
+   "updating": "Aktualisiert …",
+   "removeOld": "Das alte Modell „{name}“ entfernen?",
+   "notChecked": "Nicht prüfbar ({count})",
+   "notCheckedHint": "Die Quelle kann es nicht sagen: keine Prüfsummen gespeichert, ein zugangsbeschränktes Repository oder eine entfernte Seite."
   }
  },
  "library": {
@@ -1471,7 +1599,11 @@
    "updateChecksHint": "Liest die öffentlichen Versionslisten von VulKara auf GitHub und der Runtimes auf PyPI und GitHub; nichts von dir wird gesendet.",
    "promptCache": "Prompt-Cache",
    "promptCacheHint": "Schon kodierte Prompts bleiben auf diesem Mac (höchstens 2 GB), damit sie keinen Text-Encoder mehr brauchen: jetzt {mb} MB.",
-   "promptCacheClear": "Leeren"
+   "promptCacheClear": "Leeren",
+   "modelUpdateChecks": "Einmal täglich nach neueren Fassungen installierter Modelle suchen",
+   "modelUpdateChecksHint": "Fragt bei Hugging Face und Civitai nach den Modellen, die du dort installiert hast; gesendet wird nur der öffentliche Repository-Name (Hugging Face) bzw. die Modell-ID (Civitai).",
+   "modelRadar": "Einmal pro Woche nach neu veröffentlichten Modellen suchen",
+   "modelRadarHint": "Liest öffentliche Listen von Hugging Face, Civitai und mflux; nichts von dir wird gesendet. Die Ergebnisse stehen unter Modelle → Radar."
   },
   "remote": {
    "title": "Fernzugriff",
@@ -2077,6 +2209,7 @@
    "couldNotCheck": "konnte nicht geprüft werden ({reason})",
    "noAnswer": "keine Antwort in der Zeit",
    "noConnection": "keine Verbindung",
+   "rateLimit": "Hugging-Face-Limit fast erreicht, der Rest wird später geprüft",
    "tooLarge": "Antwort zu groß",
    "unreadable": "unlesbare Antwort",
    "unexpectedPypi": "unerwartete Antwort von PyPI",
@@ -2288,6 +2421,7 @@
   "lamaMissing": "LaMa nicht verfügbar ({reason}), einfaches Auffüllen",
   "downloadingUpscaler": "Das Vergrößerungsmodell wird heruntergeladen (64 MB)",
   "enlarging": "Wird vergrößert",
+  "textMaySwap": "Dieser Mac hat weniger Speicher, als der Textencoder braucht: Das Lesen des Prompts nutzt womöglich den Swap und dauert länger, das Bild selbst läuft wie gewohnt",
   "startingComfy": "ComfyUI wird gestartet",
   "downloadingControlnet": "ControlNet wird heruntergeladen ({size} GB, einmalig)",
   "downloadingPreprocessor": "Vorverarbeitung {name} wird heruntergeladen ({size} GB, einmalig)",
@@ -2428,6 +2562,8 @@
    "one": "Auf {n} Foto übertragen",
    "other": "Auf {n} Fotos übertragen"
   },
+  "noPhotos": "Keine Fotos gefunden (RAW oder HEIC, nur die oberste Ebene eines Ordners).",
+  "cut": "Nur die ersten {n} Fotos übernommen.",
   "exportTitle": "Export",
   "format": "Format",
   "jpeg": "JPEG (sRGB, Qualität 92)",
@@ -2448,6 +2584,11 @@
    "other": "{n} Fotos"
   },
   "toRestore": "Weiter zu Restore",
-  "toEnhance": "Weiter zu Enhance"
+  "toEnhance": "Weiter zu Enhance",
+  "list": "Fotos",
+  "frameLabel": "Zuschnittrahmen (Pfeiltasten verschieben, Umschalt ändert die Größe, ⌥ für feine Schritte)",
+  "presetChoose": "Voreinstellung wählen",
+  "exportPartial": "{saved} gespeichert, {failed} fehlgeschlagen",
+  "confirmGoOn": "{failed} fehlgeschlagen – mit den {saved} gespeicherten weiter?"
  }
 }

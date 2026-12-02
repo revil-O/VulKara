@@ -208,7 +208,7 @@ def _is_gguf(f):
 def _model_files(version):
     """SafeTensor and GGUF files of the model itself (both are plain tensors; pickle formats are not loaded)."""
     return [f for f in version.get("files", []) if ((f.get("metadata") or {}).get("format") == "SafeTensor" or _is_gguf(f))
-            and f.get("type") in ("Model", "Diffusion Model", None)]
+            and f.get("type") in ("Model", "Diffusion Model", "UNet", None)]  # Chroma/Z-Image uploads file it as "UNet"
 
 
 def pick_file(version):
@@ -227,8 +227,10 @@ def pick_file(version):
 def _unusable_reason(version):
     files = _model_files(version)
     if not files:
-        formats = sorted({(f.get("metadata") or {}).get("format", "?") for f in version.get("files", [])})
-        return "no .safetensors or .gguf file (only %s; pickle formats are not loaded for safety)" % ", ".join(formats)
+        kinds = sorted({"%s %s" % ((f.get("metadata") or {}).get("format", "?"), f.get("type") or "?")
+                        for f in version.get("files", [])})
+        return ("no model file in .safetensors or .gguf (only %s; pickle formats are not loaded for safety)"
+                % ", ".join(kinds))
     fps = sorted({str((f.get("metadata") or {}).get("fp")) for f in files})
     return "only %s files (ComfyUI / NVIDIA formats the Mac can not compute)" % ", ".join(fps)
 

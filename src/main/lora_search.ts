@@ -157,8 +157,10 @@ function civitaiVersion(model: number, v: Raw, base: LoraBase, safe: boolean): L
   }
 }
 
+// the file types Civitai gives a model's own weights (Chroma and Z-Image uploads use "UNet"); as the engine's civitai.py
+const MODEL_FILE_TYPES = new Set(['Model', 'Diffusion Model', 'UNet'])
 const isSafetensors = (f: Raw): boolean => ((f.metadata as Raw | undefined)?.format === 'SafeTensor' || /\.safetensors$/i.test(String(f.name ?? '')))
-  && (f.type === undefined || f.type === 'Model')
+  && (f.type === undefined || MODEL_FILE_TYPES.has(String(f.type)))
 const hasSafetensors = (v: Raw): boolean => (list(v.files) as Raw[]).some(isSafetensors)
 
 // ------------------------------------------------------------------ Hugging Face

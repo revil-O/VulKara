@@ -22,14 +22,18 @@ import os
 import sys
 import traceback
 
+# onnxruntime would send usage data to Microsoft and can abort at exit; must be set before it loads
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 # optimum-quanto compiles its kernels with ninja from the venv on first use
 os.environ["PATH"] = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import protocol  # noqa: E402
 import compat  # noqa: E402
+import net  # noqa: E402
 
 compat.install()
+net.install()
 
 
 def serve(stream=None):
@@ -92,6 +96,9 @@ if __name__ == "__main__":
     elif len(sys.argv) > 1 and sys.argv[1] == "previews":
         import previews
         sys.exit(previews.main(sys.argv[2:]))
+    elif len(sys.argv) > 1 and sys.argv[1] == "radar":
+        import radar
+        sys.exit(radar.main(sys.argv[2:]))
     elif len(sys.argv) > 1 and sys.argv[1] == "train":
         import train_sdxl
         sys.exit(train_sdxl.run(sys.argv[2:]))

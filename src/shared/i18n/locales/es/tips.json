@@ -1198,6 +1198,57 @@
    ]
   },
   {
+   "id": "ming_image",
+   "title": "Ming-Image 0.2 Design",
+   "intro": "El modelo 6B de inclusionAI (MIT) para diseño: carteles, imágenes de producto, bocetos de interfaz y texto en imágenes; funciona con el runtime ComfyUI.",
+   "tips": [
+    {
+     "title": "12 pasos con guidance 1",
+     "body": "Los ajustes del fabricante son 12 pasos y CFG 1,0; como tamaño por defecto el fabricante recomienda 2048 × 2048, y 1024 × 1024 para imágenes más rápidas. VulKara empieza en 1024 px en Macs con 16 o 24 GB y en 2048 px desde 32 GB. Con guidance 1 no hay prompt negativo. En un Mac mini M4 con 16 GB un paso a 1024 px tarda unos 21,5 s, una imagen unos 7 minutos.",
+     "do": [
+      "Bocetar a 1024 px, pasar a los tamaños de 2048 cuando el Mac tenga la memoria"
+     ],
+     "avoid": [
+      "Un prompt negativo: con guidance 1 no tiene efecto"
+     ]
+    },
+    {
+     "title": "Texto entre comillas",
+     "body": "Ming-Image escribe texto en la imagen: pon cada palabra que deba aparecer entre comillas y di qué es (titular, subtítulo, botón) y cómo se ve. El ejemplo del propio fabricante describe cada elemento del diseño, mantiene cada línea corta y termina con \"Render all text exactly as written.\"",
+     "example": "A minimalist concert-style poster with the large bold headline text \"VulKara\" in the center and the smaller subline \"Pictures made on your Mac\" below it, clean modern typography, deep blue background with a warm orange glow",
+     "do": [
+      "Poner entre comillas cada palabra que deba aparecer",
+      "Nombrar el estilo de letra y dónde va el texto"
+     ],
+     "avoid": [
+      "Párrafos largos de texto pequeño"
+     ],
+     "images": [
+      {
+       "file": "ming_poster.jpg",
+       "caption": "Ming-Image 0.2 Design, 12 pasos, semilla 7",
+       "prompt": "A minimalist concert-style poster with the large bold headline text \"VulKara\" at the top and the smaller subline \"Pictures made on your Mac\" below it, clean modern typography, deep blue background with a warm orange glow"
+      }
+     ]
+    },
+    {
+     "title": "Imagen a imagen",
+     "body": "Ming-Image acepta una imagen inicial en la página Imagen. Con fuerza 0,5 conserva la composición de la foto y cambia la luz y la estación; con 0,8 pinta una escena nueva con la misma composición.",
+     "do": [
+      "0,5 para cambiar el estilo de una foto, 0,8 para una escena nueva con su composición"
+     ]
+    },
+    {
+     "title": "En un Mac con 16 GB",
+     "body": "El codificador de texto (12,8 GB) es más grande que lo que un Mac con 16 GB tiene libre, así que leer un prompt nuevo puede usar el swap y tardar unos minutos; la tarjeta lo muestra con un (!) naranja y el trabajo lo indica. El mismo prompt otra vez queda en caché y va más rápido. La memoria que ocupan otros programas hace más lento cada paso.",
+     "do": [
+      "Cerrar otros programas antes de una imagen con Ming-Image",
+      "Para variantes, cambiar la semilla en vez del prompt"
+     ]
+    }
+   ]
+  },
+  {
    "id": "fibo2",
    "title": "Fibo 2.0 Edit Turbo y Dev",
    "intro": "Los modelos 8B de Bria AI (CC BY-NC 4.0): Edit Turbo edita por instrucción en 4 pasos, Dev pinta a partir de texto en 50.",
@@ -1692,6 +1743,10 @@
   {
    "title": "Destripe LoRA for MOSS-Image (nynxz)",
    "url": "https://huggingface.co/nynxz/MOSS-Image"
+  },
+  {
+   "title": "Ming-Image 0.2 Design model card (inclusionAI)",
+   "url": "https://huggingface.co/inclusionAI/Ming-Image-0.2-Design"
   },
   {
    "title": "Fibo 2.0 Edit Turbo model card (Bria AI)",

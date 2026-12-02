@@ -23,6 +23,7 @@ export const DOC_ICONS = {
   'scan-text': 'website: prompt from picture',
   'scan-line': 'Scans page (website news, README)',
   'building': 'Enhance: Upright, converging verticals (website news, README)',
+  'radar': 'Models: model radar (website news)',
   'activity': 'website: the monitor window',
   'monitor': 'everything on the Mac',
   'tablet-smartphone': 'website: remote access from a phone or tablet',

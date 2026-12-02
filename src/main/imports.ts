@@ -130,6 +130,7 @@ export function toInfo(summary: Record<string, unknown>): ImportInfo {
     fits: typeof plan.fits === 'boolean' ? plan.fits : undefined,
     minRamGb: num(plan.min_ram_gb),
     streamed: plan.streamed === true,
+    textMaySwap: plan.text_may_swap === true,
     quant,
     inPlace: summary.in_place === true,
     note: typeof summary.note === 'string' && summary.note ? summary.note : undefined,

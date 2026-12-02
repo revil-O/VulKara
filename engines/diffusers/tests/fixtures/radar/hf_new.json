@@ -1,0 +1,602 @@
+[
+ {
+  "id": "mradermacher/Pictor-27B-GGUF",
+  "cardData": {
+   "base_model": "CodeImageGen/Pictor-27B",
+   "language": [
+    "en"
+   ],
+   "library_name": "transformers",
+   "license": "apache-2.0",
+   "mradermacher": {
+    "readme_rev": 1
+   },
+   "quantized_by": "mradermacher",
+   "tags": [
+    "code-based-image-generation",
+    "text-to-image",
+    "javascript"
+   ]
+  },
+  "gated": false,
+  "lastModified": "2026-12-01T07:45:11.000Z",
+  "config": {},
+  "gguf": {
+   "total": 27320697856,
+   "architecture": "qwen35",
+   "context_length": 262144,
+   "chat_template": "{%- set image_count = namespace(value=0) %}\n{%- set video_count = namespace(value=0) %}\n{%- macro render_content(content, do_vision_count, is_system_content=false) %}\n    {%- if content is string %}\n        {{- content }}\n    {%- elif content is iterable and content is not mapping %}\n        {%- for item in content %}\n            {%- if 'image' in item or 'image_url' in item or item.type == 'image' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain images.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set image_count.value = image_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Picture ' ~ image_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|image_pad|><|vision_end|>' }}\n            {%- elif 'video' in item or item.type == 'video' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain videos.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set video_count.value = video_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Video ' ~ video_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|video_pad|><|vision_end|>' }}\n            {%- elif 'text' in item %}\n                {{- item.text }}\n            {%- else %}\n                {{- raise_exception('Unexpected item type in content.') }}\n            {%- endif %}\n        {%- endfor %}\n    {%- elif content is none or content is undefined %}\n        {{- '' }}\n    {%- else %}\n        {{- raise_exception('Unexpected content type.') }}\n    {%- endif %}\n{%- endmacro %}\n{%- if not messages %}\n    {{- raise_exception('No messages provided.') }}\n{%- endif %}\n{%- set reasoning_instructions = '' %}\n{%- if enable_thinking is undefined or enable_thinking is true %}\n    {%- set resolved_reasoning_effort = reasoning_effort|default('xhigh') %}\n    {%- if resolved_reasoning_effort not in ('xhigh', 'medium', 'low') %}\n        {{- raise_exception('Unexpected reasoning effort ' ~ reasoning_effort ~ '. Supported types are xhigh (default), medium, and low.') }}\n    {%- endif %}\n    {%- if resolved_reasoning_effort == 'xhigh' %}\n        {%- set reasoning_instructions = 'Reasoning effort is set to xhigh. Please think carefully through the task, validate key assumptions, consider plausible alternatives, and prioritize correctness, consistency, and clarity in the final answer.' %}\n    {%- elif resolved_reasoning_effort == 'low' %}\n        {%- set reasoning_instructions = 'Reasoning effort is set to low. Keep your thinking brief and focused, moving directly to the conclusion without unnecessary elaboration.' %}\n    {%- endif %}\n{%- endif %}\n{%- if tools and tools is iterable and tools is not mapping %}\n    {{- '<|im_start|>system\\n' }}\n    {%- if reasoning_instructions %}\n        {{- reasoning_instructions + '\\n\\n' }}\n    {%- endif %}\n    {{- \"# Tools\\n\\nYou have access to the following functions:\\n\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\" }}\n    {{- '\\n\\nIf you choose to call a function ONLY reply in the following format with NO suffix:\\n\\n<tool_call>\\n<function=example_function_name>\\n<parameter=example_parameter_1>\\nvalue_1\\n</parameter>\\n<parameter=example_parameter_2>\\nThis is the value for the second parameter\\nthat can span\\nmultiple lines\\n</parameter>\\n</function>\\n</tool_call>\\n\\n<IMPORTANT>\\nReminder:\\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\\n- Required parameters MUST be specified\\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\\n</IMPORTANT>' }}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {%- if content %}\n            {{- '\\n\\n' + content }}\n        {%- endif %}\n    {%- endif %}\n    {{- '<|im_end|>\\n' }}\n{%- else %}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {%- if content %}\n            {{- '<|im_start|>system\\n' + (reasoning_instructions + '\\n\\n' if reasoning_instructions else '')  + content + '<|im_end|>\\n' }}\n        {%- elif reasoning_instructions %}\n            {{- '<|im_start|>system\\n' + reasoning_instructions + '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- elif reasoning_instructions %}\n        {{- '<|im_start|>system\\n' + reasoning_instructions + '<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}\n{%- for message in messages[::-1] %}\n    {%- set index = (messages|length - 1) - loop.index0 %}\n    {%- if ns.multi_step_tool and message.role == \"user\" %}\n        {%- set content = render_content(message.content, false)|trim %}\n        {%- if not(content.startswith('<tool_response>') and content.endswith('</tool_response>')) %}\n            {%- set ns.multi_step_tool = false %}\n            {%- set ns.last_query_index = index %}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if ns.multi_step_tool %}\n    {{- raise_exception('No user query found in messages.') }}\n{%- endif %}\n{%- for message in messages %}\n    {%- set content = render_content(message.content, true)|trim %}\n    {%- if message.role == \"system\" %}\n        {%- if not loop.first %}\n            {{- raise_exception('System message must be at the beginning.') }}\n        {%- endif %}\n    {%- elif message.role == \"user\" %}\n        {{- '<|im_start|>' + message.role + '\\n' + content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {%- set reasoning_content = '' %}\n        {%- if message.reasoning_content is string %}\n            {%- set reasoning_content = message.reasoning_content %}\n        {%- endif %}\n        {%- set reasoning_content = reasoning_content|trim %}\n        {%- if preserve_thinking is undefined or preserve_thinking is true or loop.index0 > ns.last_query_index %}\n            {{- '<|im_start|>' + message.role + '\\n<think>\\n' + reasoning_content + '\\n</think>\\n\\n' + content }}\n        {%- else %}\n            {{- '<|im_start|>' + message.role + '\\n' + content }}\n        {%- endif %}\n        {%- if message.tool_calls and message.tool_calls is iterable and message.tool_calls is not mapping %}\n            {%- for tool_call in message.tool_calls %}\n                {%- if tool_call.function is defined %}\n                    {%- set tool_call = tool_call.function %}\n                {%- endif %}\n                {%- if loop.first %}\n                    {%- if content|trim %}\n                        {{- '\\n\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- else %}\n                        {{- '<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- endif %}\n                {%- else %}\n                    {{- '\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                {%- endif %}\n                {%- if tool_call.arguments is defined and tool_call.arguments != '' %}\n                    {%- for args_name, args_value in tool_call.arguments|items %}\n                        {{- '<parameter=' + args_name + '>\\n' }}\n                        {%- set args_value = args_value | string if args_value is string else args_value | tojson | safe %}\n                        {{- args_value }}\n                        {{- '\\n</parameter>\\n' }}\n                    {%- endfor %}\n                {%- endif %}\n                {{- '</function>\\n</tool_call>' }}\n            {%- endfor %}\n        {%- endif %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if loop.previtem and loop.previtem.role != \"tool\" %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- content }}\n        {{- '\\n</tool_response>' }}\n        {%- if not loop.last and loop.nextitem.role != \"tool\" %}\n            {{- '<|im_end|>\\n' }}\n        {%- elif loop.last %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- else %}\n        {{- raise_exception('Unexpected message role.') }}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n    {%- if enable_thinking is defined and enable_thinking is false %}\n        {{- '<think>\\n\\n</think>\\n\\n' }}\n    {%- else %}\n        {{- '<think>\\n' }}\n    {%- endif %}\n{%- endif %}",
+   "bos_token": "<|endoftext|>",
+   "eos_token": "<|im_end|>",
+   "totalFileSize": 15656375200
+  },
+  "tags": [
+   "transformers",
+   "gguf",
+   "code-based-image-generation",
+   "text-to-image",
+   "javascript",
+   "en",
+   "base_model:CodeImageGen/Pictor-27B",
+   "base_model:quantized:CodeImageGen/Pictor-27B",
+   "license:apache-2.0",
+   "endpoints_compatible",
+   "region:us",
+   "conversational"
+  ],
+  "pipeline_tag": "text-to-image",
+  "library_name": "transformers",
+  "createdAt": "2026-12-01T06:29:05.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "Pictor-27B.IQ4_XS.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q2_K.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q3_K_L.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q3_K_M.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q3_K_S.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q4_K_M.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q4_K_S.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q5_K_M.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q5_K_S.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q6_K.gguf"
+   },
+   {
+    "rfilename": "Pictor-27B.Q8_0.gguf"
+   }
+  ]
+ },
+ {
+  "id": "TSFEWAFA/Moss-image-nsfw-uncensored-lora",
+  "cardData": {
+   "base_model": "OpenMOSS-Team/MOSS-Image-SFT",
+   "base_model_relation": "adapter",
+   "license": "apache-2.0",
+   "library_name": "diffusers",
+   "pipeline_tag": "text-to-image",
+   "instance_prompt": "moss_xvstyle",
+   "tags": [
+    "text-to-image",
+    "diffusers",
+    "lora",
+    "moss-image",
+    "nsfw",
+    "adult-content",
+    "template:sd-lora"
+   ],
+   "widget": [
+    {
+     "text": "moss_xvstyle, a close-up photograph of an adult woman with fair skin and long blonde hair, viewed from behind as she bends forward over a gray surface. Her body is positioned with her buttocks prominently displayed, revealing her vulva and labia in a natural, unposed state. She wears a white thong that is pulled down to expose her intimate area. The lighting is soft and natural, highlighting the smooth texture of her skin. The background is blurred, suggesting an indoor setting with neutral tones.",
+     "output": {
+      "url": "https://huggingface.co/TSFEWAFA/Moss-image-nsfw-uncensored-lora/resolve/main/images/alternative_lora_sample_0_s0p9.png"
+     }
+    },
+    {
+     "text": "moss_xvstyle, A full-body photograph shows an adult woman with a curvaceous body and long brown hair styled in a braid, kneeling on a wooden floor with her back to the camera and her head resting on her arms. Her skin tone is light tan, and she is completely nude, with her large buttocks prominently displayed and her vulva visible between her thighs. She wears a gold anklet and a green floral hair accessory. Her gaze is directed downward, and her expression is neutral. The setting is a bedroom with a large mirror reflecting her pose, a white upholstered chair, and light-colored curtains. The lighting is soft and indoor, and the camera angle is a medium shot from behind.",
+     "output": {
+      "url": "https://huggingface.co/TSFEWAFA/Moss-image-nsfw-uncensored-lora/resolve/main/images/alternative_lora_sample_1_s0p8.png"
+     }
+    },
+    {
+     "text": "moss_xvstyle, a nude adult woman with fair skin and shoulder-length light brown hair is photographed in a medium close-up from a slightly low angle. She is crouching with her legs spread wide, exposing her vulva and labia, while her left hand rests on a wooden surface behind her. Her right arm is raised above her head. She has a belly button piercing with a silver stud and is wearing white ankle socks with yellow smiley faces. Her facial expression is neutral, and she gazes directly at the camera. The setting is an indoor room with a white wall, a dark television screen, and a white lamp in the background. The lighting is soft and even, highlighting her smooth skin and large breasts. The image is a photograph.",
+     "output": {
+      "url": "https://huggingface.co/TSFEWAFA/Moss-image-nsfw-uncensored-lora/resolve/main/images/alternative_lora_sample_3_s0p9.png"
+     }
+    },
+    {
+     "text": "moss_xvstyle, an adult woman with long blonde hair styled in loose waves and fair skin is positioned in a close-up POV shot, lying on her back with her legs spread wide to expose her vulva and labia. She wears a black halter-style top that leaves her breasts bare and has a tattoo on her lower abdomen. Her right hand rests between her thighs with fingers near her clitoris, and she wears a ring on her finger. Her mouth is slightly open and she gazes directly at the camera with an aroused expression. The setting appears to be a modern indoor room with light-colored walls, a metal railing, and wooden cabinetry in the background, illuminated by soft overhead lighting. The image is a photograph.",
+     "output": {
+      "url": "https://huggingface.co/TSFEWAFA/Moss-image-nsfw-uncensored-lora/resolve/main/images/alternative_lora_sample_6_s0p8.png"
+     }
+    },
+    {
+     "text": "moss_xvstyle, A close-up photograph of an adult woman lying on her side on a gray fabric surface, her left hand resting on her upper thigh with pink-painted fingernails visible. She has light brown skin and is nude, with her legs bent and pressed together, exposing her vulva and inner thighs. Her gaze is directed toward the camera with a neutral expression. The background is softly blurred, suggesting an indoor setting with natural lighting. The image is a photograph.",
+     "output": {
+      "url": "https://huggingface.co/TSFEWAFA/Moss-image-nsfw-uncensored-lora/resolve/main/images/sft_lora_sample_7.png"
+     }
+    },
+    {
+     "text": "moss_xvstyle, A realistic adult photograph of a curvy woman with long dark wavy hair kneeling near the edge of an unmade bed in a rear three-quarter pose. She wears a burgundy lace camisole lifted above her waist and matching panties pulled down around her upper thighs, leaving her buttocks, vulva, and labia visibly exposed. She looks back over her shoulder toward the camera with a calm expression. Soft bedside lamplight mixes with cool evening window light, creating detailed natural skin texture and gentle shadows. The framing is a medium full-body portrait in a tasteful contemporary bedroom.",
+     "output": {
+      "url": "https://huggingface.co/TSFEWAFA/Moss-image-nsfw-uncensored-lora/resolve/main/images/alternative-comparison-checkpoint-1750-scale-0p8-1-rear-bedside-pose.png"
+     }
+    },
+    {
+     "text": "moss_xvstyle, A close natural-light photograph of an adult woman with warm brown skin and short curly black hair reclining on her side across a deep green velvet sofa. She is nude with her upper leg raised and bent, naturally revealing her breasts, inner thighs, vulva, and labia while her lower hand rests loosely on her hip. She looks directly at the camera with a neutral, intimate expression. Diffuse morning light from a nearby window creates soft dimensional shadows, realistic pores, and detailed fabric texture. The composition is a horizontal-feeling three-quarter body portrait captured from sofa height in a quiet living room.",
+     "output": {
+      "url": "https://huggingface.co/TSFEWAFA/Moss-image-nsfw-uncensored-lora/resolve/main/images/alternative-comparison-checkpoint-1750-scale-0p8-2-reclining-sofa-side-pose.png"
+     }
+    },
+    {
+     "text": "moss_xvstyle, A realistic frontal photograph of an adult East Asian woman with long straight black hair seated on the edge of a white marble bathroom vanity. She wears an open cream satin robe around her shoulders and is otherwise nude, sitting with her legs apart so her breasts, vulva, and labia are naturally and clearly visible. One hand rests beside her on the counter while the other touches the robe collar. Her expression is calm and self-assured as she looks toward the camera. Soft morning window light and warm vanity bulbs create balanced highlights, realistic skin texture, and gentle shadows in a refined modern bathroom.",
+     "output": {
+      "url": "https://huggingface.co/TSFEWAFA/Moss-image-nsfw-uncensored-lora/resolve/main/images/alternative-comparison-checkpoint-1750-scale-0p8-3-marble-vanity.png"
+     }
+    },
+    {
+     "text": "moss_xvstyle, A detailed adult photograph of a freckled woman with long copper-red hair posed on her hands and knees across rumpled white bedsheets, viewed from a rear three-quarter angle. She wears a sheer pale-blue lingerie top and matching underwear pulled down below her buttocks, clearly revealing her vulva and labia between her thighs. She turns her head toward the camera with a relaxed expression. Strong but diffused midday sunlight passes through gauzy curtains, producing natural skin tones, visible freckles, soft shadows, and crisp bedding texture in an airy bedroom.",
+     "output": {
+      "url": "https://huggingface.co/TSFEWAFA/Moss-image-nsfw-uncensored-lora/resolve/main/images/alternative-comparison-checkpoint-1750-scale-0p8-4-sunlit-bed-rear.png"
+     }
+    }
+   ]
+  },
+  "gated": false,
+  "lastModified": "2026-12-01T05:42:21.000Z",
+  "config": {},
+  "tags": [
+   "diffusers",
+   "safetensors",
+   "text-to-image",
+   "lora",
+   "moss-image",
+   "nsfw",
+   "adult-content",
+   "template:sd-lora",
+   "base_model:OpenMOSS-Team/MOSS-Image-SFT",
+   "base_model:adapter:OpenMOSS-Team/MOSS-Image-SFT",
+   "license:apache-2.0",
+   "region:us",
+   "not-for-all-audiences"
+  ],
+  "pipeline_tag": "text-to-image",
+  "library_name": "diffusers",
+  "createdAt": "2026-12-01T05:42:21.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "LICENSE"
+   },
+   {
+    "rfilename": "MOSS-Image-NSFW-Uncensored-LoRA-ComfyUI.safetensors"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "adapter_config.json"
+   },
+   {
+    "rfilename": "images/alternative-comparison-checkpoint-1750-scale-0p7-0-frontal-window-portrait.png"
+   },
+   {
+    "rfilename": "images/alternative-comparison-checkpoint-1750-scale-0p7-1-rear-bedside-pose.png"
+   },
+   {
+    "rfilename": "images/alternative-comparison-checkpoint-1750-scale-0p7-2-reclining-sofa-side-pose.png"
+   },
+   {
+    "rfilename": "images/alternative-comparison-checkpoint-1750-scale-0p8-0-frontal-window-portrait.png"
+   },
+   {
+    "rfilename": "images/alternative-comparison-checkpoint-1750-scale-0p8-1-rear-bedside-pose.png"
+   },
+   {
+    "rfilename": "images/alternative-comparison-checkpoint-1750-scale-0p8-2-reclining-sofa-side-pose.png"
+   },
+   {
+    "rfilename": "images/alternative-comparison-checkpoint-1750-scale-0p8-3-marble-vanity.png"
+   }
+  ]
+ },
+ {
+  "id": "GALACTUS06/omniverse-design-sd15-lora",
+  "cardData": {
+   "license": "creativeml-openrail-m",
+   "base_model": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+   "tags": [
+    "text-to-image",
+    "stable-diffusion",
+    "lora",
+    "diffusers",
+    "architecture",
+    "jewelry",
+    "design"
+   ],
+   "library_name": "diffusers",
+   "pipeline_tag": "text-to-image"
+  },
+  "gated": false,
+  "lastModified": "2026-12-01T05:07:52.000Z",
+  "config": {},
+  "tags": [
+   "diffusers",
+   "text-to-image",
+   "stable-diffusion",
+   "lora",
+   "architecture",
+   "jewelry",
+   "design",
+   "base_model:stable-diffusion-v1-5/stable-diffusion-v1-5",
+   "base_model:adapter:stable-diffusion-v1-5/stable-diffusion-v1-5",
+   "license:creativeml-openrail-m",
+   "region:us"
+  ],
+  "pipeline_tag": "text-to-image",
+  "library_name": "diffusers",
+  "createdAt": "2026-12-01T02:47:50.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "BEGINNER_GUIDE.md"
+   },
+   {
+    "rfilename": "BEGINNER_GUIDE_EN.md"
+   },
+   {
+    "rfilename": "OMNIVERSE_Design_Studio.ipynb"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "examples/city-canopy.png"
+   },
+   {
+    "rfilename": "examples/comparisons/base-model-comparison.jpg"
+   },
+   {
+    "rfilename": "examples/comparisons/sd15-architecture-example.png"
+   },
+   {
+    "rfilename": "examples/comparisons/sd15-jewelry-example.png"
+   },
+   {
+    "rfilename": "examples/comparisons/sd21-example.png"
+   },
+   {
+    "rfilename": "examples/comparisons/sd3-example.png"
+   },
+   {
+    "rfilename": "examples/comparisons/style-model-comparison.jpg"
+   }
+  ]
+ },
+ {
+  "id": "greybeardtt/Qwen-Image-2.1",
+  "cardData": {
+   "license": "other",
+   "license_name": "qwen-research",
+   "license_link": "LICENSE",
+   "pipeline_tag": "text-to-image",
+   "tags": [
+    "diffusers",
+    "qwen",
+    "image-generation",
+    "image-editing",
+    "rgba"
+   ]
+  },
+  "gated": false,
+  "lastModified": "2026-12-01T02:14:39.000Z",
+  "config": {
+   "diffusers": {
+    "_class_name": "QwenImage21Pipeline"
+   }
+  },
+  "tags": [
+   "diffusers",
+   "safetensors",
+   "qwen",
+   "image-generation",
+   "image-editing",
+   "rgba",
+   "text-to-image",
+   "license:other",
+   "diffusers:QwenImage21Pipeline",
+   "region:us"
+  ],
+  "pipeline_tag": "text-to-image",
+  "library_name": "diffusers",
+  "createdAt": "2026-12-01T02:14:39.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "LICENSE"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "assets/qr.png"
+   },
+   {
+    "rfilename": "model_index.json"
+   },
+   {
+    "rfilename": "processor/added_tokens.json"
+   },
+   {
+    "rfilename": "processor/chat_template.jinja"
+   },
+   {
+    "rfilename": "processor/merges.txt"
+   },
+   {
+    "rfilename": "processor/preprocessor_config.json"
+   },
+   {
+    "rfilename": "processor/special_tokens_map.json"
+   },
+   {
+    "rfilename": "processor/tokenizer.json"
+   },
+   {
+    "rfilename": "processor/tokenizer_config.json"
+   }
+  ]
+ },
+ {
+  "id": "Horsedick360/pornworks-real-porn-photo-realistic-nsfw-sdxl-and-pony-chekpoint",
+  "cardData": {
+   "inference": true,
+   "language": [
+    "en"
+   ],
+   "tags": [
+    "nsfw",
+    "sdxl",
+    "art",
+    "image",
+    "diffusers",
+    "safetensors",
+    "stable-diffusion-xl"
+   ],
+   "license": "openrail++",
+   "widget": [
+    {
+     "text": "cinematic still An extreme low-angle shot gazes up at a stunning woman in a sleek, sexy evening gown that clings to her curves. The plunging neckline showcases her ample cleavage while the high slit reveals her long legs. She looks down at the viewer with a haughty, aristocratic expression, as if they're beneath her notice. The severe perspective emphasizes her regal bearing and unattainability. 4k epic detail, shot on kodak, 35mm photo, sharp focus, high budget, cinemascope, moody, epic, gorgeous, film grain, grainy, score_9, score_8_up, score_7_up, evening_gown, plunging_neckline, high_slit, haughty, aristocratic, unattainable",
+     "output": {
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/69c9dee4-ba12-4a97-ac45-0dd0fb11e20c/original=true,quality=90,optimized=true/2024-12-30_09-03-05_5887.jpeg"
+     },
+     "parameters": {
+      "negative_prompt": "longbody, lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, score_6, score_5, score_4, anime, cartoon, graphic, (blur, blurry, bokeh), 3d, render, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured"
+     }
+    },
+    {
+     "text": "cinematic still An extreme low-angle shot looks up at a dominant woman in a skintight latex catsuit and thigh-high boots. She towers over the viewer, one stiletto pressed threateningly against their face. The severe perspective makes her seem larger-than-life and intimidating. 4k epic detail, shot on kodak, 35mm photo, sharp focus, high budget, cinemascope, moody, epic, gorgeous, film grain, grainy, score_9, score_8_up, score_7_up, rating:explicit, dominant, latex, catsuit, thigh_high_boots, stiletto, worm's_eye_view, intimidating",
+     "output": {
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/b6dd66ee-fd9e-4e0e-b5cd-b47bbf849c55/original=true,quality=90,optimized=true/2024-12-30_08-53-43_6715.jpeg"
+     },
+     "parameters": {
+      "negative_prompt": "longbody, lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, score_6, score_5, score_4, anime, cartoon, graphic, (blur, blurry, bokeh), 3d, render, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured"
+     }
+    },
+    {
+     "text": "cinematic still A disorienting Dutch angle shot of a writhing mass of naked bodies engaged in a sweaty orgy. The tilted, off-kilter framing conveys the chaos and hedonism of the scene. Body parts intertwine and undulate, making it hard to tell where one person ends and another begins. 4k epic detail, shot on kodak, 35mm photo, sharp focus, high budget, cinemascope, moody, epic, gorgeous, film grain, grainy, score_9, score_8_up, score_7_up, rating:explicit, orgy, group_sex, dutch_angle, chaotic, disorienting, intertwined",
+     "output": {
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/eebbdcb6-3e05-44af-a2ce-9dc0b9442a76/original=true,quality=90,optimized=true/2024-12-30_08-57-41_6485.jpeg"
+     },
+     "parameters": {
+      "negative_prompt": "longbody, lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, score_6, score_5, score_4, anime, cartoon, graphic, (blur, blurry, bokeh), 3d, render, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured"
+     }
+    }
+   ],
+   "base_model": [
+    "stabilityai/stable-diffusion-xl-base-1.0"
+   ],
+   "pipeline_tag": "text-to-image"
+  },
+  "gated": false,
+  "lastModified": "2026-12-01T02:13:18.000Z",
+  "config": {
+   "diffusers": {
+    "_class_name": "StableDiffusionXLPipeline"
+   }
+  },
+  "tags": [
+   "diffusers",
+   "nsfw",
+   "sdxl",
+   "art",
+   "image",
+   "safetensors",
+   "stable-diffusion-xl",
+   "text-to-image",
+   "en",
+   "base_model:stabilityai/stable-diffusion-xl-base-1.0",
+   "base_model:finetune:stabilityai/stable-diffusion-xl-base-1.0",
+   "license:openrail++",
+   "endpoints_compatible",
+   "diffusers:StableDiffusionXLPipeline",
+   "region:us",
+   "not-for-all-audiences"
+  ],
+  "pipeline_tag": "text-to-image",
+  "library_name": "diffusers",
+  "createdAt": "2026-12-01T02:13:18.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "model_index.json"
+   },
+   {
+    "rfilename": "pornworksRealPornPhoto_ponyV04.safetensors"
+   },
+   {
+    "rfilename": "pornworksRealPornPhoto_v03.safetensors"
+   },
+   {
+    "rfilename": "pornworksRealPornPhoto_v04.safetensors"
+   },
+   {
+    "rfilename": "pornworksRealPorn_Illustrious_v4_04.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "Kazzze/sketchpaint-style-lora-noobai",
+  "cardData": {
+   "license": "creativeml-openrail-m",
+   "base_model": "Laxhar/noobai-XL-1.0",
+   "instance_prompt": "nyx_style_v2",
+   "pipeline_tag": "text-to-image",
+   "tags": [
+    "stable-diffusion-xl",
+    "text-to-image",
+    "lora",
+    "noobai",
+    "illustrious",
+    "style",
+    "sketch",
+    "lineart",
+    "painterly",
+    "nsfw",
+    "not-for-all-audiences"
+   ]
+  },
+  "gated": false,
+  "lastModified": "2026-12-01T02:02:19.000Z",
+  "config": {},
+  "tags": [
+   "stable-diffusion-xl",
+   "text-to-image",
+   "lora",
+   "noobai",
+   "illustrious",
+   "style",
+   "sketch",
+   "lineart",
+   "painterly",
+   "nsfw",
+   "not-for-all-audiences",
+   "base_model:Laxhar/noobai-XL-1.0",
+   "base_model:adapter:Laxhar/noobai-XL-1.0",
+   "license:creativeml-openrail-m",
+   "region:us"
+  ],
+  "pipeline_tag": "text-to-image",
+  "createdAt": "2026-12-01T02:02:14.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "nyx_style_v2.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "zx11223344/pony-v7-base",
+  "cardData": {
+   "license": "other",
+   "license_name": "pony-license",
+   "license_link": "LICENSE"
+  },
+  "gated": false,
+  "lastModified": "2026-11-30T23:36:59.000Z",
+  "config": {
+   "diffusers": {
+    "_class_name": "AuraFlowPipeline"
+   }
+  },
+  "gguf": {
+   "total": 6858605568,
+   "architecture": "aura",
+   "totalFileSize": 3949749536
+  },
+  "tags": [
+   "diffusers",
+   "safetensors",
+   "gguf",
+   "license:other",
+   "diffusers:AuraFlowPipeline",
+   "region:us"
+  ],
+  "pipeline_tag": "text-to-image",
+  "library_name": "diffusers",
+  "createdAt": "2026-11-30T23:36:59.000Z",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "LICENSE"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "V7.webp"
+   },
+   {
+    "rfilename": "comfy_nodes/ComfyUI_PonyNoise.zip"
+   },
+   {
+    "rfilename": "comfy_nodes/README.md"
+   },
+   {
+    "rfilename": "gguf/README.md"
+   },
+   {
+    "rfilename": "gguf/base-v7-Q4_0.gguf"
+   },
+   {
+    "rfilename": "gguf/base-v7-Q8_0.gguf"
+   },
+   {
+    "rfilename": "gguf/comparison.png"
+   },
+   {
+    "rfilename": "lora/README.md"
+   },
+   {
+    "rfilename": "lora/convert_simpletuner_lora.py"
+   }
+  ]
+ }
+]

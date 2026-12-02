@@ -332,3 +332,22 @@ button {
   border: 2px solid transparent;
   background-clip: content-box;
 }
+
+/* the stage badge of the radar (list and info window; the size is set where it is used) */
+.radar-tag {
+  background: var(--surface-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.radar-tag.good {
+  color: var(--ok);
+}
+
+.radar-tag.warn {
+  color: var(--accent);
+}
+
+.radar-tag.bad {
+  color: var(--danger);
+}

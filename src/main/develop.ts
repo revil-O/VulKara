@@ -3,17 +3,60 @@
 // Entwickeln: talks to the native develop helper (native/develop.swift, one JSON per line) and runs the export queue.
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync } from 'node:fs'
+import { basename, extname, join, sep } from 'node:path'
 import { createInterface } from 'node:readline'
-import type { DevelopSettings } from '../shared/develop'
+import { DEVELOP_PHOTO, type DevelopSettings } from '../shared/develop'
 import { uniqueName } from './scans'
+
+/** Photos among these paths: files directly, folders one level deep (no dotfiles, sorted); at most `limit`, `cut` when more were there. A path that can not be read is skipped. */
+export function photosIn(paths: string[], limit = 500): { photos: string[]; folders: string[]; cut: boolean } {
+  const all = new Set<string>()
+  const folders: string[] = []
+  for (const p of paths) {
+    try {
+      const st = statSync(p, { throwIfNoEntry: false })
+      if (st?.isDirectory()) {
+        const found = readdirSync(p).filter((f) => DEVELOP_PHOTO.test(f) && !f.startsWith('.') && statSync(join(p, f), { throwIfNoEntry: false })?.isFile()).sort()
+        folders.push(p)
+        for (const f of found) all.add(join(p, f))
+      } else if (st?.isFile() && DEVELOP_PHOTO.test(p)) all.add(p)
+    } catch { /* unreadable (no permission): counts as no photos */ }
+  }
+  const photos = [...all]
+  return { photos: photos.slice(0, limit), folders, cut: photos.length > limit }
+}
+
+/** photosIn, then granting the photo files only (one write); never a folder. */
+export function grantPhotos(paths: string[], access: { grantFiles(p: string[]): void }): ReturnType<typeof photosIn> {
+  const r = photosIn(paths)
+  access.grantFiles(r.photos)
+  return r
+}
+
+const DROPPED_CAP = 2000
+/** Remembers a path the user dropped (folders too), the oldest forgotten first; develop:expand only reads these. */
+export function rememberDropped(set: Set<string>, path: string): void {
+  if (!set.has(path) && set.size >= DROPPED_CAP) set.delete(set.values().next().value as string)
+  set.add(path)
+}
+
+/** The paths the page names that were really dropped (at most 1000); anything else is ignored. */
+export const onlyDropped = (paths: unknown, set: Set<string>): string[] =>
+  Array.isArray(paths) ? paths.filter((p): p is string => typeof p === 'string' && set.has(p)).slice(0, 1000) : []
 
 type Reply = { ok: boolean; error?: string; [k: string]: any }
 type Pending = { resolve: (r: Reply) => void; reject: (e: Error) => void; timer?: NodeJS.Timeout }
 
-const RENDER_TIMEOUT_MS = 120_000
-const REQUEST_TIMEOUT_MS = 30_000
+// Apple Silicon values; Intel: highest measured time x2, rounded up to 10 s, never below these (docs/MEASUREMENTS.md 7dg)
+const ARM = { request: 30_000, render: 120_000 }
+const INTEL_MAX_MS = { request: 7_430, render: 7_050 }
+export const limit = (maxMs: number, floor: number): number => Math.max(floor, Math.ceil((maxMs * 2) / 10_000) * 10_000)
+
+export function timeoutsFor(arch: string): { request: number; render: number } {
+  if (arch !== 'x64') return ARM
+  return { request: limit(INTEL_MAX_MS.request, ARM.request), render: limit(INTEL_MAX_MS.render, ARM.render) }
+}
 
 export class DevelopHelper {
   private child?: ChildProcessWithoutNullStreams
@@ -22,6 +65,7 @@ export class DevelopHelper {
   private cleaned = false
   /** tests shorten every request timeout with this */
   timeoutOverrideMs?: number
+  private timeouts = timeoutsFor(process.arch)
 
   /** previewDir: the helper's own scratch folder (<dataDir>/develop/previews); args are only for tests (fake helper). */
   constructor(private binary: string, private log: (m: string) => void, private previewDir: string, private args: string[] = []) {}
@@ -64,7 +108,7 @@ export class DevelopHelper {
     }
   }
 
-  private request(cmd: string, fields: Record<string, unknown>, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Reply> {
+  private request(cmd: string, fields: Record<string, unknown>, timeoutMs = this.timeouts.request): Promise<Reply> {
     return new Promise((resolve, reject) => {
       const id = this.nextId++
       let child: ChildProcessWithoutNullStreams
@@ -93,6 +137,23 @@ export class DevelopHelper {
     return r
   }
 
+  /** Deletes finished previews. Only files whose realpath is inside the preview folder; a symlink leading elsewhere is left alone (neither it nor its target is deleted). Errors only go to the log. */
+  forget(paths: string[]): number {
+    let n = 0
+    for (const p of paths) {
+      try {
+        const dir = realpathSync(this.previewDir)
+        const real = realpathSync(p)
+        if (!real.startsWith(dir + sep)) continue
+        unlinkSync(real)
+        n++
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') this.log(`develop previews: could not delete one: ${String(err).slice(0, 200)}`)
+      }
+    }
+    return n
+  }
+
   info(path: string): Promise<Reply> { return this.ask('info', { path }) }
   auto(path: string): Promise<Reply> { return this.ask('auto', { path }) }
 
@@ -103,7 +164,7 @@ export class DevelopHelper {
   }
 
   render(path: string, settings: DevelopSettings, out: string, format: 'jpeg' | 'tiff16'): Promise<Reply> {
-    return this.ask('render', { path, settings, out, format }, RENDER_TIMEOUT_MS)
+    return this.ask('render', { path, settings, out, format }, this.timeouts.render)
   }
 
   stop(): void {
@@ -133,7 +194,7 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
  *  a taken name (also a leftover .part) gets " (2)", " (3)" …. */
 export async function exportPhotos(
   helper: DevelopHelper,
-  items: { path: string; settings: DevelopSettings }[],
+  items: { path: string; settings: DevelopSettings; error?: string }[],
   o: ExportOptions,
 ): Promise<{ path: string; out?: string; error?: string }[]> {
   const results: { path: string; out?: string; error?: string }[] = []
@@ -149,6 +210,7 @@ export async function exportPhotos(
     const stem = basename(it.path, extname(it.path))
     let out = ''
     try {
+      if (it.error) throw new Error(it.error) // a photo gone or not granted: one failed result, the rest goes on
       out = uniqueName(o.dir, stem, ext)
       try {
         await helper.render(it.path, it.settings, out, o.format)

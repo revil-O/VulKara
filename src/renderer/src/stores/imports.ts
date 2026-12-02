@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAssetsStore } from './assets'
 import type { ImportJob, ImportRequest } from '@shared/api'
+import { settleUpdates } from '../util/model_radar_ui'
 
 export const useImportsStore = defineStore('imports', () => {
   const jobs = ref<ImportJob[]>([])
@@ -26,5 +27,19 @@ export const useImportsStore = defineStore('imports', () => {
   const of = (request: ImportRequest): ImportJob | undefined =>
     jobs.value.findLast((j) => j.request.source === request.source && j.request.ref === request.ref && j.request.file === request.file)
 
-  return { jobs, open, start, add, cancel, clearFinished, of }
+  // model updates (Models page, Updates tab), kept here so that leaving the tab or page loses none: import id -> the
+  // old model's folder and the version installed. Once an update finished, that version is turned down for the old
+  // model, and the old model waits in `removals` until the Updates tab offers to remove it (never earlier).
+  const updates = ref<Record<string, { asset: string; ref: string }>>({})
+  const removals = ref<string[]>([])
+  watch(jobs, (list) => {
+    const { offer, over } = settleUpdates(updates.value, list)
+    for (const id of over) delete updates.value[id]
+    for (const { asset, ref: version } of offer) {
+      void window.vk.modelUpdates.dismiss(asset, version)
+      removals.value.push(asset)
+    }
+  })
+
+  return { jobs, open, start, add, cancel, clearFinished, of, updates, removals }
 })

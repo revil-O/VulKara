@@ -5,7 +5,7 @@
 import { controlTypesFor } from '@shared/controlnet'
 import { EDITION } from '@shared/edition'
 import { MAX_REFERENCES } from '@shared/engine_job'
-import { loraFits } from '@shared/lora_fit'
+import { familyTitle, loraFits, modelVariant } from '@shared/lora_fit'
 import { SIGMA_SCHEDULES, samplersFor } from '@shared/samplers'
 import type { AiLabel, Asset, Job } from '@shared/types'
 import { DEFAULT_SIZES, sizeForRatio, videoSize, type VideoResolution } from './sizes'
@@ -146,6 +146,10 @@ export function modelsFor(mode: Mode, models: Asset[]): Asset[] {
 /** The LoRAs that fit a model: made for its family, and for its size where a family has several (FLUX.2 [klein] 4B / 9B). */
 export const lorasFor = (model: Asset | undefined, loras: Asset[]): Asset[] =>
   model ? loras.filter((l) => loraFits(l, model)) : []
+
+/** The family name to put in "… takes no LoRAs yet" when the model refuses LoRAs (Ming-Image), else ''. */
+export const noLorasFamily = (model: Asset | undefined): string =>
+  model?.meta.noLoras ? familyTitle(model.meta.family, modelVariant(model.meta)) : ''
 
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
 

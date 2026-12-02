@@ -3,6 +3,8 @@
 import os
 import sys
 
+# onnxruntime telemetry (Microsoft) can abort a process at exit; must be set before it loads
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 # optimum-quanto compiles its kernels with ninja from the venv on first use
 os.environ["PATH"] = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

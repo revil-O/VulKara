@@ -70,7 +70,7 @@ La página Inicio muestra tres pasos. Cada paso recibe una marca de verificació
 1. **Instala un runtime** (Ajustes → Runtimes). Un runtime es el software que ejecuta los modelos. Empieza con
    **Diffusers (Apple GPU)**: ejecuta la mayoría de los modelos y también el importador, la detección de poses y el
    filtro de contenido. **MLX** es más rápido para los modelos FLUX y Z-Image y es el único runtime para Krea 2,
-   Ideogram 4 y FLUX 3 Image Klein. **ComfyUI** es opcional y hace falta para vídeo, ampliación y modelos Anima, Lumina 2, Pony V7, MOSS-Image y Fibo 2.0.
+   Ideogram 4 y FLUX 3 Image Klein. **ComfyUI** es opcional y hace falta para vídeo, ampliación y modelos Anima, Lumina 2, Pony V7, MOSS-Image, Ming-Image y Fibo 2.0.
 2. **Consigue un modelo** (Modelos → Recomendados). Para una primera prueba, usa *SDXL 1.0* o *DreamShaper XL v2
    Turbo* en un Mac con 16 GB de memoria, o *Stable Diffusion 1.5* en uno con 8 GB.
 3. **Crea tu primera imagen** (Texto). Describe la imagen y pulsa **Generar** o ⌘↩. El paso se marca cuando la
@@ -273,6 +273,22 @@ escribir), `object` o `character`:
 
 Pégalo como prompt: la imagen sigue las cajas. Imagen a imagen y las LoRAs funcionan como con otros modelos (ComfyUI
 asigna las capas de una LoRA a los archivos fusionados del modelo).
+
+### Diseño y texto (Ming-Image)
+
+Ming-Image 0.2 Design (inclusionAI, MIT) está hecho para diseño: carteles, imágenes de producto, bocetos de interfaz y
+texto en imágenes. Pon cada palabra que deba aparecer entre comillas y di qué es (titular, subtítulo, botón) y cómo se
+ve. Funciona con ComfyUI y los ajustes del fabricante, 12 pasos y guidance 1 (así que sin prompt negativo), a 1024 px en
+Macs con 16 o 24 GB y a 2048 px desde 32 GB. En un Mac mini M4 con 16 GB una imagen a 1024 px tarda unos 7 minutos
+(unos 21,5 s por paso); allí su codificador de texto (12,8 GB) puede usar el swap mientras lee un prompt nuevo, lo que
+la tarjeta muestra con un **!** naranja y el trabajo anota. El mismo prompt otra vez va más rápido. Imagen a imagen
+funciona: con fuerza 0,5 conserva la composición de la foto y cambia la luz y la estación, con 0,8 pinta una escena
+nueva con la misma composición. Para Ming-Image no se ofrecen LoRAs: sus LoRAs no se distinguen de las de Z-Image.
+
+Una parte de imagen que importes tú (un archivo GGUF, el archivo bf16 o int8 de Comfy-Org) se reconoce como Ming-Image y
+recibe el codificador de texto y el VAE del repositorio de Comfy-Org. Los archivos de Ming que un VulKara anterior tomó
+por Z-Image se reclasifican como Ming-Image en el siguiente inicio: el codificador de texto y el VAE se descargan antes
+de su primera imagen, y las partes de Z-Image que el modelo ya no necesita van a la Papelera.
 
 ## 4. Estilos
 
@@ -705,6 +721,13 @@ interfaz web remota.
 Arrastra fotos a la página, o elige archivos o una carpeta entera con **Cargar fotos …** (después **Añadir fotos**).
 Elige una foto de la lista y cámbiala con los controles; la vista previa responde en una fracción de segundo.
 
+**Carpetas y teclas.** Una carpeta arrastrada o elegida aporta sus fotos, no las de sus subcarpetas; una sin fotos lo
+indica. VulKara solo recibe acceso a los archivos de las fotos, nunca a la carpeta. Con la lista enfocada, **↑** y **↓**
+eligen la foto anterior o siguiente (**Inicio** y **Fin** la primera y la última), **Supr** quita la elegida de la lista
+(nunca del disco) y la **barra espaciadora** la marca o desmarca; mientras escribes en un campo, como el nombre de un
+preajuste, las flechas se quedan en el campo. Un marco de recorte en el que has hecho clic se mueve con las flechas un
+1 % de la foto (con **⌥** un 0,2 %); con **⇧** las flechas cambian su tamaño.
+
 - **Auto** deja que macOS sugiera valores; se convierten en valores normales de los controles que puedes cambiar.
   **Restablecer** vuelve a los valores de la cámara, incluidos el recorte y el giro.
 - **Luz**: *Exposición*, *Contraste*, *Luces*, *Sombras* y *Recuperar luces* (necesita macOS 26 o posterior y una cámara
@@ -725,6 +748,10 @@ Elige una foto de la lista y cámbiala con los controles; la vista previa respon
 recibe (2), (3) … Toda la información de la cámara, incluida la ubicación GPS, se conserva en las fotos exportadas.
 Mientras se generan imágenes, la exportación espera (*Esperando a que
 terminen las imágenes …*) y después arranca; **Detener** la termina.
+
+Si algunas fotos no se pueden exportar (archivo dañado, carpeta llena o protegida), las demás se guardan igualmente; la
+página indica *n guardadas, m con error* con una lista de los archivos y los motivos, y la mantiene hasta la siguiente
+exportación. **Seguir con Restore** y **Seguir con Enhance** preguntan entonces si seguir solo con las guardadas.
 
 **Seguir con Restore** y **Seguir con Enhance** exportan primero y abren exactamente esos archivos allí como lote.
 Restore también escribe sus resultados en la carpeta de exportación (como Escaneos); los resultados de Enhance van al
@@ -910,7 +937,7 @@ desde 24 GB en 8 bits.
 **Recomendados** empieza con el Mac en el que se ejecuta (por ejemplo *MacBook Pro (13-inch, M2, 2022) · 24 GB*); un
 modelo que solo cabe mediante streaming desde el SSD muestra *streaming desde el SSD* con un **!**.
 
-La página Modelos tiene tres pestañas: **Instalados**, **Recomendados** y **Añadir**. Las descargas e importaciones se
+La página Modelos tiene cinco pestañas: **Instalados**, **Recomendados**, **Añadir**, **Radar** y **Actualizaciones**. Las descargas e importaciones se
 ejecutan una tras otra y se muestran arriba de la página con su progreso. Los modelos y LoRAs solo se instalan mientras
 el disco de modelos tenga al menos 50 GB libres; con menos, la importación se rechaza e indica cuánto queda libre (los
 buscadores marcan esas tarjetas y no las instalan).
@@ -987,6 +1014,7 @@ se identifican por la memoria para la que se hizo su plan.
 | ERNIE-Image (Turbo, SFT) | MLX | fuerte con texto en imágenes, pósteres y cómics; Turbo 8 pasos sin guidance, unos 6 minutos por imagen a 1024 px (4 bits) en un M2 con 24 GB; su propio mejorador de prompts bajo demanda (opción Mejorador de prompts junto a Generar, 7,7 GB descargados una vez); texto a imagen | sí / sí (Apache 2.0) |
 | Fibo 2.0 Edit Turbo (también Dev) | ComfyUI; MLX (8 bits) | el modelo de 8B de Bria AI; Qwen3-VL 4B lee el prompt y la imagen (8 bits, en la CPU), el transformer en 8 bits, calculado en float16; edita una imagen siguiendo una instrucción (Imagen a imagen), solo dentro de una máscara (Inpainting, AI Canvas) y pinta imágenes nuevas, 4 pasos sin guidance (Dev: 50 pasos, guidance 5, dos pasadas por paso: cerca de una hora por imagen nueva y dos por edición): unos 6 minutos por edición y 3 por imagen nueva a 1024 px en un M2 con 24 GB; una edición necesita unos 14,5 GB, así que no es para Macs con 16 GB; allí funciona la versión MLX (archivos de 8 bits de mflux-community: unos 11 GB, el codificador de texto solo para el prompt, unos 7 minutos por edición); hasta cuatro imágenes juntas (Más imágenes), LoRAs en el formato de diffusers o de ComfyUI (cada runtime recibe el suyo, convertido una vez) | no / no (CC BY-NC 4.0) |
 | MOSS-Image (también la versión de 8 pasos con DMD) | ComfyUI | texto en imágenes (inglés y chino), pósteres y composiciones; Qwen 3.5 9B lee el prompt (4 bits, en la CPU), el transformer en 8 bits, calculado en float16 (tamaños hasta 2048 px); los ajustes del fabricante: 50 pasos, guidance 3, capa 22 omitida en la rama negativa, unos 48 s por paso a 1024 px en un M2 con 24 GB (40 minutos por imagen); la versión de 8 pasos sin guidance unos 4½ minutos; como mucho 8,4 GB en 16 GB; texto a imagen, imagen a imagen y LoRAs; composiciones como JSON (capítulo 3) | sí / sí (Apache 2.0) |
+| Ming-Image 0.2 Design | ComfyUI | el modelo 6B de inclusionAI para diseño, carteles y texto en imágenes; Ling-mini-2.0 lee el prompt (W4A8, 12,8 GB), la parte de imagen en 8 bits (los archivos de Comfy-Org; una parte de imagen que importes tú, también GGUF, recibe el mismo codificador de texto y VAE); los ajustes del fabricante: 12 pasos, guidance 1, Euler; 1024 px con 16 y 24 GB, 2048 px desde 32 GB; unos 21,5 s por paso a 1024 px en un Mac mini M4 con 16 GB (unos 7 minutos por imagen), donde el codificador de texto puede usar el swap; texto a imagen e imagen a imagen, sin LoRAs | sí / sí (MIT) |
 | AuraFlow, Pony V7 | ComfyUI; el repositorio Diffusers | en ComfyUI el transformer como GGUF (Q8_0 / Q4_0 de Pony); los prompts se rellenan hasta 768 tokens como en el workflow de Pony; unos 50 s por paso a 1024 px en un M2 con 24 GB; los repositorios (fal/AuraFlow-v0.3, purplesmartai/pony-v7-base) en Diffusers, allí en 8 bits con 16 GB; los LoRA para ComfyUI funcionan en ambos | con condiciones (Pony License) |
 | Wan 2.2 5B / 14B (vídeo) | ComfyUI | a partir de una imagen inicial | sí / sí (Apache 2.0) |
 | LTX-2.3 (vídeo con sonido) | MLX (ltx-2-mlx) | los archivos MLX de 4 bits de dgrauet (20,5 GB) y Gemma 3 12B como modelo auxiliar (8,1 GB); a partir del prompt o de una imagen inicial, 1–5 s a 24 fps, destilado a 8 + 3 pasos; unos 5 minutos para 2 s y 10 para 5 s a 896 × 512 en un Mac mini M4 con 16 GB, como mucho 9,6 GB | con condiciones (menos de 10 millones de dólares de ingresos) |
@@ -1055,7 +1083,7 @@ de descarga. Un modelo que necesita más memoria de la que tiene el Mac se marca
 
 | Grupo | Modelos |
 | --- | --- |
-| **Modelos base** | Stable Diffusion 1.5 (+ Inpainting), SD 2.1, SDXL 1.0 (+ Inpainting), SDXL Turbo, SD 3.5 Medium / Large, FLUX.1 schnell (4/8 bits), Chroma1-Flash (rápido), Z-Image-Turbo, ERNIE-Image-Turbo, MOSS-Image, Fibo 2.0 Edit Turbo, FLUX.2 [klein] 4B / 9B, LTX-2.3 (vídeo) |
+| **Modelos base** | Stable Diffusion 1.5 (+ Inpainting), SD 2.1, SDXL 1.0 (+ Inpainting), SDXL Turbo, SD 3.5 Medium / Large, FLUX.1 schnell (4/8 bits), Chroma1-Flash (rápido), Z-Image-Turbo, ERNIE-Image-Turbo, MOSS-Image, Ming-Image 0.2 Design, Fibo 2.0 Edit Turbo, FLUX.2 [klein] 4B / 9B, LTX-2.3 (vídeo) |
 | **Modelos de la comunidad** | GonzaLomo Chroma, DreamShaper 8, Realistic Vision 5.1, Counterfeit, DreamShaper XL Turbo, Juggernaut XL v9, RealVisXL V5.0, Animagine XL 4.0, NoobAI-XL 1.1, JANKU Illustrious XL, Anima Turbo, NetaYume Lumina v4, MOSS-Image 8-step (DMD) … |
 | **Modelos explícitos** | solo aparecen cuando los desnudos están permitidos en Ajustes |
 
@@ -1134,6 +1162,83 @@ Qué ocurre al importar:
   en un Mac mini M4: 10 en lugar de 30 GB, la primera imagen 188 en lugar de 214 segundos).
 
   ![Nota en el historial: creada con Diffusers en lugar de MLX](../screenshots/es/history_note.jpg)
+
+### Radar
+
+![Radar de modelos](../screenshots/es/models_radar.jpg)
+
+**Radar** muestra modelos de imagen recién publicados y dice de cada uno qué haría VulKara con él. Está desactivado
+hasta que lo actives (**Activar** en la pestaña, o Ajustes → Privacidad). Entonces busca una vez por semana, unos
+segundos después del inicio y nunca mientras se generan imágenes; **Buscar ahora** pregunta en el acto. Solo lee
+listas públicas:
+
+- **Hugging Face**: los modelos de texto a imagen más nuevos y los que son tendencia, en formato diffusers, de archivo
+  único, GGUF o MLX. Las LoRAs y los adaptadores quedan fuera; los ajustes finos y las cuantizaciones de un modelo se
+  cuentan en él (*3 derivados*) en lugar de aparecer uno a uno.
+- **Comfy-Org** en Hugging Face: sus repositorios con un modelo de difusión.
+- **mflux**: los modelos nuevos de sus notas de versión en GitHub.
+- **Civitai**: checkpoints sobre un modelo base que VulKara aún no conoce (una tarjeta por base, sin mezclas de
+  familias conocidas; sin contenido para adultos si los desnudos no están permitidos en Ajustes).
+
+La pestaña empieza con una tarjeta explicativa: qué es el radar, los tres pasos (*Ver*, *Comprobar*, *Importar*),
+cuándo buscó por última vez, **Buscar ahora** y una leyenda de todas las etapas. Debajo, cada modelo tiene **una sola
+entrada**, aunque esté en varios sitios (en el autor, en Comfy-Org, en mflux o en Civitai; las copias de otras cuentas
+solo se cuentan, no se listan). Una entrada muestra el nombre, la etapa, *Instalado* si tienes el modelo, una frase
+sobre lo que significa la etapa para ti, una línea de datos (familia, licencia, número de fuentes o copias) y los
+botones **Info**, **Comprobar** (donde corresponde) e **Importar…**. Un clic en el nombre también abre la información. **Comprobar** solo aparece en modelos aún no recomendados cuyo repositorio original tiene el formato Diffusers, nunca en copias; en un modelo recomendado, **Importar…** rellena el repositorio recomendado. Las etapas:
+
+| Etapa | Significado |
+| --- | --- |
+| **Recomendado, medido con 16 GB** | en Recomendados y medido en un Mac con 16 GB |
+| **Recomendado, probado con 24 GB** | en Recomendados, probado en un Mac con 24 GB |
+| **La familia funciona, este modelo sin probar** | tras **Comprobar**: la importación lo aceptaría; el resultado trae su plan de memoria |
+| **El runtime puede, VulKara aún no** | una familia que VulKara aún no ejecuta, o una novedad de Comfy-Org o mflux sin familia de VulKara |
+| **No compatible** | tras **Comprobar**: el motivo que dio la importación |
+| **Sin comprobar** · familia | las etiquetas o el modelo base nombran una familia; aún no se comprobó nada |
+| **Desconocido** | no se reconoce ninguna familia |
+
+Un nombre o una etiqueta solos nunca hacen que un modelo "funcione": como mucho *Sin comprobar*. **Comprobar**
+(modelos de Hugging Face con estructura de Diffusers, aún no recomendados) ejecuta la comprobación de la importación
+sin descargar nada: lee la lista de archivos y las cabeceras de los archivos del modelo (unas pocas peticiones
+pequeñas) y pone *La familia funciona* o *No compatible*; el resultado se guarda. Si la propia comprobación falla (sin
+conexión, licencia no aceptada), la entrada muestra el error y conserva su etapa. Las entradas de Civitai no tienen
+comprobación (haría falta una descarga).
+
+**Info** abre una ventana propia, como la vista grande de una imagen en el Historial, no una página web: el nombre y la
+etapa, *¿Qué significa esto para ti?*, *De qué trata* (un texto corto de la ficha del modelo, leído al abrir la
+ventana y guardado después; si falta la sección, no se pudo leer), una tabla de datos, *Dónde está* (cada fuente con
+su tipo y nombre, más el número de copias de otras cuentas), *Resultado de la comprobación con VulKara* cuando lo hay,
+y los botones **Comprobar**, **Importar…** y **Cerrar**. **Importar…** lleva la ventana principal a Modelos → Añadir
+con el nombre del modelo ya escrito; no se descarga nada hasta que inicies allí la importación. **Comprobar** en la
+ventana comprueba la entrada de la lista. Un modelo instalado lleva la marca *Instalado*. Las entradas se quedan 60
+días. La pestaña muestra cuándo buscó por última vez. Sin conexión se queda la última lista y la pestaña dice que la
+última búsqueda no encontró conexión. En un Mac mini M4 la primera búsqueda tardó unos 4 segundos y encontró 59
+modelos.
+
+### Actualizaciones
+
+![Actualizaciones de modelos](../screenshots/es/models_updates.jpg)
+
+**Actualizaciones** lista los modelos instalados (con el nombre que muestra la app) que tienen una versión más nueva allí de donde vinieron; la pestaña
+muestra cuántos. Está activada por defecto (Ajustes → Privacidad) y comprueba una vez al día unos segundos después del
+inicio y después de cada importación, nunca mientras se generan imágenes o se instala algo; **Comprobar ahora**
+pregunta en el acto. La primera vez que abres la pestaña, una nota dice qué se consulta y enlaza el ajuste.
+
+- **Hugging Face**: un modelo solo cuenta como actualizado cuando uno de sus archivos de modelo cambió en el
+  repositorio: la importación (desde 0.11.6) guarda la versión del repositorio y las sumas de comprobación de los
+  archivos del modelo, y la comprobación las compara. Una descripción cambiada no es una actualización. Las
+  importaciones anteriores de un solo archivo comparan la suma que guardaron, salvo si el archivo se convirtió al
+  importarlo (un archivo FP8 guardado como GGUF): su suma es la del archivo convertido. Esas importaciones y las de
+  carpeta anteriores no tienen nada que comparar y aparecen en *No comprobables*, igual que los modelos de un
+  repositorio con acceso restringido que no responde sin token y las páginas eliminadas.
+- **Civitai**: una versión más nueva del mismo modelo (SafeTensor o GGUF), también para un archivo importado del disco
+  que la búsqueda por suma de comprobación asoció en Civitai.
+
+**Actualizar** importa la versión más nueva como cualquier importación (plan de memoria, compresión, la regla de los
+50 GB) con el nombre *Nombre (fecha)*; el modelo antiguo se queda. Cuando esa importación termina, al modelo antiguo ya no se le ofrece esta versión y VulKara pregunta si
+quitar el modelo antiguo: Aceptar lo mueve a la Papelera, Cancelar conserva ambos. **Ocultar** oculta esta versión; una
+posterior vuelve a aparecer. Las LoRAs tienen su propia comprobación en la página LoRA.
+
 ## 16. Historial
 
 ![Historial](../screenshots/es/history.jpg)
@@ -1186,7 +1291,7 @@ Las marcas se guardan con el historial, así que una entrada quitada se lleva co
 **Consejos** en la navegación reúne ayuda con los prompts y pautas: cómo se construye un prompt, anatomía creíble
 (manos, caras, ojos, poses), detalles y materiales, iluminación, cómo trabajar con LoRAs, complementos populares y lo
 que pide cada tipo de modelo (estilo de prompt, pasos, guidance, prompt negativo sí o no, tamaños), desde SD 1.5 hasta
-el vídeo de Wan 2.2, ERNIE-Image, MOSS-Image, Fibo 2.0, FLUX 3, Anima, Lumina 2 y AuraFlow (Pony V7).
+el vídeo de Wan 2.2, ERNIE-Image, MOSS-Image, Ming-Image, Fibo 2.0, FLUX 3, Anima, Lumina 2 y AuraFlow (Pony V7).
 
 - **Para tu modelo** va primero: los consejos para el modelo elegido en la página Texto.
 - **Buscar** encuentra los consejos que contienen todas las palabras escritas.
@@ -1233,7 +1338,7 @@ lugar de en un espacio de pantalla completa propio sin barra de título), así q
 | --- | --- | --- |
 | **Diffusers (Apple GPU)** | ~0,9 GB | SD 1.x/2.x, SDXL, SD 3.5, FLUX.1, Chroma, FLUX.2, Qwen-Image y Qwen-Image 2.1, Z-Image, archivos GGUF y FP8, LoRAs, ControlNet; además el importador, la detección de poses, la restauración de fotos y el filtro de contenido. Qwen-Image 2.1 necesita diffusers 0.41: un runtime instalado antes lo indica y lo obtiene con **Actualizar** |
 | **MLX** | ~1 GB | Modelos FLUX y Z-Image (como repositorio, texto a imagen), normalmente más rápido y ligero; Krea 2, Ideogram 4, FLUX 3 Image Klein y Fibo 2.0 para Macs con 16 GB |
-| **ComfyUI** | ~1,5 GB | opcional: Anima, Lumina 2, Pony V7, MOSS-Image, Fibo 2.0, vídeo Wan, ampliación |
+| **ComfyUI** | ~1,5 GB | opcional: Anima, Lumina 2, Pony V7, MOSS-Image, Ming-Image, Fibo 2.0, vídeo Wan, ampliación |
 
 Cada runtime es un entorno de Python independiente en la carpeta de los runtimes. **Actualizar** lo vuelve a instalar
 con los paquetes con los que se probó esta versión de VulKara: cada paquete en una versión fija, así que una nueva
@@ -1415,6 +1520,13 @@ disponible; una que nunca se eligió muestra el mensaje *no se entregó a la app
 - **Vistas previas de modelos y LoRAs** (sin ajuste): en cada inicio VulKara obtiene las vistas previas que faltan del lugar de donde vino el modelo o la LoRA (Civitai, o Hugging Face: una imagen del repositorio o de su ficha del modelo); no se consulta ningún otro servidor, y una fuente sin imagen no se vuelve a consultar. Las imágenes de las fichas pasan antes por el filtro de contenido.
 - **Buscar actualizaciones de la app cada 15 minutos y de los runtimes una vez al día**: activado por defecto; consulta
   [Búsqueda de actualizaciones](#búsqueda-de-actualizaciones). Desactivado, **Comprobar ahora** sigue preguntando cuando quieras.
+- **Buscar una vez al día versiones más nuevas de los modelos instalados**: activado por defecto; ver
+  [Actualizaciones](#actualizaciones). Pregunta a Hugging Face por el repositorio y a Civitai por el ID de modelo de
+  cada modelo instalado desde allí: ven qué modelos tienes, no se envía nada más (ni sumas de comprobación ni nombres
+  de archivo). El token de Hugging Face solo se envía cuando un repositorio rechaza la petición sin él.
+- **Buscar una vez por semana modelos recién publicados**: desactivado por defecto; ver [Radar](#radar). Lee las
+  listas públicas de Hugging Face, Civitai y GitHub (mflux); no se envía nada sobre ti ni sobre tus modelos.
+  **Comprobar** en una tarjeta pregunta a Hugging Face por ese modelo.
 - **Caché de prompts**: los prompts ya codificados se guardan en este Mac (como máximo 2 GB, primero se van los que
   llevan más tiempo sin usarse), así un prompt usado de nuevo no necesita el codificador de texto, también tras un
   reinicio (Diffusers y los modelos MLX que en Macs pequeños cargan su codificador de texto solo para prompts nuevos).
@@ -1557,6 +1669,7 @@ Los modelos de filtro (unos 330 MB cada uno) se descargan la primera vez que hac
 | --- | --- |
 | Ajustes (incluidas las reglas y plantillas propias de Restaurar), posición de la ventana, entradas, carpetas de trabajo del entrenamiento | `~/Library/Application Support/VulKara` |
 | Tokens de acceso (cifrados) | `…/VulKara/tokens.json` |
+| Resultados del radar y de la comprobación de actualizaciones, la lista de modelos base de Civitai y la copia de los modelos recomendados para el radar | `…/VulKara/model-radar.json`, `…/VulKara/model-updates.json`, `…/VulKara/radar-enums.json`, `…/VulKara/curated_models.json` |
 | Registros | `…/VulKara/logs/session-<date>_<time>.log`, uno por inicio, se conservan los 10 últimos (5 MB cada uno como máximo) |
 | Historial | `…/VulKara/history/entries.jsonl`, o la carpeta establecida en Ajustes |
 | Runtimes | `…/VulKara/runtimes`, o la carpeta establecida en Ajustes |

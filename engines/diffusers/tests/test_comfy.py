@@ -224,7 +224,9 @@ def test_lumina2_and_its_fine_tunes_are_recognised():
     # NetaYume / Neta Lumina: their own system prompt for anime and the makers' steps and CFG
     neta = registry.detect_from_single_file(_lumina_keys(), "Unet/v4/NetaYumev4_unet.safetensors")[2]
     assert neta["prompt_prefix"].startswith("You are an assistant designed to generate anime images") and neta["num_steps"] == 40
-    assert registry.detect_from_single_file(_lumina_keys(3840), "z.safetensors")[0] == "z_image"
+    # real Z-Image files carry the two pad tokens (without them the file is Ming-Image)
+    z_keys = {**_lumina_keys(3840), "model.diffusion_model.x_pad_token": [1], "model.diffusion_model.cap_pad_token": [1]}
+    assert registry.detect_from_single_file(z_keys, "z.safetensors")[0] == "z_image"
     # GGUF from a repository, before the download: by its name
     assert importer._guess_from_name("immac/netayume-lumina-image-2.0-gguf/x-Q8_0.gguf")[:2] == ("lumina2", "comfy_files")
     assert registry.family_label("lumina") == "Lumina 2" and "lumina" not in registry.FOREIGN_FAMILIES
@@ -286,6 +288,13 @@ def test_a_gguf_transformer_counts_by_its_size(monkeypatch):
         "gguf/base-v7-Q8_0.gguf": 7_350_000_000, "text_encoder/model.fp16.safetensors": 2_950_000_000,
         "vae/diffusion_pytorch_model.fp16.safetensors": 167_000_000}))
     monkeypatch.setattr(importer, "_hf_file_size", lambda *a, **k: 7_350_000_000, raising=False)
+
+    class _Api:  # no network: the real call hung for minutes where IPv6 is broken
+        def __init__(self, token=None): pass
+        def model_info(self, ref, files_metadata=True):
+            return type("I", (), {"siblings": [type("S", (), {"rfilename": "gguf/base-v7-Q8_0.gguf", "size": 7_350_000_000})()]})()
+    import huggingface_hub
+    monkeypatch.setattr(huggingface_hub, "HfApi", _Api)
     info = importer.inspect("hf", "purplesmartai/pony-v7-base", "gguf/base-v7-Q8_0.gguf")
     assert info["arch"] == "auraflow" and abs(info["components"]["transformer"] - 3.675) < 0.01
     assert importer.make_plan(info, ram_gb=16)["fits"]
@@ -362,6 +371,30 @@ def test_moss_image_is_recognised_and_its_workflow_follows_the_maker():
     # other models keep their plain latent and no layer skipping
     other = workflows.build(job, {"diffusion_model": "m", "text_encoder": "t", "vae": "v"}, registry.ARCHS["anima"]["comfy"])
     assert other["latent"]["class_type"] == "EmptyLatentImage" and "slg" not in other
+
+
+def test_ming_image_workflow_follows_the_maker():
+    spec = registry.ARCHS["ming_image"]
+    assert spec["runtime"] == "comfyui" and spec["license"] == "MIT" and spec["user_loras"] is False
+    assert (spec["defaults"]["num_steps"], spec["defaults"]["guidance_scale"]) == (12, 1.0)
+    job = {"prompt": "a sign reading \"Hi\"", "negative_prompt": "", "width": 1024, "height": 768, "steps": 12, "cfg": 1.0, "seed": 1}
+    g = _workflows().build(job, {"diffusion_model": "m.gguf", "text_encoder": "te.safetensors", "vae": "v.safetensors"},
+                           spec["comfy"])
+    assert g["clip"]["class_type"] == "CLIPLoader" and g["clip"]["inputs"]["clip_name"] == "te.safetensors"
+    assert g["latent"]["class_type"] == "EmptyLatentImage"
+    assert (g["sample"]["inputs"]["sampler_name"], g["sample"]["inputs"]["scheduler"]) == ("euler", "simple")
+    assert g["sample"]["inputs"]["cfg"] == 1.0 and g["sample"]["inputs"]["steps"] == 12
+
+
+def test_ming_image_img2img_workflow():
+    spec = registry.ARCHS["ming_image"]
+    assert spec["img2img"] is True
+    job = {"prompt": "a poster", "negative_prompt": "", "width": 1024, "height": 1024, "steps": 12, "cfg": 1.0, "seed": 1,
+           "strength": 0.8}
+    g = _workflows().build(job, {"diffusion_model": "m.safetensors", "text_encoder": "te.safetensors", "vae": "v.safetensors"},
+                           spec["comfy"], input_image="in.png")
+    assert g["latent"]["class_type"] == "VAEEncode" and g["image"]["inputs"]["image"] == "in.png"
+    assert g["sample"]["inputs"]["denoise"] == 0.8 and g["sample"]["inputs"]["latent_image"] == ["latent", 0]
 
 
 def _fibo_keys():
@@ -460,3 +493,57 @@ def test_fibo2_saved_by_mflux_runs_on_mlx_and_fits_16_gb(tmp_path):
     assert small["fits"] and small["staged_text_encoder"] and small["est_peak_gb"] < 12  # measured 11.0 GB (7aj)
     assert registry.ARCHS["fibo2_mlx"]["runtime"] == "mlx" and registry.ARCHS["fibo2_mlx"]["inpaint"]
     assert registry.ARCHS["fibo2_mlx"]["edit_gb"] > 2  # an edit's picture: 13.2-13.4 GB on the Mac mini (7bf)
+
+
+def test_ming_plan_per_memory_size():
+    # int8 image part (6.15 GB file counts 3.08), W4A8 text encoder (12.81 GB file counts 6.41), VAE
+    info = {"arch": "ming_image", "denoiser": "transformer",
+            "components": {"transformer": 3.08, "text_encoder": 6.41, "vae": 0.13}}
+    p16 = importer.make_plan(info, ram_gb=16)
+    assert p16["fits"] and p16["text_may_swap"] and p16["staged_text_encoder"]
+    assert not importer.make_plan(info, ram_gb=24)["text_may_swap"]
+    assert not importer.make_plan(info, ram_gb=24).get("default_side")
+    for ram in (32, 64):
+        p = importer.make_plan(info, ram_gb=ram)
+        assert p["fits"] and not p["text_may_swap"] and p["default_side"] == 2048
+    # other families are untouched
+    moss = {"arch": "moss_image", "denoiser": "transformer", "components": {"transformer": 2.71, "text_encoder": 4.0, "vae": 0.1}}
+    assert "text_may_swap" not in importer.make_plan(moss, ram_gb=16)
+
+
+def test_ming_fallback_params_plan_per_memory_size():
+    # the finder's dry run plans from the registry's fallback sizes
+    info = {"arch": "ming_image", "denoiser": "transformer", "components": registry.ARCHS["ming_image"]["fallback_params"]}
+    p16 = importer.make_plan(info, ram_gb=16)
+    assert p16["fits"] and p16["text_may_swap"]
+    assert importer.make_plan(info, ram_gb=24)["text_may_swap"] is False
+
+
+def test_ming_engine_plans_the_image_part_on_16gb(monkeypatch):
+    """The engine plans as the import does (_swap_plan): a Ming-Image GGUF runs in SHARED on 16 GB and the job tells
+    only the text encoder's swap, not a shortage of the 14.1 GB the text encoder alone would need."""
+    import memory
+    main = _comfy_main(monkeypatch)
+    monkeypatch.delenv("VK_COMFY_STREAMING", raising=False)
+    monkeypatch.delenv("VK_MEMORY_RESERVE_GB", raising=False)
+    monkeypatch.setattr(memory, "free_gb", lambda held_gb=0.0: 11.0)  # a 16 GB Mac with the app open
+    for transformer in (2.35, 3.09):  # Q4_K_S GGUF (4.7 GB), int8 (6.18 GB)
+        m = {"arch": "ming_image", "components": {"transformer": transformer, "text_encoder": 6.41, "vae": 0.13},
+             "plan": {"text_may_swap": True}}
+        assert main.memory_mode(m, {"diffusion_model": "ming.gguf"}, 16) == "SHARED"
+        plan = main.shared_plan(m, 16)
+        assert plan["fits"] and plan["staged_text_encoder"]
+        short = memory.short_of(memory.peak_at(plan, 1024, 1024), 0, total_gb=16)
+        assert memory.job_notes(m, short) == [memory.TEXT_SWAP_NOTE]
+        # 32 GB: both fit, the plan keeps the text encoder counted
+        assert main.shared_plan(m, 32)["text_gb"] > 0 and not main.shared_plan(m, 32)["text_may_swap"]
+
+
+def test_ming_job_notes_text_swap_on_16gb():
+    import memory
+    notes = memory.job_notes({"plan": {"text_may_swap": True}}, short=None)
+    assert notes == [memory.TEXT_SWAP_NOTE]
+    assert memory.job_notes({"plan": {}}, short=None) == []
+    assert memory.job_notes({}, short=None) == []
+    # a shortage is told as well, the swap note does not replace it
+    assert memory.job_notes({"plan": {"text_may_swap": True}}, short="short") == ["short", memory.TEXT_SWAP_NOTE]

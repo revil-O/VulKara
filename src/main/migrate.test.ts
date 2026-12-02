@@ -40,6 +40,26 @@ describe('the one-time check of the installed LoRAs and models', () => {
     expect(trash.mock.calls).toEqual([['/l/GhostMix-v2']])
   })
 
+  it('trashes the old base folder of a re-sorted Ming model', async () => {
+    const data = mkdtempSync(join(tmpdir(), 'vk-recheck-'))
+    const trash = vi.fn(() => Promise.resolve())
+    const line = { type: 'model', folder: '/m/Ming', changes: { arch: ['z_image', 'ming_image'] }, trash: '/m/Ming/base' }
+    expect(await recheckLibrary(node(`console.log(${JSON.stringify(JSON.stringify(line))})`), {}, data, () => {}, trash)).toBe(true)
+    expect(trash.mock.calls).toEqual([['/m/Ming/base']])
+    expect(RECHECK_FLAG).toBe('loras-rechecked-8')
+    expect(existsSync(join(data, RECHECK_FLAG))).toBe(true)
+  })
+
+  it('never trashes a base folder outside the model folder', async () => {
+    const data = mkdtempSync(join(tmpdir(), 'vk-recheck-'))
+    const trash = vi.fn(() => Promise.resolve())
+    const lines = ['/m/shared', '/m/Ming', '/m/Ming/../Other', '/m/Ming-2/base', '/m/Ming/./']
+      .map((t) => ({ type: 'model', folder: '/m/Ming', trash: t }))
+    const script = lines.map((l) => `console.log(${JSON.stringify(JSON.stringify(l))})`).join(';')
+    expect(await recheckLibrary(node(script), {}, data, () => {}, trash)).toBe(true)
+    expect(trash).not.toHaveBeenCalled()
+  })
+
   it('tries a failed move to the trash again at the next start', async () => {
     const data = mkdtempSync(join(tmpdir(), 'vk-recheck-'))
     const line = JSON.stringify(JSON.stringify({ type: 'lora', folder: '/l/GhostMix-v2', not_lora: true }))
@@ -49,6 +69,18 @@ describe('the one-time check of the installed LoRAs and models', () => {
     expect(await recheckLibrary(node(`console.log(${line})`), {}, data, () => {}, trash)).toBe(true)
     expect(trash).toHaveBeenCalledTimes(1)
     expect(existsSync(join(data, RECHECK_FLAG))).toBe(true)
+  })
+
+  it('does not call the check done while a model could not be read yet, and gives up after a few starts', async () => {
+    const data = mkdtempSync(join(tmpdir(), 'vk-recheck-'))
+    const line = JSON.stringify(JSON.stringify({ type: 'model', folder: '/m/Ming', error: 'unreadable', retry: true }))
+    const trash = vi.fn(() => Promise.resolve())
+    for (let i = 1; i <= RECHECK_TRIES; i++) {
+      expect(existsSync(join(data, RECHECK_FLAG))).toBe(false)
+      expect(await recheckLibrary(node(`console.log(${line})`), {}, data, () => {}, trash)).toBe(true)
+    }
+    expect(existsSync(join(data, RECHECK_FLAG))).toBe(true)
+    expect(trash).not.toHaveBeenCalled()
   })
 
   it('gives a move that keeps failing up after a few starts', async () => {

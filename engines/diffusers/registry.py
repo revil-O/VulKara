@@ -426,6 +426,26 @@ ARCHS = {
         # each further picture of an edit (cropped to about 1 megapixel): 2.2 GB covers 2 to 4 pictures (7al, 7am)
         "reference_gb": 2.2,
     },
+    # Ming-Image 0.2 (inclusionAI, MIT): Z-Image's DiT with Ling-mini-2.0 (a 16B MoE) as the text encoder and the
+    # Qwen-Image VAE. ComfyUI runs it from Comfy-Org's files (W4A8 text encoder); CLIPLoader tells the text encoder
+    # from its weights, so no clip_type. The maker's settings: 12 steps, CFG 1. Its LoRAs are not offered
+    "ming_image": {
+        "family": "ming_image", "label": "Ming-Image",
+        "pipeline": None, "img2img_pipeline": None, "img2img": True,
+        "denoiser": "transformer", "denoiser_class": None,
+        "base_repo": "Comfy-Org/Ming-Image", "runtime": "comfyui",
+        "comfy": {"sampler": "euler", "scheduler": "simple",
+                  "base_files": {"text_encoder": "text_encoders/ming_image_0.2_ling_mini_2.0_w4a8.safetensors",
+                                 "vae": "vae/ming_image_vae_bf16.safetensors"}},
+        "license": "MIT", "user_loras": False, "text_may_swap": True,
+        "prompt_hint": "Describe the design; text to render in quotes",
+        "torch_dtype": "bfloat16", "negative_prompt": False, "size_multiple": 16,
+        "defaults": {"num_steps": 12, "guidance_scale": 1.0, "width": 1024, "height": 1024},
+        "resolutions": _res(512, 2048),
+        # the 6.18 GB int8 image file, the 12.81 GB W4A8 text encoder and the VAE in 16 bit equivalents (a quantized
+        # file counts by its size: bytes / 2e9)
+        "fallback_params": {"transformer": 3.09, "text_encoder": 6.41, "vae": 0.13},
+    },
     # Fibo 2.0 on the MLX runtime (mflux 0.24) from mflux's saved files (mflux-community's 8 and 4 bit repos,
     # mflux_model.json): the weights as they lie on disk; the transformer's load lazily, so on a small Mac the text
     # encoder is dropped before they come in (engines/mlx/main.py). The 16 GB way to Fibo 2.0 (MEASUREMENTS 7aj)
@@ -962,10 +982,14 @@ _META_FAMILIES = [
     (r"^lumina", "lumina", None),
     (r"^ernie", "ernie", None),
     (r"^moss[-_. ]?image", "moss_image", None),
+    (r"^ming[-_. ]?image", "ming_image", None),
     (r"^fibo[-_. ]?2", "fibo2", None),
     (r"^aura[-_ ]?flow", "auraflow", None),
     (r"^sd[-_ ]?3|^stable-diffusion-v?3", "sd3", None),
     (r"^sdxl|^stable-diffusion-xl", "sdxl", None),
+    (r"^pony[-_ ]?v7", "auraflow", None),
+    # SDXL-derived Civitai bases; "Pony V7" (AuraFlow) is matched above, so the whole name must match
+    (r"^(illustrious|noobai|pony)$", "sdxl", None),
     (r"^sd[-_ ]?v?2\b|^sd[-_ ]?v?2[-_.]|^stable-diffusion-v2", "sd2", None),
     (r"^sd[-_ ]?v?1\b|^sd[-_ ]?v?1[-_.]|^stable-diffusion-v1", "sd1", None),
 ]
@@ -993,6 +1017,7 @@ _REPO_FAMILIES = [
     (r"^krea/krea-2", "krea2", None),
     (r"^circlestone-labs/anima", "anima", None),
     (r"^(openmoss-team|comfy-org)/moss-image", "moss_image", None),
+    (r"^(inclusionai|comfy-org)/ming-image", "ming_image", None),
     (r"^(briaai|comfy-org)/fibo-2\.0", "fibo2", None),
     (r"^ideogram-ai/ideogram-4", "ideogram4", None),
     (r"^wan-ai/wan2\.2-ti2v-5b", "wan", "5b"),
@@ -1634,6 +1659,11 @@ def detect_from_single_file(shapes, ref=""):
         dev = "dev" in re.split(r"[^a-z0-9]+", (ref or "").lower().rsplit("/", 1)[-1])
         return "fibo2", "comfy_files", {"num_steps": 50, "guidance_scale": 5.0} if dev else {}, params
     width = _next_dit_width(shapes)
+    # Ming-Image is Z-Image's DiT without the pad tokens (ComfyUI's own rule, model_detection.py)
+    if width == 3840 and "x_pad_token" not in keys and "cap_pad_token" not in keys:
+        if not (has("x_embedder.") or has("all_x_embedder.")) or not (has("final_layer.") or has("all_final_layer.")):
+            raise UnsupportedModel("Incomplete Ming-Image checkpoint (no input or final layer): the file holds only some layers")
+        return "ming_image", "comfy_files", {}, params
     if width == 3840:
         # Z-Image: ComfyUI's original names (fused attention.qkv) or diffusers' (to_q / to_k / to_v); safetensors in
         # BF16 / FP16 / FP8 (converted to 8 bit GGUF on import) and GGUF files. Turbo and Base look the same: the name

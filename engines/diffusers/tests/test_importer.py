@@ -181,3 +181,30 @@ def test_a_gated_refusal_with_a_token_is_reported_as_the_token(monkeypatch):
         with pytest.raises(GatedRepoError):
             importer.main(["--source", "hf", "--ref", "black-forest-labs/FLUX.1-schnell"])
         assert sent[-1] == code
+
+
+def test_hf_import_records_revision_and_file_hashes(tmp_path, monkeypatch):
+    """source.revision / source.files: the repo commit and the Hub's LFS SHA-256 of the downloaded weight files, so the
+    model updater can tell whether the weights changed upstream."""
+    import json
+    import maker_settings
+    _fake_import(tmp_path, monkeypatch)
+    monkeypatch.setattr(maker_settings, "from_hf", lambda *a, **k: {})
+    monkeypatch.setattr(importer, "inspect", lambda source, ref, **k: {
+        "arch": "sd15", "denoiser": "unet", "components": {"unet": 0.9}, "layout": "repo", "source": source, "ref": ref,
+        "files": ["transformer/x.safetensors", "transformer/config.json", "text_encoder/y.safetensors"]})
+    monkeypatch.setitem(importer._REPO_REV, "a/b", "c0ffee")
+    monkeypatch.setitem(importer._LFS_SHA256, ("a/b", "transformer/x.safetensors"), "abc123")
+    monkeypatch.setitem(importer._LFS_SHA256, ("a/b", "other.safetensors"), "not downloaded")
+    importer.run_import("hf", "a/b", "M", root=str(tmp_path / "models"))
+    src = json.loads((tmp_path / "models" / "M" / "model.json").read_text())["source"]
+    assert src["revision"] == "c0ffee"
+    assert src["files"] == {"transformer/x.safetensors": "abc123"}
+
+
+def test_old_manifest_without_revision_still_loads(tmp_path, monkeypatch):
+    import json
+    src = _fake_import(tmp_path, monkeypatch)
+    importer.run_import("file", src, "Old", root=str(tmp_path / "models"))
+    s = json.loads((tmp_path / "models" / "Old" / "model.json").read_text())["source"]
+    assert "revision" not in s and "files" not in s

@@ -16,6 +16,8 @@ export const PRIVACY_ENV: Record<string, string> = {
   HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1', HF_HUB_DISABLE_UPDATE_CHECK: '1',
   DO_NOT_TRACK: '1', DISABLE_TELEMETRY: '1', ANONYMIZED_TELEMETRY: 'False', GRADIO_ANALYTICS_ENABLED: 'False',
   UV_NO_PROGRESS: '1',
+  // onnxruntime's telemetry client (Microsoft 1DS) also aborts some processes at exit (recursive_mutex lock failed)
+  ORT_DISABLE_TELEMETRY: '1',
 }
 
 /** The base environment of a Python process. */

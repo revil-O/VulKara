@@ -24,10 +24,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "diffusers"))
 
 import memory  # noqa: E402
+import net  # noqa: E402
 import protocol  # noqa: E402
 import paths  # noqa: E402
 import prompt_cache  # noqa: E402
 import quant_cache  # noqa: E402
+
+net.install()  # SeedVR2 and the training adapter are downloaded in this process (pinned.fetch_urls)
 
 MANIFEST = "model.json"
 LORA_MANIFEST = "lora.json"

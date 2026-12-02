@@ -265,6 +265,17 @@
    "note": ""
   },
   {
+   "group": "Recommended: Ming-Image",
+   "id": "ming-image-0.2-design",
+   "title": "Ming-Image 0.2 Design",
+   "source": "https://huggingface.co/Comfy-Org/Ming-Image",
+   "license": "MIT License",
+   "license_url": "https://opensource.org/license/mit",
+   "model": "yes",
+   "outputs": "yes",
+   "note": "Ming-Image 0.2 Design by inclusionAI, repackaged for ComfyUI by Comfy-Org."
+  },
+  {
    "group": "Recommended: Fibo 2.0",
    "id": "Fibo-2.0-Edit-Turbo-MLX",
    "title": "Fibo 2.0 Edit Turbo (MLX, 8 bit)",

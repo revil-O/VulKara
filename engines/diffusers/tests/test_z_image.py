@@ -525,3 +525,253 @@ def test_mlx_progress_is_sent_after_the_step_is_evaluated(monkeypatch):
     monkeypatch.setattr(mlx_main.protocol, "progress", lambda v: calls.append(("progress", v)))
     mlx_main.Progress(None, 8).call_in_loop(0, 1, "p", "latents", None, None)
     assert calls == [("eval", "latents"), ("progress", 12.5)]
+
+
+def test_ming_image_is_z_image_without_pad_tokens():
+    pads = ("x_pad_token", "cap_pad_token")
+    ref = "realrebelai/Ming-Image-Design-0.2_GGUFs"
+    for shapes in (COMFY, GGUF):
+        ming = {k: v for k, v in shapes.items() if not k.endswith(pads)}
+        assert len(ming) == len(shapes) - 2
+        assert registry.detect_from_single_file(ming, ref)[0:2] == ("ming_image", "comfy_files")
+    assert registry.detect_from_single_file(COMFY, "z_image_turbo.safetensors")[0] == "z_image"
+    assert registry.detect_from_single_file(COMFY, "ming-lookalike.safetensors")[0] == "z_image"
+
+
+def test_a_3840_file_without_pad_tokens_and_input_layer_is_incomplete_not_ming():
+    cut = {k: v for k, v in COMFY.items() if not k.endswith(("x_pad_token", "cap_pad_token")) and not k.startswith("x_embedder.")}
+    with pytest.raises(registry.UnsupportedModel, match="Incomplete Ming-Image"):
+        registry.detect_from_single_file(cut, "shard.safetensors")
+
+
+# ------------------------------------------------------------ Ming-Image GGUFs once imported as Z-Image
+
+def _gguf_header_file(path, shapes, size):
+    """A GGUF file holding only the header with these tensors, sparse up to size (no weights, no disk space)."""
+    import struct
+
+    def text(s):
+        return struct.pack("<Q", len(s.encode())) + s.encode()
+    out = b"GGUF" + struct.pack("<IQQ", 3, len(shapes), 0)
+    for name, shape in shapes.items():
+        out += text(name) + struct.pack("<I", len(shape)) + b"".join(struct.pack("<Q", d) for d in shape)
+        out += struct.pack("<IQ", 0, 0)
+    with open(path, "wb") as f:
+        f.write(out)
+        f.truncate(size)
+
+
+def _z_image_import(tmp_path, shapes, base_dir="base"):
+    """realrebelai/Ming-Image-Design-0.2_GGUFs as VulKara imported it before Ming-Image was known: Z-Image's manifest
+    with a downloaded Z-Image base folder."""
+    m = tmp_path / "models" / "Ming-Image-Design"
+    (m / "base" / "text_encoder").mkdir(parents=True)
+    (m / "base" / "model_index.json").write_text(json.dumps(MODEL_INDEX))
+    _gguf_header_file(m / "model.gguf", shapes, 6_180_000_000)
+    manifest = {"layout": "single_denoiser", "file": "model.gguf", "file_format": "gguf", "base_dir": base_dir,
+                "base_repo": "Tongyi-MAI/Z-Image-Turbo", "engine": "diffusers", "name": "Ming-Image-Design",
+                "arch": "z_image", "family": "z_image", "label": "Z-Image Turbo", "denoiser": "transformer",
+                "components": {"text_encoder": 4.022, "transformer": 6.15, "vae": 0.084}, "quant_request": "auto",
+                "plan": {"ram_gb": 16, "fits": True}, "runtime": "diffusers", "preview": "preview.jpg",
+                "defaults": {"num_steps": 9, "guidance_scale": 0.0, "width": 1024, "height": 1024},
+                "source": {"type": "hf", "ref": "realrebelai/Ming-Image-Design-0.2_GGUFs", "file": "model.gguf"}}
+    (m / "model.json").write_text(json.dumps(manifest))
+    return m
+
+
+MING = {k: v for k, v in GGUF.items() if k not in ("x_pad_token", "cap_pad_token")}
+
+
+def test_recheck_turns_a_mis_imported_ming_into_ming_image(tmp_path):
+    m = _z_image_import(tmp_path, MING)
+    report = recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), apply=True, ram_gb=32)
+    assert len(report) == 1 and report[0]["trash"] == str(m / "base")
+    data = json.loads((m / "model.json").read_text())
+    assert (data["arch"], data["family"], data["layout"], data["runtime"], data["base_repo"]) == \
+        ("ming_image", "ming_image", "comfy_files", "comfyui", "Comfy-Org/Ming-Image")
+    assert "base_dir" not in data and data["files"] == {"diffusion_model": "model.gguf"}
+    assert data["components"]["transformer"] == pytest.approx(3.09) and data["plan"]["fits"]
+    assert data["defaults"]["num_steps"] == 12 and data["defaults"]["width"] == 2048  # 32 GB: the maker's size
+    assert data["img2img"] is True  # image to image as a fresh import (MEASUREMENTS 7df)
+    assert data["imported_on"] == {"ram_gb": 16} and data["preview"] == "preview.jpg"
+    assert json.loads((m / "model.json.bak").read_text())["arch"] == "z_image"
+    assert (m / "base").is_dir()  # the app moves it to the trash (src/main/migrate.ts)
+    assert recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), ram_gb=32) == []  # once is enough
+
+
+def test_recheck_counts_a_bf16_ming_file_by_its_size(tmp_path):
+    """Comfy-Org's bf16 file (12.3 GB) once imported as Z-Image: its image part counts 6.15, as an import of it would
+    (its parameters), not the 3.09 of the int8 file."""
+    import struct
+    m = _z_image_import(tmp_path, MING)
+    (m / "model.gguf").unlink()
+    raw = json.dumps({k: {"dtype": "BF16", "shape": s, "data_offsets": [0, 0]} for k, s in COMFY.items()
+                      if k not in ("x_pad_token", "cap_pad_token")}).encode()
+    with open(m / "model.safetensors", "wb") as f:
+        f.write(struct.pack("<Q", len(raw)) + raw)
+        f.truncate(12_300_000_000)  # sparse: no disk space
+    manifest = json.loads((m / "model.json").read_text())
+    (m / "model.json").write_text(json.dumps(dict(manifest, file="model.safetensors", file_format="safetensors")))
+    recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), apply=True, ram_gb=16)
+    data = json.loads((m / "model.json").read_text())
+    assert data["arch"] == "ming_image" and data["components"]["transformer"] == pytest.approx(6.15)
+
+
+def test_recheck_leaves_real_z_image_alone(tmp_path):
+    m = _z_image_import(tmp_path, GGUF)
+    before = (m / "model.json").read_text()
+    assert recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), apply=True, ram_gb=32) == []
+    assert (m / "model.json").read_text() == before and not (m / "model.json.bak").exists()
+
+
+def test_recheck_never_trashes_outside_the_model(tmp_path):
+    shared = tmp_path / "shared_base"
+    shared.mkdir()
+    m = _z_image_import(tmp_path, MING, base_dir=str(shared))
+    (m / "base").rename(m / "elsewhere")
+    os.symlink(shared, m / "base")  # also a link inside the folder that points out of it
+    for base_dir in (str(shared), "base", "..", "."):
+        manifest = json.loads((m / "model.json").read_text())
+        (m / "model.json").write_text(json.dumps(dict(manifest, base_dir=base_dir)))
+        report = recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), ram_gb=32)
+        assert report[0]["changes"]["arch"] == ["z_image", "ming_image"] and "trash" not in report[0], base_dir
+
+
+def test_recheck_leaves_a_model_with_an_unreadable_file_alone_but_asks_for_another_try(tmp_path):
+    m = _z_image_import(tmp_path, MING)
+    before = (m / "model.json").read_text()
+    for unreadable in ("gone", "cut off"):
+        if unreadable == "gone":
+            (m / "model.gguf").unlink()  # its drive not connected, moved away
+        else:
+            (m / "model.gguf").write_bytes(b"GGUF\x03\x00")  # a download that stopped
+        report = recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), apply=True, ram_gb=32)
+        # nothing is changed or trashed, but the app must not call the check done (src/main/migrate.ts)
+        assert [(i["type"], i["folder"], i.get("retry")) for i in report] == [("model", str(m), True)], unreadable
+        assert "changes" not in report[0] and "trash" not in report[0]
+        assert (m / "model.json").read_text() == before and not (m / "model.json.bak").exists()
+
+
+def test_recheck_does_not_ask_for_a_retry_when_the_file_is_no_model_it_knows(tmp_path, monkeypatch):
+    """A file the detection refuses stays refused at every start: no retry, nothing changed."""
+    m = _z_image_import(tmp_path, MING)
+    before = (m / "model.json").read_text()
+
+    def refuse(shapes, name):
+        raise registry.UnsupportedModel("unknown")
+    monkeypatch.setattr(registry, "detect_from_single_file", refuse)
+    assert recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), apply=True, ram_gb=32) == []
+    assert (m / "model.json").read_text() == before
+
+
+def test_recheck_does_not_ask_for_a_retry_when_the_manifest_names_no_file(tmp_path):
+    m = _z_image_import(tmp_path, MING)
+    manifest = json.loads((m / "model.json").read_text())
+    del manifest["file"]
+    (m / "model.json").write_text(json.dumps(manifest))
+    assert recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), ram_gb=32) == []
+
+
+def test_a_re_sorted_ming_fetches_its_text_encoder_and_vae_when_first_used(tmp_path, monkeypatch):
+    import huggingface_hub
+    m = _z_image_import(tmp_path, MING)
+    recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), apply=True, ram_gb=32)
+    got = []
+
+    def download(repo, file, local_dir, token=None):
+        got.append((repo, file))
+        os.makedirs(os.path.dirname(os.path.join(local_dir, file)), exist_ok=True)
+        open(os.path.join(local_dir, file), "w").close()
+        return os.path.join(local_dir, file)
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", download)
+    monkeypatch.setattr(importer, "_hf_repo_info", lambda repo, token: (None, {}))  # the Hub lists no sizes
+    monkeypatch.setattr(importer, "MIN_INSTALL_FREE_GB", 50.0)  # conftest turns the rule off
+    monkeypatch.setattr(importer, "free_bytes", lambda folder: 49 * 1024 ** 3)  # below the install rule: refused
+    with pytest.raises(importer.NotEnoughSpace):
+        importer.ensure_comfy_base(str(m), json.loads((m / "model.json").read_text()))
+    assert got == [] and "text_encoder" not in json.loads((m / "model.json").read_text())["files"]
+    monkeypatch.setattr(importer, "free_bytes", lambda folder: 500 * 1024 ** 3)
+    data = importer.ensure_comfy_base(str(m), json.loads((m / "model.json").read_text()))
+    spec = registry.ARCHS["ming_image"]["comfy"]["base_files"]
+    assert got == [("Comfy-Org/Ming-Image", spec["text_encoder"]), ("Comfy-Org/Ming-Image", spec["vae"])]
+    assert data["files"] == {"diffusion_model": "model.gguf", "text_encoder": "base/" + spec["text_encoder"],
+                             "vae": "base/" + spec["vae"]}
+    assert json.loads((m / "model.json").read_text())["files"] == data["files"]
+    assert importer.ensure_comfy_base(str(m), data) == data and len(got) == 2  # complete: nothing more
+    # a base file gone from the disk (base/ deleted, the trash) is fetched again, still behind the install rule
+    os.remove(m / data["files"]["text_encoder"])
+    monkeypatch.setattr(importer, "free_bytes", lambda folder: 49 * 1024 ** 3)
+    with pytest.raises(importer.NotEnoughSpace):
+        importer.ensure_comfy_base(str(m), data)
+    monkeypatch.setattr(importer, "free_bytes", lambda folder: 500 * 1024 ** 3)
+    assert importer.ensure_comfy_base(str(m), data)["files"] == data["files"]
+    assert got[2:] == [("Comfy-Org/Ming-Image", spec["text_encoder"])] and (m / data["files"]["text_encoder"]).is_file()
+
+
+def test_a_second_re_sorted_ming_takes_the_text_encoder_another_one_downloaded(tmp_path, monkeypatch):
+    """Size and SHA-256 from the base repo's file list, as an import has them: the 12.8 GB text encoder is taken
+    over from the first Ming-Image model instead of downloaded again."""
+    import hashlib
+    import huggingface_hub
+    m = _z_image_import(tmp_path, MING)
+    recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), apply=True, ram_gb=32)
+    first = json.loads((m / "model.json").read_text())
+    other = tmp_path / "models" / "Ming-Image-Other"
+    other.mkdir()
+    (other / "model.json").write_text(json.dumps(dict(first, name="Ming-Image-Other")))
+    spec = registry.ARCHS["ming_image"]["comfy"]["base_files"]
+    content = {spec["text_encoder"]: b"text encoder", spec["vae"]: b"vae"}
+    for f, data in content.items():
+        monkeypatch.setitem(importer._LFS_SHA256, ("Comfy-Org/Ming-Image", f), hashlib.sha256(data).hexdigest())
+    monkeypatch.setattr(importer, "_hf_repo_info", lambda repo, token: (None, {f: len(d) for f, d in content.items()}))
+    got = []
+
+    def download(repo, file, local_dir, token=None):
+        got.append(file)
+        os.makedirs(os.path.dirname(os.path.join(local_dir, file)), exist_ok=True)
+        with open(os.path.join(local_dir, file), "wb") as f:
+            f.write(content[file])
+        return os.path.join(local_dir, file)
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", download)
+    importer.ensure_comfy_base(str(m), first)
+    assert got == [spec["text_encoder"], spec["vae"]]
+    data = importer.ensure_comfy_base(str(other), json.loads((other / "model.json").read_text()))
+    assert len(got) == 2  # nothing downloaded for the second model
+    assert (other / data["files"]["text_encoder"]).read_bytes() == b"text encoder"
+
+
+@pytest.mark.parametrize("xet", [False, True])
+def test_stop_ends_the_download_of_a_base_file(tmp_path, monkeypatch, xet):
+    """The engine's report raises its stop exception during the download (the progress bar calls it), not only
+    before it: the 12.8 GB text encoder is not loaded to the end first, and the manifest stays as it was. Xet's
+    downloader drops the exception of its progress callback: there the download is cancelled instead."""
+    import huggingface_hub
+    m = _z_image_import(tmp_path, MING)
+    recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), apply=True, ram_gb=32)
+    before = (m / "model.json").read_text()
+    monkeypatch.setattr(importer, "_hf_repo_info", lambda repo, token: (None, {}))
+    stopped, aborted = [], []
+    monkeypatch.setattr(importer, "_abort_xet", lambda: aborted.append(True))
+
+    class Stop(Exception):
+        pass
+
+    def report(stage, pct):
+        if stopped:
+            raise Stop()
+
+    def download(repo, file, local_dir, token=None, tqdm_class=None):
+        bar = tqdm_class(total=100, disable=True)
+        stopped.append(True)  # the user presses Stop while bytes come in
+        try:
+            bar.update(10)
+        except Stop:
+            if not xet:
+                raise
+        if aborted:
+            raise RuntimeError("Operation cancelled: Task cancelled")  # what hf-xet 1.6 raises after the abort
+        raise AssertionError("the download went on")
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", download)
+    with pytest.raises(Stop):
+        importer.ensure_comfy_base(str(m), json.loads(before), report=report)
+    assert (m / "model.json").read_text() == before

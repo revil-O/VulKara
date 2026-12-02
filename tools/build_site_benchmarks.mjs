@@ -914,6 +914,102 @@ function vmTable() {
     </section>`
 }
 
+// Later measurements as plain tables (MEASUREMENTS 7dc–7dh). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+const MORE = [
+  { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
+    sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
+    tables: [{ bar: true, heads: ['Run', 'time', 's', 'system max GB'], rows: [
+      ['FLUX.2 [klein] 4B, 4 steps', 'Draw Things 8 bit', 47.1, ['47.1', '10.9']],
+      ['FLUX.2 [klein] 4B, 4 steps', 'Draw Things "8-bit S"', 28.7, ['28.7', '12.0']],
+      ['FLUX.2 [klein] 4B, 4 steps', 'VulKara 0.11.4 (MLX, 8 bit)', 49.4, ['49.4', '13.1']],
+      ['Z-Image Turbo, 8 steps', 'Draw Things 8 bit', 135.7, ['135.7', '11.9']],
+      ['Z-Image Turbo, 8 steps', 'Draw Things "8-bit S"', 68.1, ['68.1', '11.9']],
+      ['Z-Image Turbo, 8 steps', 'VulKara 0.11.4 (MLX, 8 bit)', 143.4, ['143.4', '11.0']]] }] },
+  { id: 'coreai', tip: '7dd', title: 'Core AI: one transformer block split between Neural Engine and GPU',
+    sub: 'Apple\'s Core AI (macOS 27; coreai-torch 0.4.4, the OS runtime), a test environment apart from VulKara, on a Mac mini M4 with 16 GB. Converting the FLUX.2 [klein] 4B denoiser works unchanged, but a whole block runs on the GPU even with the Neural Engine preferred. Split into three Core AI models, the in-projection on the Neural Engine is 2.7 times as fast as on the GPU and the block as a whole 1.5 times (powermetrics, run by the user: Neural Engine 1.95 W on average, GPU 12.2 W). The whole denoiser with real weights (fp16): one Core AI model is lean and a little faster than PyTorch on the GPU, but cut into 134 models it needs 30.9 GB, swaps on 16 GB and is unusable on 16 and 24 GB; Core AI 1.0 offers no split with few pieces. Not measured: the hand-over cost between the parts in an app.',
+    tables: [{ bar: false, heads: ['One klein single block (fp16, 4608 tokens, random weights)', 'time', 'difference to PyTorch'], rows: [
+      ['Whole block, GPU', '(or "Neural Engine preferred": same)', null, ['381.8 ms', '0.0039']],
+      ['Split, all three parts on the GPU', 'in 206 / attention 79 / out 99', null, ['383.7 ms', '0.0021']],
+      ['Split, in-projection on the Neural Engine, rest GPU', 'in 78 / attention 78 / out 99', null, ['254.9 ms', '0.0022']],
+      ['Split, in- and out-projection on the Neural Engine', 'out 176: slower there', null, ['331.7 ms', '0.0101']]] },
+    { bar: false, heads: ['FLUX.2 [klein] 4B denoiser, 1024 px, one call (= one step)', 'process memory', 'time'], rows: [
+      ['PyTorch MPS, bf16', 'diffusers, whole picture: 93 s, system max 15.4 GB', null, ['–', '11.2 s']],
+      ['Core AI, one model, GPU', 'first load 131 s: specialization, then cached', null, ['8.0 GB', '9.8 s']],
+      ['Core AI, cut into 134 models, all GPU', 'swaps on 16 GB', null, ['30.9 GB', '107.9 s']],
+      ['Core AI, cut, input projections on the Neural Engine', 'swaps', null, ['30.8 GB', '113.3 s']]] }] },
+  { id: 'develop', tip: '7de', title: 'Develop: RAW and HEIC with Core Image',
+    sub: 'The Develop page (Apple Core Image, no model) in the app test on a Mac mini M4 with 16 GB, six photos of 24 to 61 megapixels from Canon, Nikon, Sony, an iPhone DNG and one HEIC. On an Intel Mac (i5-7360U, 0.11.5 release build, 2026-11-29): opening a 24-MP NEF 5.2 s; JPEG export of two photos 4.9 s; TIFF 16 bit export of six photos 27.6 s, with a slider moved every 3 s during the export: every preview waited behind the renders and none ended the export. On the Mac mini the release build opens the same NEF in 0.5 s and exports two JPEGs in 1.0 s.',
+    tables: [{ bar: false, heads: ['What (Mac mini M4)', 'time', 'memory'], rows: [
+      ['First preview of a 24-MP NEF', 'decoding included', null, ['about 0.3 s', '–']],
+      ['Each further slider change in the helper', '', null, ['4–12 ms', '–']],
+      ['Each further slider change in the app, to the new picture', '120 ms of it the deliberate debounce', null, ['about 150 ms', '–']],
+      ['Export of all six as JPEG', 'sRGB, quality 92; 0.33 s per photo', null, ['2.0 s', '+0.6 GB']],
+      ['Export of all six as TIFF 16 bit', 'Display P3; 0.58 s per photo', null, ['3.5 s', '+0.9 GB']]] }] },
+  { id: 'ming', tip: '7df', title: 'Ming-Image 0.2 Design on a 16 GB Mac',
+    sub: 'Ming-Image 0.2 Design (Comfy-Org int8 image part 6.18 GB + W4A8 text encoder 12.81 GB, and a Q4_K_S GGUF) in the app through Hardware → Benchmark, ComfyUI runtime 0.44.0, 12 steps, CFG 1, euler/simple, on a Mac mini M4 with 16 GB (test build 0.11.5), plus a MacBook Pro M2 with 24 GB. First round: the user\'s okAI-helper app kept an idle embedding server of about 4.8 GB, so int8 took 41–45 s per step; without it (second round) 21.4–21.6 s, and int8 and Q4_K_S are equally fast. Before the memory-mode fix the engine planned with the text encoder counted and ran the GGUF streamed in LOW_VRAM; after it the GGUF runs in SHARED with a plan of 8.9 GB and an engine peak of 8.2 GB. A new prompt costs about 200–230 s of reading the text encoder, which partly swaps; the same prompt again is cached. On a Mac int8 saves only memory and disk, not compute (ComfyUI dequantizes every weight on MPS); how much of a step that takes is not measured. One seed per prompt: in the poster sample the Q4_K_S misspelled the subline, int8 did not, how often is open. The M2 needs about twice the Mac mini\'s time per step; 32 and 64 GB are calculated from the plan, not measured. The bars are the seconds per step.',
+    tables: [{ bar: true, heads: ['Run (seed)', 'per step', 's/step', 'total s', 'engine peak GB (plan)', 'peak system GB', 'swap added GB', 'read from disk GB'], rows: [
+      ['int8, crystal ball (2147483647), first run', '1024²', 41.0, ['41.0', '719.5', '10.6 (10.4)', '14.1', '2.9', '29.5']],
+      ['int8, crystal ball (0)', '1024²', 44.3, ['44.3', '734.1', '10.0 (10.4)', '14.0', '3.0', '27.8']],
+      ['int8, poster "VulKara" (7)', '1024²', 45.1, ['45.1', '739.2', '10.2 (10.4)', '14.0', '2.2', '27.3']],
+      ['int8, poster "VulKara" (2147483647)', '1024²', 44.4, ['44.4', '728.7', '10.0 (10.4)', '14.1', '2.0', '28.5']],
+      ['Q4_K_S GGUF (streamed, LOW_VRAM: before the memory-mode fix), crystal ball (2147483647)', '1024²', 23.8, ['23.8', '513.2', '8.4 (8.9)', '13.2', '0', '25.5']],
+      ['int8, image to image, strength 0.5 (11)', '1024×672', 15.2, ['15.2', '346.1', '10.5', '13.3', '2.2', '26.5']],
+      ['int8, image to image, strength 0.8 (11, same prompt)', '1024×672', 15.1, ['15.1', '184.9', '9.1', '12.0', '0', '0.2']],
+      ['M2 24 GB, no VM, int8, crystal ball (2147483647)', '1024²', 41.4, ['41.4', '696.2', '10.1 (10.4)', '21.1', '4.1', '36.5']],
+      ['M2 24 GB, no VM, int8, poster "VulKara" (2147483647), stopped after about 6 steps', '1024²', 41.9, ['41.9', '–', '10.9 app', '20.2', '2.2', '29.6']],
+      ['mini, no embedding server, int8, crystal ball (2147483647)', '1024²', 21.4, ['21.4', '425.3', '10.5 (10.4)', '13.5', '1.3', '28.3']],
+      ['mini, no embedding server, int8, poster "VulKara" (2147483647)', '1024²', 21.6, ['21.6', '415.8', '10.3 (10.4)', '13.7', '1.8', '26.1']],
+      ['mini, no embedding server, Q4_K_S, crystal ball (2147483647)', '1024²', 21.9, ['21.9', '416.5', '10.4 (8.9)', '13.3', '0', '25.1']],
+      ['mini, no embedding server, Q4_K_S, poster "VulKara" (2147483647)', '1024²', 22.1, ['22.1', '416.1', '10.0 (8.9)', '13.5', '0', '24.1']],
+      ['after the memory-mode fix, Q4_K_S (SHARED), crystal ball (2147483647)', '1024²', 21.9, ['21.9', '427.0', '8.2 (8.9)', '12.8', '0', '25.5']],
+      ['after the memory-mode fix, int8 (SHARED), crystal ball (2147483647)', '1024²', 21.6, ['21.6', '416.7', '10.2 (10.4)', '13.4', '1.9', '26.2']]] }] },
+  { id: 'develop-intel', tip: '7dg', title: 'Develop: helper time limits on Intel against Apple Silicon',
+    sub: 'The develop helper driven the way the app drives it, every request in a freshly started helper (cold), 3 runs each, on a Mac mini M4 (16 GB) and an Intel Mac (i5-7360U, 8 GB), with a 50-MP Canon RAW (58 MB, CC0 sample) and a 50-MP HEIC made from a public-domain file. Seconds, minimum / median / maximum; the slowest RAW run is the first (cold file cache). The measured limits equal the Apple Silicon ones (30 s for Info, Preview and Auto, 120 s for export): the highest Intel value is 7.43 s (Auto) and 7.05 s (TIFF 16 bit), doubled and rounded up to 10 s; the rule only raises them for slower Intel Macs. Every cell is 3 runs on one machine (no repeat on a second Intel Mac). Not measured: memory pressure, long batches, several requests queued behind one export, a network drive.',
+    tables: [{ bar: false, heads: ['Photo, operation', 'Mac mini M4 min / median / max', 'Intel i5-7360U min / median / max'], rows: [
+      ['RAW 50 MP, Info', '', null, ['0.36 / 0.37 / 1.26', '1.05 / 1.06 / 5.02']],
+      ['RAW 50 MP, Preview 2000 px', '', null, ['0.51 / 0.52 / 0.67', '1.66 / 1.66 / 4.93']],
+      ['RAW 50 MP, Auto', '', null, ['0.60 / 0.61 / 0.69', '2.07 / 2.07 / 7.43']],
+      ['RAW 50 MP, Export, full size', 'JPEG', null, ['0.60 / 0.60 / 0.61', '2.38 / 3.03 / 4.10']],
+      ['HEIC 50 MP, Info', '', null, ['0.10 / 0.10 / 0.11', '0.11 / 0.12 / 0.18']],
+      ['HEIC 50 MP, Preview 2000 px', '', null, ['0.14 / 0.14 / 0.15', '3.03 / 3.07 / 3.62']],
+      ['HEIC 50 MP, Auto', '', null, ['0.20 / 0.20 / 0.21', '3.48 / 3.60 / 3.75']],
+      ['HEIC 50 MP, Export, full size', 'JPEG', null, ['0.17 / 0.17 / 0.19', '4.03 / 4.04 / 4.27']],
+      ['RAW 50 MP, Export TIFF 16 bit', '302 MB file', null, ['1.01 / 1.02 / 1.80', '3.52 / 3.88 / 7.05']],
+      ['HEIC 50 MP, Export TIFF 16 bit', '322 MB file', null, ['0.60 / 0.60 / 0.66', '4.10 / 4.24 / 4.42']],
+      ['RAW 50 MP, Info queued behind a TIFF 16 bit export, total', '', null, ['1.01 / 1.02 / 1.03', '3.39 / 3.40 / 3.50']],
+      ['HEIC 50 MP, Info queued behind a TIFF 16 bit export, total', '', null, ['0.60 / 0.61 / 0.61', '4.24 / 4.26 / 4.27']]] }] },
+  { id: 'hf-ipv6', tip: '7dh', title: 'Hugging Face download with a black-holed IPv6 route',
+    sub: 'On the Mac mini M4 with 16 GB the IPv6 route is a black hole (curl -6 gets no answer within 8 s, curl -4 in 0.05 s). One download of a 9.8 MB file stored with Xet (madebyollin/taesd), a fresh cache for every run, one run per row. The time is lost in the Python requests before the transfer (each IPv6 address waits for its timeout), not in the Xet transfer: putting IPv4 first, which every engine process now does at start, removes it, and Xet stays on. Open: very large files over Xet on such a route, and the run-to-run spread. The bars are the seconds.',
+    tables: [{ bar: true, heads: ['Run', 'time', 'Xet', 'IPv4 first', 's'], rows: [
+      ['Xet on (default), IPv4 not first', '', 81.4, ['on', 'no', '81.4']],
+      ['Xet on (default), IPv4 first', '', 1.1, ['on', 'yes', '1.1']],
+      ['Xet off, IPv4 not first', '', 80.6, ['off', 'no', '80.6']],
+      ['Xet off, IPv4 first', '', 0.5, ['off', 'yes', '0.5']]] }] },
+]
+
+function moreSection({ id, tip, title, sub, tables }) {
+  const tbl = ({ bar, heads, rows }) => {
+    const max = Math.max(...rows.map((r) => r[2] ?? 0))
+    const body = rows.map(([label, note, v, cells]) => `
+          <tr data-tip="${esc(`${label}${note ? ` (${note})` : ''}: ${cells.map((c, i) => `${heads[i + (bar ? 2 : 1)]} ${c}`).join(', ')}. MEASUREMENTS ${tip}`)}" tabindex="0">
+            <td>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</td>${bar ? `
+            <td class="bars"><span class="mbar b ${at(`width:${pct(v, max)}%`)}"></span></td>` : ''}
+            ${cells.map((c) => `<td class="num">${esc(c)}</td>`).join('')}
+          </tr>`).join('')
+    return `
+      <table class="micro">
+        <thead><tr>${heads.map((h, i) => `<th${i > (bar ? 1 : 0) ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
+        <tbody>${body}
+        </tbody>
+      </table>`
+  }
+  return `
+    <section class="chart" id="${id}">
+      <h2>${esc(title)}</h2>
+      <p class="sub">${esc(sub)}</p>${tables.map(tbl).join('')}
+    </section>`
+}
+
 /** The page and its charts.css (the positions of the marks). */
 export function benchmarksPage({ BASE, GH, BLOB, VERSION, CSS_V, JS_V, BENCH_V }) {
   RULES = []
@@ -922,7 +1018,7 @@ export function benchmarksPage({ BASE, GH, BLOB, VERSION, CSS_V, JS_V, BENCH_V }
     planChart('plan-after', 'Plans brought to the measurements', 'SD 1.5 planned at its own size with fused attention, ComfyUI models with the plan of a model held whole (shown in the benchmark since 0.7.5). The ComfyUI figures are the middle of two runs. Qwen-Image 2.1 streamed: the blocks kept in memory were not counted while denoising (planned 9.1 GB before). ComfyUI on 16 GB: the text encoder and the model planned apart, as ComfyUI loads them (MOSS-Image 14 GB before, NetaYume 11.6). Fibo 2.0: the activations of an edit counted (12.1 GB planned before).', PLAN_AFTER, '7p'),
     planChart('plan-m4', 'On a 16 GB Mac: Mac mini M4', 'VulKara 0.7.11 on an Apple M4 with 16 GB (the other charts: the M2, 16 GB simulated there); from MOSS-Image on, test builds after it (MEASUREMENTS 7ah, 7ba–7bl). The plan against what the engine used, 1024 px (Fibo 768 px), with the seconds per step or per picture. Fibo 2.0 on MLX started 6.3 GB short and read 18.9 GB back from the swap: slower than on the M2 (7ba). Above their plan and open: FLUX.1 [schnell] 8 bit streamed (3.9 GB), NetaYume v4 (1.8 GB), FLUX.1 Fill (0.9 GB) (7bf, 7bj).', PLAN_M4, '7af'),
     planChart('plan-list', 'The recommended list on a 16 GB Mac', 'The models kept in the recommended list of 0.10.0, five pictures each on a Mac mini M4 with 16 GB in the app (Hardware → Benchmark, the model\'s own settings, 1024 px unless named), the highest peak of pictures 2–5 against the plan, with the time per picture. The target: at most 10 % over the plan and at most 2 GB swap added. epiCRealism XL v8, MoP Mix asap, MiaoMiao RealSkin, FLUX.1 [dev] and its Q4 missed it and left the list, Chroma1 HD too; four SD 1.5 models in 32 bit are saved in 16 bit and the SDXL single files turned into folders once, at the import or the first load (MEASUREMENTS 7cq, 7cr).', RECOMMENDED, '7cq'),
-    onceTable(), toolsChart(), runtimesChart(), quantChart(), captionChart(), loadsChart(), videoChart(), shortTable(), removeTable(), facesTable(), upscaleTable(), depthTable(), ltxTable(), scansTable(), uprightTable(), vmTable(), intelTable(), seamsChart(), headsChart(), attentionTable()].join('\n')
+    onceTable(), toolsChart(), runtimesChart(), quantChart(), captionChart(), loadsChart(), videoChart(), shortTable(), removeTable(), facesTable(), upscaleTable(), depthTable(), ltxTable(), scansTable(), uprightTable(), ...MORE.map(moreSection), vmTable(), intelTable(), seamsChart(), headsChart(), attentionTable()].join('\n')
   const tileHtml = tiles()
   const css = RULES.map((r, i) => `.bench-page .p${i}{${r}}`).join('\n') + '\n'
   const cssV = createHash('sha256').update(css).digest('hex').slice(0, 10)

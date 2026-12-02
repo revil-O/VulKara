@@ -1,25 +1,38 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
-// The large view of pictures and videos: every view is a window of its own, so several can be open next to each
-// other; back in the main window they all close (ipc.ts bindWindow). A viewer window gets the list it was opened from and may only ask for that
-// list, save or reveal a file, and hand a picture back to the main window.
+// The large view of pictures and videos and the radar's model info: every one is a window of its own, so several can
+// be open next to each other; back in the main window they all close (ipc.ts bindWindow). A viewer window gets the
+// list it was opened from and may only ask for that list, save or reveal a file, and hand a picture back to the main
+// window; a radar window gets its model and may only read its description and hand a check or import back.
 
 import { app, BrowserWindow, nativeTheme, shell, type WebContents } from 'electron'
 import { PAGE_URL, PRELOAD } from './pages'
-import type { ViewerPayload } from '@shared/api'
+import type { RadarAction, RadarModel, ViewerPayload } from '@shared/api'
 
-const payloads = new Map<number, ViewerPayload>()  // by the id of the window's page
+type Payload = { kind: 'viewer'; data: ViewerPayload } | { kind: 'radar'; data: RadarModel }
+interface Look { route: string; width: number; height: number; minWidth: number; minHeight: number }
+const payloads = new Map<number, Payload>()  // by the id of the window's page
 const windows = new Set<BrowserWindow>()
-export const isViewer = (sender: WebContents): boolean => payloads.has(sender.id)
-export const viewerPayload = (sender: WebContents): ViewerPayload | undefined => payloads.get(sender.id)
+const kindOf = (sender: WebContents): Payload['kind'] | undefined => payloads.get(sender.id)?.kind
+export const isViewer = (sender: WebContents): boolean => kindOf(sender) === 'viewer'
+export const isRadarInfo = (sender: WebContents): boolean => kindOf(sender) === 'radar'
+// each kind of window gets only its own payload
+export const viewerPayload = (sender: WebContents): ViewerPayload | undefined => { const p = payloads.get(sender.id); return p?.kind === 'viewer' ? p.data : undefined }
+export const radarInfoPayload = (sender: WebContents): RadarModel | undefined => { const p = payloads.get(sender.id); return p?.kind === 'radar' ? p.data : undefined }
 
-export function openViewer(payload: ViewerPayload, opener?: BrowserWindow): void {
+/** What a radar window may hand back: only a check or an import of one entry, nothing else. */
+export function radarAction(a: unknown): RadarAction | undefined {
+  const { type, id } = (a ?? {}) as Partial<RadarAction>
+  return (type === 'check' || type === 'import') && typeof id === 'string' && id ? { type, id } : undefined
+}
+
+function openWindow(payload: Payload, look: Look, opener?: BrowserWindow): void {
   const offset = (windows.size % 6) * 28
   // over an app in full screen a new window would take a full screen space of its own (without a title bar to
   // close it): it opens as a window over the app instead, in the same space
   const overFullScreen = !!opener && !opener.isDestroyed() && opener.isFullScreen()
   const win = new BrowserWindow({
-    width: 1180, height: 820, minWidth: 640, minHeight: 420,
+    width: look.width, height: look.height, minWidth: look.minWidth, minHeight: look.minHeight,
     ...(overFullScreen ? { parent: opener, fullscreenable: false } : {}),
     show: false,
     title: 'VulKara',
@@ -44,8 +57,13 @@ export function openViewer(payload: ViewerPayload, opener?: BrowserWindow): void
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
-  void win.loadURL(PAGE_URL + '#/viewer')
+  void win.loadURL(PAGE_URL + '#/' + look.route)
 }
+
+export const openViewer = (payload: ViewerPayload, opener?: BrowserWindow): void =>
+  openWindow({ kind: 'viewer', data: payload }, { route: 'viewer', width: 1180, height: 820, minWidth: 640, minHeight: 420 }, opener)
+export const openRadarInfo = (model: RadarModel, opener?: BrowserWindow): void =>
+  openWindow({ kind: 'radar', data: model }, { route: 'radar-info', width: 760, height: 720, minWidth: 560, minHeight: 420 }, opener)
 
 export function closeViewers(): void {
   for (const win of [...windows]) win.close()

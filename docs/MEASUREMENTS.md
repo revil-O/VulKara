@@ -3489,3 +3489,178 @@ export of two photos 4.9 s; TIFF 16 bit export of six photos (24–61 MP) 27.6 s
 export: every preview waited behind the renders and none ended the export (the preview timeout feared in the final
 review did not occur). On the Mac mini the release build opens the same NEF in 0.5 s and exports two JPEGs in 1.0 s.
 
+
+## 7df. Ming-Image 0.2 Design on the Mac mini M4 16 GB (2026-11-30)
+
+Test build 0.11.5 558ef90+ (img2img switched on for `ming_image`), test profile on the FangX, Hardware → Benchmark
+through the queue, ComfyUI runtime 0.44.0, 12 steps, CFG 1, euler/simple. Models imported in the app: the recommended
+*Ming-Image 0.2 Design* (Comfy-Org int8 image part 6.18 GB + W4A8 text encoder 12.81 GB + VAE; plan on 16 GB: fits,
+text may swap, (!) on the card) and realrebelai's `Ming-Image-0.2-Design-Q4_K_S.gguf` from the HF import (recognised as
+`ming_image`, text encoder and VAE hard-linked from the first import). Queue: free before (own lock from 20:20), free
+after (22:08); no okAI job ran or waited, but the user's okAI-helper app kept its idle embedding server (bge-m3 FP16,
+llama-server) with about 4.8 GB, so the int8 runs started with 7.7–10.5 GB free (the app's own "Only … GB free" note).
+
+| Run (seed) | size | s/step | total s | engine peak GB (plan) | peak system GB | swap added GB | read from disk GB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| int8, crystal ball (2147483647), first run | 1024² | 41.0 | 719.5 | 10.6 (10.4) | 14.1 | 2.9 | 29.5 |
+| int8, crystal ball (0) | 1024² | 44.3 | 734.1 | 10.0 (10.4) | 14.0 | 3.0 | 27.8 |
+| int8, poster "VulKara" (7) | 1024² | 45.1 | 739.2 | 10.2 (10.4) | 14.0 | 2.2 | 27.3 |
+| int8, poster "VulKara" (2147483647) | 1024² | 44.4 | 728.7 | 10.0 (10.4) | 14.1 | 2.0 | 28.5 |
+| Q4_K_S GGUF (streamed, LOW_VRAM: before the memory-mode fix), crystal ball (2147483647) | 1024² | 23.8 | 513.2 | 8.4 (8.9) | 13.2 | 0 | 25.5 |
+| int8, image to image, strength 0.5 (11) | 1024×672 | 15.2 | 346.1 | 10.5 | 13.3 | 2.2 | 26.5 |
+| int8, image to image, strength 0.8 (11, same prompt) | 1024×672 | 15.1 | 184.9 | 9.1 | 12.0 | 0 | 0.2 |
+| **M2 24 GB, no VM**, int8, crystal ball (2147483647) | 1024² | 41.4 | 696.2 | 10.1 (10.4) | 21.1 | 4.1 | 36.5 |
+| **M2 24 GB, no VM**, int8, poster "VulKara" (2147483647), stopped after about 6 steps | 1024² | 41.9 | – | 10.9 app | 20.2 | 2.2 | 29.6 |
+| **mini, no embedding server**, int8, crystal ball (2147483647) | 1024² | 21.4 | 425.3 | 10.5 (10.4) | 13.5 | 1.3 | 28.3 |
+| **mini, no embedding server**, int8, poster "VulKara" (2147483647) | 1024² | 21.6 | 415.8 | 10.3 (10.4) | 13.7 | 1.8 | 26.1 |
+| **mini, no embedding server**, Q4_K_S, crystal ball (2147483647) | 1024² | 21.9 | 416.5 | 10.4 (8.9) | 13.3 | 0 | 25.1 |
+| **mini, no embedding server**, Q4_K_S, poster "VulKara" (2147483647) | 1024² | 22.1 | 416.1 | 10.0 (8.9) | 13.5 | 0 | 24.1 |
+| **after the memory-mode fix**, Q4_K_S (SHARED), crystal ball (2147483647) | 1024² | 21.9 | 427.0 | 8.2 (8.9) | 12.8 | 0 | 25.5 |
+| **after the memory-mode fix**, int8 (SHARED), crystal ball (2147483647) | 1024² | 21.6 | 416.7 | 10.2 (10.4) | 13.4 | 1.9 | 26.2 |
+
+The M2 rows (MacBook Pro M2, 24 GB, same test build from the mounted DMG, own scratch profile, ComfyUI 0.44.0) were
+measured again on 2026-12-01 with no VM and no build running (the user's VulKara quit; 62 % of the memory free before,
+13.1 GB of old swap pages). Browser windows, Mail and the virus scanner (clamd, up to 64 % CPU) still ran, and the app
+counted 15.8 GB held by other programs, so the swap grew by 4.1 GB while the text encoder loaded. The poster run was
+stopped after about 6 steps because another project's build (electron-builder) started; its s/step is from the steps
+before. On 24 GB the plan fits and the text does not swap, the card shows no (!) (checked in the first M2 run) and no text-swap job note appeared.
+The engine peaked at 10.1 GB against the plan's 10.4. The M2 needs 41.4–41.9 s/step, about twice the Mac mini M4's
+21.5 (second round below), the same as in the first M2 run under a Parallels VM (41.7–43, 760 / 722 s), so on the M2 this is
+most likely its own speed, not the outside load. The crystal ball matches the M4's picture at the same seed. 32 and 64 GB
+(default 2048²) are calculated from the plan, not measured.
+
+Second round on the Mac mini (2026-11-30 23:45 to 00:14, queue free before, own lock, free after): okAI-helper's
+embedding server had already ended on its own (no llama-server process; okAI-helper itself idle, no okAI job running
+or waiting), so nothing of okAI had to be stopped. Same test build, profile and models. Without those 4.8 GB int8 needs
+**21.4–21.6 s/step** instead of 41–45, and the picture 416–425 s instead of 720–740: the slow int8 steps of the first
+round are explained by the memory the embedding server held (one before/after comparison: swap added 2–3 GB then,
+1.3–1.8 GB now). Int8 and Q4_K_S are
+now equally fast (21.4–21.6 against 21.9–22.1 s/step). The Q4_K_S's engine peak (10.0–10.4 GB) is above its plan of 8.9
+GB by 1.1–1.5 GB, while the first round measured 8.4 GB for the same file; why it differs between the rounds is open, so
+the plan is not changed yet (a repeat run decides). The int8 plan (10.4) matched within 0.2 GB.
+
+Third round on the Mac mini, after the memory-mode fix (2026-12-01 02:52 to 03:08, test build 0.11.5 8f680fe from its
+DMG, same profile and models, own lock, queue free before and after, no okAI process running or waiting). All rows
+above the two "after the memory-mode fix" rows were measured before the fix: the engine then planned with the text
+encoder counted (staged 14.1 GB on 16 GB), so the Q4_K_S GGUF ran streamed in LOW_VRAM and the int8 runs recorded a
+plan of 14.1 GB (the plan in brackets in those rows is the import's plan from the manifest). Now the engine plans like
+the import (`importer._swap_plan`): the Q4_K_S runs in **SHARED** (benchmark precision without "streamed from the
+SSD"), its recorded plan is **8.9 GB** and its engine peak 8.2 GB, int8 records 10.4 and peaks at 10.2. Both jobs
+showed exactly one note, the text-swap note, and no "Only … GB free". Speed as in the second round (21.9 and 21.6
+s/step, 427 and 417 s). Swap 0.54 GB at the start: the Q4_K_S added none, int8 added 1.9 GB while the text encoder
+loaded (second round 1.3–1.8). So the Q4_K_S peaks of 10.0–10.4 GB in the second round came from LOW_VRAM; in SHARED the
+plan holds, and `ACTIVATIONS_GB["ming_image"]` stays. Both crystal balls looked at in full size: clean glass,
+waterfall inside, water running onto the worn table, no artefacts.
+
+Why int8 is no faster than the GGUF on a Mac (ComfyUI 0.44.0 log; the file:line places are read from the source, not
+traced at runtime): ComfyUI logs "Native ops: , emulated ops:
+… int8_tensorwise …" for the Ming file on MPS, because `supports_int8_compute` returns False on MPS
+(comfy/model_management.py:2101–2109: comfy_kitchen's int8 matmul needs `torch._int_mm`, which PyTorch lacks on MPS).
+Int8 layers then run with `_full_precision_mm` (comfy/ops.py:1296–1297, `get_disabled_quant_formats` 1872–1884), and
+every forward dequantizes the weight (comfy/ops.py:1509–1510): to float32 (`q.float() * scale`,
+comfy_kitchen/backends/eager/quantization.py:929–939), rotated back with the ConvRot Hadamard matrix (916–919,
+comfy_kitchen/tensor/int8_utils.py:41–55), then cast to bfloat16. The int8 file therefore only saves memory and disk,
+not compute; how much of each step the dequantizing takes is not measured (open). The text encoder (W4A8, also emulated)
+runs on the CPU in float16 ("CLIP/text encoder model load device: cpu … dtype: torch.float16" in comfyui.log), which
+explains the 170–230 s per new prompt.
+
+Quality int8 against Q4_K_S, same seed, looked at in full size (contact sheets in
+`/Volumes/2TB_FangX/tests/vk_test/ming/compare/`, a 2× crop below each picture): the crystal ball is equally sharp and
+clean in both, same composition, details differ (the GGUF's waterfall wider, more water on the table). The poster
+differs: int8 spells "VulKara" and "Pictures made on your Mac" correctly, the Q4_K_S writes the subline as "Pictures
+made on i your Mac  your Mac" (a doubled phrase and a stray letter), set too close under the headline. So in this sample the
+GGUF is not as good as int8 for text, at the same speed and about 1.5 GB less on disk; one seed per prompt, so how
+often the GGUF misspells is open. The user chose int8 for all Macs (no curated entry for the GGUF).
+
+Every run on the Mac mini showed the job note that the text encoder may swap. Reading a new prompt costs about 200–230 s (total minus
+the steps): the 12.8 GB text encoder is read from the disk each time and partly swaps; the same prompt again is cached
+(strength 0.8: 0.2 GB read). For int8 the engine's peak during the steps matched the plan within 0.5 GB on both Macs (the second-round Q4_K_S peak is open, see above), so `ACTIVATIONS_GB["ming_image"]` (3.0)
+and `fallback_params` stay. In the first round the Q4_K_S file ran faster than the int8 file (23.8 against 41–45 s/step); the second round
+without the embedding server explains this by the memory it held, not by int8 (rows "mini, no embedding
+server").
+
+Pictures, all looked at in full size: the crystal ball is clean in all three runs (glass, waterfall inside, wet worn
+table; with seed 0 the water runs over the table's edge); the Q4_K_S picture is nearly the same as int8 at the same
+seed. Both posters spell "VulKara" and "Pictures made on your Mac" without a mistake, crisp sans serif type. Image to
+image (a photo of a stone church on a street corner): 0.5 keeps the layout and turns it into a winter evening with lit
+windows (the blue sign's text becomes gibberish), 0.8 paints a new snowy church in the same street layout. So image to
+image stays on for Ming-Image.
+
+Startup recheck (flag `loras-rechecked-8`): a copy of the Q4_K_S file with an old Z-Image manifest and its own `base/`
+was re-sorted to `ming_image` (comfy_files, Comfy-Org/Ming-Image, `model.json.bak` kept), `base/` went to the FangX
+Trash; its first picture took 595 s in all at 768²: 4 s starting ComfyUI, 192 s + 85 s downloading the text encoder
+and VAE, 313 s generating (13.9 s/step; the sign "Back in 5 minutes" spelled right). The mini's IPv6 route to Hugging Face's CDN did not answer: the engine's
+import check of the GGUF waited about 9–12 min for the IPv4 fallback each time (the app's own downloads were not slowed).
+
+
+## 7dg. Develop: helper time limits on Intel against Apple Silicon (2026-12-01)
+
+Setup: the `develop` helper built here (`npm run native`, once with `VK_ARCH=x64`, once for arm64) and driven the way the
+app drives it (one JSON line on stdin per request, plain settings, Core Image). Every single request ran in a **freshly
+started helper** (cold: nothing held from an earlier photo), 3 runs each of Info, Preview 2000 px (JPEG), Auto and Export
+in full size (JPEG, quality as in the app), on each Mac, under the shared test queue lock. Times are wall-clock from the
+request written to the reply read, in seconds.
+
+Test photos (own folders, deleted afterwards):
+
+- RAW: `2K4A9927.CR2`, Canon EOS 5DS, 8688 × 5792 (50.3 MP), 58 MB, from raw.pixls.us
+  (`https://raw.pixls.us/data/Canon/EOS%205DS/2K4A9927.CR2`); the site's upload form states that every sample is released
+  under CC0 (public domain dedication).
+- HEIC: made here from a public-domain file of Wikimedia Commons (Heinrich C. Berann, NPS Panorama of Yosemite without
+  labels, 12362 × 8227, licence "Public domain" on the file page), scaled to 8688 × 5782 (50.2 MP) with `sips` and
+  written with `sips -s format heic -s formatOptions 85` (15 MB).
+
+Hardware: Mac mini M4, `Apple M4`, 17 179 869 184 bytes (16 GB), macOS 27.2.1; Intel Mac, `Intel(R) Core(TM) i5-7360U CPU @
+2.30GHz`, 8 589 934 592 bytes (8 GB), macOS 15.8.3. The export on the Intel Mac gave 8688 × 5792 pixels (checked).
+
+| Photo | Operation | Mac mini M4 min / median / max | Intel i5-7360U min / median / max |
+| --- | --- | --- | --- |
+| RAW 50 MP | Info | 0.36 / 0.37 / 1.26 | 1.05 / 1.06 / 5.02 |
+| RAW 50 MP | Preview 2000 px | 0.51 / 0.52 / 0.67 | 1.66 / 1.66 / 4.93 |
+| RAW 50 MP | Auto | 0.60 / 0.61 / 0.69 | 2.07 / 2.07 / 7.43 |
+| RAW 50 MP | Export, full size | 0.60 / 0.60 / 0.61 | 2.38 / 3.03 / 4.10 |
+| HEIC 50 MP | Info | 0.10 / 0.10 / 0.11 | 0.11 / 0.12 / 0.18 |
+| HEIC 50 MP | Preview 2000 px | 0.14 / 0.14 / 0.15 | 3.03 / 3.07 / 3.62 |
+| HEIC 50 MP | Auto | 0.20 / 0.20 / 0.21 | 3.48 / 3.60 / 3.75 |
+| HEIC 50 MP | Export, full size | 0.17 / 0.17 / 0.19 | 4.03 / 4.04 / 4.27 |
+
+The slowest run of each RAW operation is the first one (cold file cache, first read of the 58 MB file). Every cell is
+3 cold runs on one Mac each (one machine per column, no repeat on a second Intel Mac).
+
+Second round (2026-12-01, same files, same rules): **TIFF 16 bit export** in full size (Display P3 as in the app), and
+an **Info request queued in the same helper behind a running export** (the helper answers one request after the other, so
+the app's 30 s timer for the Info also counts the wait). Times in seconds, 3 cold runs each:
+
+| Photo | Operation | Mac mini M4 min / median / max | Intel i5-7360U min / median / max |
+| --- | --- | --- | --- |
+| RAW 50 MP | Export TIFF 16 bit (302 MB file) | 1.01 / 1.02 / 1.80 | 3.52 / 3.88 / 7.05 |
+| HEIC 50 MP | Export TIFF 16 bit (322 MB file) | 0.60 / 0.60 / 0.66 | 4.10 / 4.24 / 4.42 |
+| RAW 50 MP | Info queued behind a TIFF 16 bit export, total | 1.01 / 1.02 / 1.03 | 3.39 / 3.40 / 3.50 |
+| HEIC 50 MP | Info queued behind a TIFF 16 bit export, total | 0.60 / 0.61 / 0.61 | 4.24 / 4.26 / 4.27 |
+
+Derived limits (rule: highest measured value × 2, rounded up to 10 s, never below the Apple Silicon values of 30 s for
+Info/Preview/Auto and 120 s for Export): request: highest is still 7.43 s (Auto; the queued Info took at most 4.27 s) →
+14.9 s → 20 s → **30 s**; render: highest is now 7.05 s (RAW TIFF 16 bit, first cold run) → 14.1 s → 20 s → **120 s**.
+So the measured Intel limits equal the Apple Silicon ones; the rule only raises them for slower Intel Macs than this one.
+Not measured: memory pressure (other apps, less than 8 GB), long batches (many exports in a row in one helper), several
+requests queued behind one export (only one Info), a network drive, a second Intel Mac.
+
+## 7dh. Hugging Face download with a black-holed IPv6 route: IPv4 first and Xet (2026-12-02, Mac mini M4 16 GB)
+
+Setup: the Mac mini's IPv6 route is a black hole (`curl -6 https://huggingface.co` gives no answer within 8 s, `curl -4`
+answers in 0.05 s). One download of `madebyollin/taesd` `diffusion_pytorch_model.safetensors` (9 793 292 bytes, stored
+with Xet on the Hub) with `hf_hub_download` in the diffusers runtime (huggingface_hub 1.33.0, hf-xet as locked), a fresh
+`HF_HOME` on the FangX disk for every run, one run per row, under the shared test queue lock. "IPv4 first" =
+`engines/diffusers/net.py` `install()`, which every engine process calls at start (sorts `socket.getaddrinfo` results
+IPv4 first, same addresses).
+
+| Xet | IPv4 first | Time (s) |
+| --- | --- | --- |
+| on (default) | no | 81.4 |
+| on (default) | yes | 1.1 |
+| off (`HF_HUB_DISABLE_XET=1`) | no | 80.6 |
+| off (`HF_HUB_DISABLE_XET=1`) | yes | 0.5 |
+
+Conclusion: the time is lost in the Python requests before the transfer (each AAAA address waits for its timeout), not in
+the Xet transfer; IPv4 first alone removes it, Xet stays on. Open: very large files over Xet on such a route (only a
+9.8 MB file measured), and the run-to-run spread (one run per row).

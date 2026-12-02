@@ -139,6 +139,12 @@ def test_the_file_wins_over_the_source_and_both_are_kept():
     assert r["family"] == "sdxl" and r["hint_mismatch"]
 
 
+def test_civitai_sdxl_derived_bases():
+    for name in ("Illustrious", "NoobAI", "Pony"):
+        assert registry.family_of_base(name) == ("sdxl", None)
+    assert registry.family_of_base("Pony V7") == ("auraflow", None)  # AuraFlow-based, not SDXL
+
+
 def test_metadata_values():
     assert registry.family_of_base("qwen_image_2") == ("qwen_image21", None)
     assert registry.family_of_base("qwen_image_2512") == ("qwen_image", None)

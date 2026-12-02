@@ -50,3 +50,21 @@ def test_newest_runnable_version_is_taken(monkeypatch):
     # every version for the choice in the app, the ones it can not run with their reason
     assert [(v["id"], v["usable"]) for v in c["versions"]] == [(3, False), (2, False), (1, True)]
     assert c["versions"][0]["reason"] == "model type not supported" and c["versions"][1]["reason"]
+
+
+def test_unet_files_count_as_the_model():
+    # GonzaLomo Chroma v3.0 (Civitai 2627397) files its diffusion model as type "UNet"
+    v = {"name": "v3.0", "files": [
+        {"name": "gonzalomoChroma_v30_UNET_FP8.safetensors", "type": "UNet", "primary": True,
+         "metadata": {"format": "SafeTensor", "fp": "fp8"}},
+        {"name": "gonzalomoChroma_v30_UNET_BF16.safetensors", "type": "UNet",
+         "metadata": {"format": "SafeTensor", "fp": "bf16", "isRequired": False}}]}
+    assert civitai.pick_file(v)["name"].startswith("gonzalomoChroma_v30_UNET_")
+    gguf = {"name": "v3.0 Q4_K_M", "files": [{"name": "gonzalomoChroma_v30_UNET_Q4_K_M.gguf", "type": "UNet",
+                                              "metadata": {"format": "GGUF", "quantType": "Q4_K_M"}}]}
+    assert civitai._model_files(gguf)
+
+
+def test_the_refusal_names_the_file_types():
+    v = {"name": "x", "files": [{"name": "a.safetensors", "type": "Archive", "metadata": {"format": "SafeTensor"}}]}
+    assert "Archive" in civitai._unusable_reason(v)

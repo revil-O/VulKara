@@ -18,7 +18,8 @@ import { formPage } from './util/job_form'
 import { useAssetsStore } from './stores/assets'
 import { locale, t } from './i18n'
 import { hideViewer, viewerOverlay } from './viewer_overlay'
-import type { ViewerAction } from '@shared/api'
+import type { RadarAction, ViewerAction } from '@shared/api'
+import { groupRadar, routeRadarAction as routeRadar } from './util/model_radar_ui'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,7 +28,7 @@ watch(() => route.path, () => { navOpen.value = false })
 // a viewer or splash window shows its page alone
 // the remote web UI does not update the Mac's app
 const remote = isRemote()
-const bare = computed(() => route.meta.bare === true || /^#\/(viewer|splash|monitor)/.test(location.hash))
+const bare = computed(() => route.meta.bare === true || /^#\/(viewer|radar-info|splash|monitor)/.test(location.hash))
 
 onMounted(() => {
   if (bare.value) return
@@ -42,6 +43,8 @@ onMounted(() => {
   })
   // a viewer window hands a picture or the settings of a job back
   window.vk.viewer.onAction(routeViewerAction)
+  // the radar's info window asks to check or import a model
+  if (!remote) window.vk.radar.onAction(routeRadarAction)
   // the app menu and the menu bar open a page (Settings …)
   if (!remote) window.vk.app.onNavigate((to) => { if (router.resolve(to).matched.length) void router.push(to) })
 })
@@ -59,6 +62,12 @@ function routeViewerAction(action: ViewerAction): void {
   if (action.type === 'reuse') handoff.send(page, { job: action.job, inputImage: page === 'text' ? undefined : action.job.inputImage })
   else handoff.send(page, { inputImage: action.file })
   void router.push({ path: '/' + page, query: { t: String(Date.now()) } })
+}
+/** A radar info window's action: decided from the stored radar status only, then Models gets it. */
+async function routeRadarAction(action: RadarAction): Promise<void> {
+  const to = routeRadar(groupRadar((await window.vk.radar.status()).entries), action)
+  if (to?.to === 'import') void router.push({ path: '/models', query: { hf: to.ref } })
+  else if (to) void router.push({ path: '/models', query: { radarCheck: to.id, t: String(Date.now()) } })
 }
 function onOverlayAct(action: ViewerAction): void {
   routeViewerAction(action)

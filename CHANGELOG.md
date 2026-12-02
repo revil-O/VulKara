@@ -1,5 +1,74 @@
 # Changelog
 
+## 0.11.6 – 2026-12-02
+
+- **IPv4 first for previews and downloads.** A black-holed IPv6 route no longer costs a full timeout per address: the
+  engine now tries IPv4 addresses before IPv6 for preview pictures and for the downloads of the Python helpers
+  (Hugging Face, GitHub), without changing which addresses are used.
+- **Civitai models filed as "UNet" can be imported.** Some uploads (GonzaLomo Chroma v3.0, Chroma and Z-Image GGUFs)
+  list their diffusion model as type "UNet"; VulKara refused them as having no .safetensors or .gguf file. They are
+  taken now, also in the model finder, which left such versions out, and a refusal names the file types it found.
+- **ONNX Runtime telemetry switched off.** The photo helpers' ONNX Runtime (1.30) carries a usage-report client for
+  Microsoft; `ORT_DISABLE_TELEMETRY=1` is now set for every Python process (and in the engine and its tests). This also
+  fixes a rare abort at the end of a process (`recursive_mutex lock failed`, seen in pytest on the Mac mini).
+- **Develop: keyboard, dropped folders, export errors.** The photo list takes the keyboard (↑ ↓ Home End pick,
+  Delete removes, Space ticks; not while a field such as the preset name has the focus), and the crop frame moves with
+  the arrow keys by 1 % (⌥ for 0.2 %), ⇧ resizes it. The preset name field and select carry a label for VoiceOver.
+  A dropped folder is read like Choose (top level only, only the photo files are opened to the app, never the folder),
+  and a hint says when a folder holds no photos (also on the empty start page); it translates again when the language
+  changes. An export that fails for some photos saves the rest and shows "n saved, m failed" with the files and
+  reasons, also when a photo is gone (moved, its disk unplugged) instead of stopping the whole export; a later preview
+  no longer clears it, and Continue in Restore/Enhance asks first. Old preview files are deleted during the session instead of piling up until the next start. The helper's time limits were measured on an
+  Intel Mac and stay at 30 s (requests) and 120 s (export), as on Apple Silicon (docs/MEASUREMENTS.md). User guide in all five languages.
+- **New model: Ming-Image 0.2 Design.** inclusionAI's 6B model (MIT) for design, posters, product pictures and text in
+  pictures runs on the ComfyUI runtime from Comfy-Org's files: the image part in 8 bit (int8) and the Ling-mini-2.0
+  text encoder (W4A8, 12.8 GB), 19.2 GB to download (Models → Recommended, from 16 GB). The maker's settings: 12 steps,
+  guidance 1, Euler, no negative prompt; 1024 px on Macs with 16 or 24 GB, 2048 px from 32 GB. On a Mac mini M4 with
+  16 GB a picture at 1024 px takes about 7 minutes (about 21.5 s per step). There the text encoder may use the swap
+  while it reads a new prompt: the card shows an orange (!) and the job says so. Text to image and image to image; no
+  LoRAs, as they cannot be told apart from Z-Image's. An image part imported from Hugging Face or a file (also
+  realrebelai's GGUF files) is recognised and gets the same text encoder and VAE. Tips & tricks have a Ming-Image group,
+  and the user guide a section on it.
+- **Ming-Image files are no longer taken for Z-Image.** Both share the same transformer layout; a Ming file has no
+  `x_pad_token`/`cap_pad_token`. Imported as Z-Image, it failed to load ("Cannot copy out of meta tensor") and would
+  have had the wrong text encoder and VAE.
+- **Start check for older imports.** Ming files an earlier version imported as Z-Image are sorted to Ming-Image once at
+  the next start (the old manifest kept as `model.json.bak`); the text encoder and VAE are downloaded before their
+  first picture (only with 50 GB free on the models disk), and the model's own Z-Image parts go to the Trash. A second
+  sorted Ming model takes the 12.8 GB text encoder over from the first instead of downloading it, and Stop ends that
+  download.
+- **Ming-Image: a hint instead of a hidden LoRA section.** A model that takes no LoRAs yet shows "Ming-Image takes no
+  LoRAs yet." where the LoRA section would be (all five languages).
+- **Start check: an unreadable Ming model is checked again.** A model imported as Z-Image whose file could not be read at
+  that start (drive not connected, cut-off download) is left alone and checked again at the next start (at most the next
+  3 starts), instead of the check being marked done.
+- **Model radar: newly published models, with what VulKara would do with them.** A new tab Models → Radar (off until
+  switched on, in the tab or under Settings → Privacy) looks once a week at public lists: the newest and trending
+  text-to-image models on Hugging Face (diffusers, single file, GGUF, MLX; no LoRAs, fine-tunes and quantizations
+  counted on their base model), Comfy-Org's diffusion models, the new models in mflux's release notes and Civitai
+  checkpoints on a base model VulKara does not know yet. Each card gets an honest stage: recommended and measured on
+  16 GB, recommended and tested on 24 GB, the runtime can run it but VulKara not yet, unchecked (family guessed from
+  tags) or unknown; a name or tag alone never says "runs". "Check" runs the import's check without a download and
+  sets "family runs, this model untested" with the memory plan, or "not supported" with the reason. Nothing about the
+  user is sent. Without a connection the last list stays. On a Mac mini M4 the first run took about 4 seconds and found
+  59 models. The list shows **one entry per model**, below an explain card (what the radar is, the steps Look, Check,
+  Import, when it last looked, Look now and a legend of the stages): a model that lies at the maker, at Comfy-Org, in
+  mflux or on Civitai appears once with all its sources, copies by other accounts are only counted (Qwen-Image 2.1:
+  4 entries became 1). **Info** opens a window of its own like the large view in the History, not a web page: what the
+  stage means for you, a short description read from the model card when the window opens, the facts, where the model
+  lies, the result of a check, and Check and Import… (which fills Models → Add; nothing is downloaded). "Open page"
+  is gone. A click on the model name opens the info too; Check is only offered for models that are not yet recommended
+  (at the maker, never on copies), and Import… of a recommended model fills in the recommended repository. The radar's
+  requests work behind a proxy (`HTTPS_PROXY`, macOS proxy settings), and the info window closes after Import….
+- **Update check for installed models.** A new tab Models → Updates (on by default, Settings → Privacy; once a day and
+  after each import, never while pictures are made) shows models with a newer version at their source. Hugging Face
+  counts only when a model file changed: imports now record the repository's version and the SHA-256 of their model
+  files (older folder imports are listed as "cannot be checked"); Civitai offers a newer version of the same model,
+  also for files the checksum lookup matched. "Update" imports the new version like any import, named "Name (date)",
+  beside the old one; once it has finished, the app asks whether to move the old one to the Trash. "Hide" hides that
+  version. Only the repository name or Civitai model ID of each model is asked for; the Hugging Face token only when a
+  repository refuses the request without it. The first visit of the tab explains this and links to the switch.
+
 ## 0.11.5 – 2026-11-29
 
 - **Develop: RAW and HEIC photos developed without touching the originals.** A new page next to Scans takes RAW photos

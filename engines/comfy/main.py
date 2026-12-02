@@ -30,10 +30,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "diffusers"))
 
 import masks  # noqa: E402
 import memory  # noqa: E402
+import net  # noqa: E402
 import protocol  # noqa: E402
 import paths  # noqa: E402
 import registry  # noqa: E402
 import workflows  # noqa: E402
+
+net.install()  # base files and the upscaler come from the Hub: IPv4 first, as in the diffusers engine
 
 MANIFEST = "model.json"
 LORA_MANIFEST = "lora.json"
@@ -174,11 +177,17 @@ def shared_plan(m, ram_gb):
     """The memory plan of a model held whole in memory (SHARED), its text encoder loaded only while encoding (not
     measured for video: Wan 2.2 14B has two experts the plan counts as one, so it keeps the text encoder counted).
     Short of memory ComfyUI encodes before it loads the model and drops both after the picture (--cache-ram), so the
-    text encoder and the model are not in memory together (MEASUREMENTS 7ae, 7ag)."""
+    text encoder and the model are not in memory together (MEASUREMENTS 7ae, 7ag). A text encoder that may swap
+    (Ming-Image on 16 GB) is planned as the import plans it: the image part alone (importer._swap_plan)."""
     spec = registry.ARCHS[m["arch"]]
     image = spec.get("kind") != "video"
-    return memory.plan(m.get("components") or spec["fallback_params"], spec["denoiser"], spec["family"], ram_gb,
+    comps = m.get("components") or spec["fallback_params"]
+    plan = memory.plan(comps, spec["denoiser"], spec["family"], ram_gb,
                        quant="none", allow_staging=image, staging_frees_denoiser=image)
+    if spec.get("text_may_swap"):
+        import importer
+        plan = importer._swap_plan({"components": comps, "denoiser": spec["denoiser"]}, spec, plan, ram_gb)
+    return plan
 
 
 class ComfyServer:
@@ -411,6 +420,10 @@ class ComfyEngine:
         comfy = spec.get("comfy") or {}
         defaults = m.get("defaults") or spec["defaults"]
         self.server.ensure(self._state)
+        # base files a model does not have yet (a Ming-Image file the start check re-sorted from Z-Image): downloaded
+        # once from its public base repo (this engine gets no token, src/main/engines.ts)
+        import importer
+        m = importer.ensure_comfy_base(model_dir, m, report=lambda stage, pct: self._state(stage))
         files = self._model_files(model_dir, m)
         mode = memory_mode(m, files, memory.total_ram_gb())
         self.server.set_mode(mode)
@@ -473,8 +486,8 @@ class ComfyEngine:
         protocol.planned(need)
         # what ComfyUI holds already (the last job's model) is free for this one
         short = need and memory.short_of(need, protocol.footprint_gb(self.server.proc.pid) if self.server.proc else 0)
-        if short:
-            protocol.note(short)
+        for text in memory.job_notes(m, short):
+            protocol.note(text)
 
         saved = []
         try:

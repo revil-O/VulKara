@@ -42,6 +42,15 @@ describe('translate', () => {
   it('fills in placeholders and picks the plural form', () => {
     expect(translate('en', 'settings.runtimes.lastChecked', { when: 'today' })).toBe('Updates last checked: today')
     expect(translate('en', 'no.such.key')).toBe('no.such.key')
+    // Models page header: each count has its own singular
+    const head = (l: 'en' | 'de' | 'es' | 'pt-BR' | 'pt-PT', m: number, k: number) =>
+      translate(l, 'models.subtitle', { models: translate(l, 'models.countModels', { n: m }), loras: translate(l, 'models.countLoras', { n: k }) })
+    expect(head('en', 1, 1)).toBe('1 model · 1 LoRA')
+    expect(head('en', 2, 3)).toBe('2 models · 3 LoRAs')
+    expect(head('de', 1, 1)).toBe('1 Modell · 1 LoRA')
+    expect(head('es', 1, 2)).toBe('1 modelo · 2 LoRAs')
+    expect(head('pt-BR', 1, 1)).toBe('1 modelo · 1 LoRA')
+    expect(head('pt-PT', 3, 1)).toBe('3 modelos · 1 LoRA')
   })
   it('System picks the first language macOS uses that the app has, else English', () => {
     expect(pickLang(['fr-FR', 'de-DE', 'en-US'])).toBe('de')

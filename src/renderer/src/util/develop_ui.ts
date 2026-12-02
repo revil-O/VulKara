@@ -106,6 +106,41 @@ export function dragCrop(c: Crop, handle: 'move' | 'nw' | 'ne' | 'sw' | 'se', dx
   return { x: west ? fx - w : fx, y: north ? fy - h : fy, w, h }
 }
 
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+
+/** Arrow keys nudge the frame by 1 % of the picture (0.2 % with Alt); Shift resizes it instead of moving it. */
+export function nudgeCrop(c: Crop, key: string, mods: { shift: boolean; alt: boolean }, ratio: number | null): Crop | null {
+  const dir = ARROWS[key]
+  if (!dir) return null
+  const step = mods.alt ? 0.002 : 0.01
+  return dragCrop(c, mods.shift ? 'se' : 'move', dir[0] * step, dir[1] * step, ratio ?? undefined)
+}
+
+/** What a key does in the list of pictures: select, remove or toggle the picture at index; null = not ours (also with ⌘ ⌃ ⌥, or a repeating remove key). inField: focus is not on the list. */
+export function listKey(key: string, mods: { meta: boolean; ctrl: boolean; alt: boolean; repeat: boolean }, index: number, count: number, inField: boolean): { select?: number; remove?: number; toggle?: number } | null {
+  if (inField || count < 1 || mods.meta || mods.ctrl || mods.alt) return null
+  if (key === 'ArrowUp') return { select: Math.max(0, index - 1) }
+  if (key === 'ArrowDown') return { select: Math.min(count - 1, index + 1) }
+  if (key === 'Home') return { select: 0 }
+  if (key === 'End') return { select: count - 1 }
+  if (key === 'Delete' || key === 'Backspace') return mods.repeat ? null : { remove: index }
+  if (key === ' ') return { toggle: index }
+  return null
+}
+
+/** A note as a key; the template translates it. */
+export type DevelopNote = { key: string; args?: Record<string, string | number> }
+
+/** Export results sorted: saved files, failures by file name; askFirst when going on would leave some out. */
+export function exportSummary(results: { path: string; out?: string; error?: string }[]): { saved: string[]; failed: { name: string; error: string }[]; canGoOn: boolean; askFirst: boolean } {
+  const saved = results.filter((r) => !r.error && r.out).map((r) => r.out as string)
+  const failed = results.filter((r) => r.error).map((r) => ({ name: r.path.split(/[\\/]/).pop() ?? r.path, error: r.error as string }))
+  return { saved, failed, canGoOn: saved.length > 0, askFirst: saved.length > 0 && failed.length > 0 }
+}
+
+/** Old preview files no longer in use. */
+export const previewsToDelete = (old: string[], keep: string[]): string[] => old.filter((f) => !keep.includes(f))
+
 /** A frame that covers (nearly) the whole picture is no crop at all. */
 export const isFull = (c: Crop | undefined): boolean => !c || (c.x < 1e-3 && c.y < 1e-3 && c.w > 0.999 && c.h > 0.999)
 

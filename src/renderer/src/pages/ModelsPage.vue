@@ -7,17 +7,20 @@ import { computed, nextTick, onActivated, onBeforeUnmount, reactive, ref, watch 
 import { useRoute, useRouter } from 'vue-router'
 import { Boxes, Check, CircleAlert, Download, ExternalLink, FileDown, FolderOpen, FolderSearch, Layers, Pencil, Search, Square, Trash2, X } from '@lucide/vue'
 import LoraFinder from '../components/LoraFinder.vue'
+import RadarList from '../components/RadarList.vue'
+import UpdatesList from '../components/UpdatesList.vue'
 import HintBadge from '../components/HintBadge.vue'
 import PageFrame from '../components/PageFrame.vue'
 import { useAssetsStore } from '../stores/assets'
 import { useImportsStore } from '../stores/imports'
 import { cleanError, useRuntimesStore } from '../stores/runtimes'
 import { useSettingsStore } from '../stores/settings'
-import { CURATED, GROUPS, importRequest, installedAs, licencePage, memoryFit, type CuratedModel } from '../util/curated'
+import { CURATED, GROUPS, importRequest, installedAs, licencePage, memoryFit, textMaySwap, type CuratedModel } from '../util/curated'
+import { groupUpdates } from '../util/model_radar_ui'
 import { openLink } from '../util/links'
 import { isRemote } from '../remote_vk'
 import { num, t, type PlainKey } from '../i18n'
-import type { HelperModel, ImportInfo, ImportJob, ImportRequest, PhotoTool, RecommendedTool } from '@shared/api'
+import type { HelperModel, ImportInfo, ImportJob, ImportRequest, ModelUpdatesStatus, PhotoTool, RecommendedTool } from '@shared/api'
 import { baseOfAsset, installName, type FindKind } from '@shared/lora_bases'
 import { familyTitle } from '@shared/lora_fit'
 import type { Asset } from '@shared/types'
@@ -30,11 +33,15 @@ const settings = useSettingsStore()
 
 // a browser (remote web UI) chooses, finds and installs models; what touches the Mac's files stays on the Mac
 const remote = isRemote()
-type Tab = 'installed' | 'recommended' | 'add'
+type Tab = 'installed' | 'recommended' | 'add' | 'radar' | 'updates'
 const TABS: { id: Tab; title: PlainKey }[] = [
   { id: 'installed', title: 'models.tabs.installed' },
   { id: 'recommended', title: 'models.tabs.recommended' },
-  ...(remote ? [] : [{ id: 'add' as Tab, title: 'models.tabs.add' as PlainKey }]),
+  ...(remote ? [] : [
+    { id: 'add' as Tab, title: 'models.tabs.add' as PlainKey },
+    { id: 'radar' as Tab, title: 'models.tabs.radar' as PlainKey },
+    { id: 'updates' as Tab, title: 'models.tabs.updates' as PlainKey },
+  ]),
 ]
 const tab = ref<Tab>('installed')
 const ramGb = ref(0)
@@ -54,6 +61,14 @@ async function refresh(): Promise<void> {
   if (!assets.all.length && tab.value === 'installed') tab.value = 'recommended'
 }
 onActivated(refresh)
+
+// open updates, counted on the tab
+const openUpdates = ref(0)
+const countUpdates = (s: ModelUpdatesStatus): void => { openUpdates.value = groupUpdates(s.items, s.dismissed).open.length }
+if (!remote) {
+  void window.vk.modelUpdates.status().then(countUpdates)
+  onBeforeUnmount(window.vk.modelUpdates.onChanged(countUpdates))
+}
 
 const url = (path: string): string => window.vk.files.url(path)
 const reveal = (path: string): Promise<void> => window.vk.files.reveal(path)
@@ -351,6 +366,16 @@ watch(() => route.query.hf, (hf) => {
   void check()
 }, { immediate: true })
 
+// the info window asked to check a radar entry: the Radar tab runs it
+const radarCheck = ref('')
+watch(tab, (tb) => { if (tb !== 'radar') radarCheck.value = '' }) // else the check runs again on the next visit
+watch(() => route.query.radarCheck, (id) => {
+  if (typeof id !== 'string' || !id || remote) return
+  tab.value = 'radar'
+  radarCheck.value = id
+  void router.replace({ query: {} })
+}, { immediate: true })
+
 async function check(): Promise<void> {
   reset()
   const mine = ++checkGen
@@ -391,10 +416,10 @@ async function startImport(force = false): Promise<void> {
 </script>
 
 <template>
-  <PageFrame :title="t('models.title')" :subtitle="t('models.subtitle', { models: assets.models.length, loras: assets.loras.length })">
+  <PageFrame :title="t('models.title')" :subtitle="t('models.subtitle', { models: t('models.countModels', { n: assets.models.length }), loras: t('models.countLoras', { n: assets.loras.length }) })">
     <template #actions>
       <div class="tabs">
-        <button v-for="tb in TABS" :key="tb.id" :class="{ on: tab === tb.id }" @click="tab = tb.id">{{ t(tb.title) }}</button>
+        <button v-for="tb in TABS" :key="tb.id" :class="{ on: tab === tb.id }" @click="tab = tb.id">{{ t(tb.title) }}<template v-if="tb.id === 'updates' && openUpdates"> ({{ openUpdates }})</template></button>
       </div>
     </template>
 
@@ -535,6 +560,9 @@ async function startImport(force = false): Promise<void> {
         </section>
       </template>
 
+      <RadarList v-else-if="tab === 'radar'" :auto-check="radarCheck" @checked="radarCheck = ''" />
+      <UpdatesList v-else-if="tab === 'updates'" @settings="router.push('/settings')" />
+
       <!-- recommended -->
       <template v-else-if="tab === 'recommended'">
         <p class="dim intro-line">
@@ -553,6 +581,7 @@ async function startImport(force = false): Promise<void> {
                   <span v-if="memoryFit(m, ramGb) === 'streamed'" class="tag">{{ t('models.recommended.streamedTag', { gb: m.min_ram_gb_streamed ?? '' }) }}</span>
                   <HintBadge v-if="memoryFit(m, ramGb) === 'streamed'" notice start :text="t('models.recommended.streamedHint')" />
                   <span v-else class="tag" :class="{ warn: memoryFit(m, ramGb) === 'none' }">{{ t('models.recommended.ramTag', { gb: m.min_ram_gb }) }}</span>
+                  <HintBadge v-if="textMaySwap(m, ramGb)" notice start :text="t('models.recommended.textSwapHint')" />
                   <span class="tag">{{ t('models.recommended.downloadTag', { gb: m.download_gb }) }}</span>
                 </div>
                 <p class="dim">{{ curatedDescription(m.id, m.description) }}</p>
@@ -628,6 +657,7 @@ async function startImport(force = false): Promise<void> {
                 <HintBadge notice start :text="t('models.recommended.streamedHint')" />
               </template>
               <span v-else-if="info.minRamGb" class="tag" :class="{ warn: info.fits === false }">{{ t('models.add.ramTag', { gb: info.minRamGb }) }}</span>
+              <HintBadge v-if="info.textMaySwap" notice start :text="t('models.recommended.textSwapHint')" />
               <span v-if="info.quant" class="tag">{{ t('models.add.compressed', { quant: info.quant }) }}</span>
               <span v-if="info.inPlace" class="tag">{{ t('models.add.inPlace') }}</span>
               <HintBadge v-if="info.inPlace" start :text="t('models.add.inPlaceHint')" />

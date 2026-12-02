@@ -230,6 +230,14 @@ describe('models', () => {
     expect(parseCivitai(body, sdxl, true, [asset('lora')], 'model').hits[0].installed).toBe(false)
   })
 
+  it('offers a checkpoint whose file Civitai lists as "UNet" or "Diffusion Model"', () => {
+    for (const type of ['UNet', 'Diffusion Model']) {
+      const files = [{ name: 'unet.safetensors', type, primary: true, sizeKB: 8 * 1024 * 1024, metadata: { format: 'SafeTensor', fp: 'fp8' } }]
+      const hit = parseCivitai({ items: [civitaiModel(3, { type: 'Checkpoint' }, { files })] }, sdxl, true, [], 'model').hits[0]
+      expect(hit?.sizeMb).toBe(8192)
+    }
+  })
+
   it('takes a diffusers repository whole, else a checkpoint at its top; LoRAs tagged as fine-tunes are left out', () => {
     expect(pickModelFile(['model_index.json', 'unet/diffusion_pytorch_model.safetensors'])).toEqual({})
     expect(pickModelFile(['README.md', 'my-merge-v2.safetensors', 'extra_lora.safetensors', 'sub/x.safetensors']))
