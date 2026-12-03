@@ -16,7 +16,7 @@ import { mainLanguage, setMainLang, t } from './i18n'
 import { closeTrayMenu, setMenus } from './menus'
 import { openMonitor } from './monitor_window'
 import { formatDuration } from '@shared/duration'
-import { LOCALES, resolveLang } from '@shared/i18n'
+import { LOCALES, regionLocale, resolveLang } from '@shared/i18n'
 import { en } from '@shared/i18n/en'
 import { fetchMissingPreviews, recheckLibrary } from './migrate'
 import { engineCommand } from './runtimes'
@@ -56,7 +56,7 @@ function applyLanguage(): void {
   const setting = getSettings().language
   const lang = resolveLang(setting, app.getPreferredSystemLanguages())
   // dates and numbers: as macOS's region with System, else those of the chosen language
-  const region = setting === 'system' ? Intl.DateTimeFormat.supportedLocalesOf([app.getSystemLocale() || LOCALES[lang]])[0] : undefined
+  const region = setting === 'system' ? regionLocale(app.getSystemLocale()) : undefined
   setMainLang(lang, region ?? LOCALES[lang])
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('i18n:lang', mainLanguage())
   if (app.isReady()) applyMenus()
@@ -188,6 +188,9 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   void app.whenReady().then(async () => {
+    logTo(join(app.getPath('userData'), 'logs'))
+    // nothing may fail silently: a lost error kept every window closed (a macOS region VulKara could not read, 0.11.6)
+    process.on('unhandledRejection', (e) => log(`[app] unhandled: ${e instanceof Error ? e.stack : String(e)}`))
     // with "prefer tabs: always" in macOS, the splash and the viewer would open as tabs of the main window (and take
     // its size): VulKara's windows are never put into tabs by the system
     if (process.platform === 'darwin') systemPreferences.setUserDefault('AppleWindowTabbingMode', 'string', 'manual')
@@ -196,15 +199,21 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionCheckHandler((_contents, permission) => PERMISSIONS.includes(permission))
     session.defaultSession.setDevicePermissionHandler(() => false)
     void warmMacModel()
-    logTo(join(app.getPath('userData'), 'logs'))
-    registerIpc()
-    // runtimes from an earlier version (or broken by an untested package) are brought to this version's tested set
-    const repaired = repairRuntimes()
-    startRemote()
-    applyTheme()
-    onSettingChanged((key) => { if (key === 'theme') applyTheme() })
-    applyLanguage()
-    onSettingChanged((key) => { if (key === 'language') applyLanguage() })
+    let repaired: Promise<void> = Promise.resolve()
+    try {
+      registerIpc()
+      // runtimes from an earlier version (or broken by an untested package) are brought to this version's tested set
+      repaired = repairRuntimes()
+      startRemote()
+      // listening first: a later change still applies when the first apply fails
+      onSettingChanged((key) => { if (key === 'theme') applyTheme() })
+      onSettingChanged((key) => { if (key === 'language') applyLanguage() })
+      applyTheme()
+      applyLanguage()
+    } catch (e) {
+      // a failed step must not keep the windows closed: logged, and VulKara opens as far as it can
+      log(`[app] start step failed: ${e instanceof Error ? e.stack : String(e)}`)
+    }
     // the VulKara icon in the Dock also when started from the sources
     const icon = join(app.getAppPath(), 'build', 'icon.png')
     if (!app.isPackaged && existsSync(icon)) app.dock?.setIcon(icon)

@@ -42,6 +42,18 @@ export const LANG_NAMES: Record<Lang, string> = Object.fromEntries(LANGS.map((l)
 export const LANG_ENGLISH: Record<Lang, string> = Object.fromEntries(LANGS.map((l) => [l, INFOS[l]?.english ?? l]))
 /** the locale for dates and numbers */
 export const LOCALES: Record<Lang, string> = Object.fromEntries(LANGS.map((l) => [l, INFOS[l]?.locale ?? 'en-US']))
+/** macOS's locale for dates and numbers as a tag JavaScript reads. macOS writes it as "en_US@rg=dezzzz" when the
+ *  region differs from the language's (English, region Germany → "en-DE"); undefined when it cannot be read. */
+export function regionLocale(system: string): string | undefined {
+  const [base, keywords = ''] = system.split('@')
+  const rg = /(?:^|;)rg=([a-z]{2})zzzz/i.exec(keywords)?.[1]
+  try {
+    const locale = new Intl.Locale(base.replace(/_/g, '-'), rg ? { region: rg.toUpperCase() } : {})
+    return Intl.DateTimeFormat.supportedLocalesOf([locale.toString()])[0]
+  } catch {
+    return undefined
+  }
+}
 export const isLang = (v: unknown): v is Lang => typeof v === 'string' && LANGS.includes(v)
 
 /** what the main process tells the windows */

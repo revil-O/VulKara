@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.7 – 2026-12-03
+
+- **VulKara starts when macOS's region differs from its language.** With, for example, English as the language and
+  Germany as the region, macOS names the locale `en_US@rg=dezzzz`; VulKara could not read that form, stopped before
+  opening a window and showed only its Dock icon (since 0.5.0, with the language setting *System*). It now reads every
+  such pair (here: English texts, German dates and numbers), and a start step that fails is written to the log while the
+  windows still open. **If VulKara did not open for you, install 0.11.7 yourself** (download from GitHub or
+  `brew upgrade --cask vulkara`): the in-app update needs the window that did not open.
+
 ## 0.11.6 – 2026-12-02
 
 - **IPv4 first for previews and downloads.** A black-holed IPv6 route no longer costs a full timeout per address: the

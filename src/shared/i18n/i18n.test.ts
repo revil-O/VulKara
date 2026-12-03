@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { CATALOGS, LANG_NAMES, LANGS, LOCALES, pickLang, resolveLang, translate } from '.'
+import { CATALOGS, LANG_NAMES, LANGS, LOCALES, pickLang, regionLocale, resolveLang, translate } from '.'
 
 type Tree = { [k: string]: string | Tree }
 
@@ -87,5 +87,23 @@ describe('the languages', () => {
   })
   it('a setting that names no language of the app follows macOS', () => {
     expect(resolveLang('xx', ['de-DE'])).toBe('de')
+  })
+})
+
+describe('the region of macOS', () => {
+  it('takes the region macOS adds to another language (rg=), for every pair', () => {
+    expect(regionLocale('en-US@rg=dezzzz')).toBe('en-DE')
+    expect(regionLocale('en_US@rg=dezzzz')).toBe('en-DE')
+    expect(regionLocale('pt_BR@rg=ptzzzz')).toBe('pt-PT')
+    expect(regionLocale('es_ES@calendar=gregorian;rg=mxzzzz')).toBe('es-MX')
+  })
+  it('reads the plain forms, with an underscore too', () => {
+    expect(regionLocale('de-DE')).toBe('de-DE')
+    expect(regionLocale('en_DE')).toBe('en-DE')
+    expect(regionLocale('zh_Hans_CN')).toBe('zh-Hans-CN')
+    expect(regionLocale('en_US@calendar=gregorian')).toBe('en-US')
+  })
+  it('gives nothing for what it cannot read: the formats of the language apply', () => {
+    for (const bad of ['', 'und', '@@@', 'x_y_z_1234567890']) expect(regionLocale(bad)).toBeUndefined()
   })
 })
