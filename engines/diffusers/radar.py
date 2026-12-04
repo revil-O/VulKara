@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Oliver Schmidt
 """Model radar: turns recorded answers of Hugging Face, Civitai and the mflux releases into entries and sorts them
 into stages (A/B tested, D not supported, guess, unknown). The classification is pure; run() fetches the lists
-(paged, at most MAX_PAGES each) through an injectable fetch."""
+(paged, at most MAX_PAGES each, NEW_PAGES for the list of all new uploads) through an injectable fetch."""
 import argparse
 import datetime
 import http.client
@@ -147,6 +147,7 @@ def classify(item, curated):
 
 
 MAX_PAGES = 5
+NEW_PAGES = 10  # the list of all new text-to-image uploads (see run)
 RATE_FLOOR = 50  # stop when fewer requests of the window are left (Hugging Face ratelimit header)
 WEEK = 7 * 86400
 _HF = "https://huggingface.co/api/models?"
@@ -196,11 +197,11 @@ def _low_rate(headers):
     return bool(m) and int(m.group(1)) < RATE_FLOOR
 
 
-def _pages(fetch, url, rows_of, next_of, created_of, since_iso, state):
-    """Rows of a list, page by page until one holds an entry older than since (at most MAX_PAGES); sets
+def _pages(fetch, url, rows_of, next_of, created_of, since_iso, state, max_pages=MAX_PAGES):
+    """Rows of a list, page by page until one holds an entry older than since (at most max_pages); sets
     state["stopped"] on rate limit or missing network and keeps what was read."""
     rows = []
-    for _ in range(MAX_PAGES):
+    for _ in range(max_pages):
         try:
             status, headers, body = fetch(url, None)
         except (OSError, http.client.HTTPException):
@@ -240,17 +241,21 @@ def run(since, curated, known_enums, safe, token=None, fetch=None):
     since_iso, state, items = _iso(since), {"stopped": None}, []
     enums = sorted(known_enums)
 
-    def get(url, rows_of, next_of, created_of):
-        return [] if state["stopped"] else _pages(fetch, url, rows_of, next_of, created_of, since_iso, state)
+    def get(url, rows_of, next_of, created_of, pages=MAX_PAGES):
+        return [] if state["stopped"] else _pages(fetch, url, rows_of, next_of, created_of, since_iso, state, pages)
 
     def created(r):
         return r.get("createdAt")
 
-    for origin, query, limit in (
-            ("hf", [("pipeline_tag", "text-to-image"), ("sort", "createdAt"), ("direction", "-1")], 50),
-            ("hf", [("pipeline_tag", "text-to-image"), ("sort", "trendingScore"), ("direction", "-1")], 50),
-            ("comfy-org", [("author", "Comfy-Org"), ("sort", "createdAt"), ("direction", "-1")], 30)):
-        items += [normalize_hf(raw, origin) for raw in get(_hf_url(query, limit), lambda d: d, _hf_next, created)]
+    # every text-to-image upload, LoRAs included (~60 a day, 62 % LoRAs on 2026-12-02): 5 pages reached ~4 days back,
+    # so the plain new list reads 10; GGUF uploads have few LoRAs, 5 pages of them reached ~7 weeks back
+    for origin, query, limit, pages in (
+            ("hf", [("pipeline_tag", "text-to-image"), ("sort", "createdAt"), ("direction", "-1")], 50, NEW_PAGES),
+            ("hf", [("pipeline_tag", "text-to-image"), ("filter", "gguf"), ("sort", "createdAt"), ("direction", "-1")],
+             50, MAX_PAGES),
+            ("hf", [("pipeline_tag", "text-to-image"), ("sort", "trendingScore"), ("direction", "-1")], 50, MAX_PAGES),
+            ("comfy-org", [("author", "Comfy-Org"), ("sort", "createdAt"), ("direction", "-1")], 30, MAX_PAGES)):
+        items += [normalize_hf(raw, origin) for raw in get(_hf_url(query, limit), lambda d: d, _hf_next, created, pages)]
     # one page of 5 releases covers any gap between runs
     items += parse_mflux(get(_MFLUX, lambda d: d, lambda *a: None, lambda r: None))
     if since < time.time() - WEEK or not known_enums:

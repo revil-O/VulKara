@@ -10,9 +10,9 @@ import { TERMS } from '@shared/licence_terms'
 export type RadarStage = RadarEntry['stage']
 
 /** The badge of a radar card: its text key and colour. */
-export const stageBadge = (stage: RadarStage): { key: `models.radar.stage.${RadarStage}`; tone: 'good' | 'warn' | 'bad' | 'dim' } => ({
+export const stageBadge = (stage: RadarStage): { key: `models.radar.stage.${RadarStage}`; tone: 'good' | 'tested' | 'warn' | 'bad' | 'dim' } => ({
   key: `models.radar.stage.${stage}`,
-  tone: stage === 'A' || stage === 'B' ? 'good' : stage === 'C' ? 'warn' : stage === 'E' ? 'bad' : 'dim',
+  tone: stage === 'A' ? 'good' : stage === 'B' ? 'tested' : stage === 'C' ? 'warn' : stage === 'E' ? 'bad' : 'dim',
 })
 
 /** The check (a dry run of the import) needs a Diffusers layout (model_index.json): single-file, GGUF and Comfy-Org
@@ -128,6 +128,16 @@ export const sourceKind = (e: RadarEntry, original?: RadarEntry): 'original' | '
 
 const licenceName = (lic?: string | null): string | undefined => (lic ? TERMS[lic]?.name ?? lic : undefined)
 
+/** A licence as the pages show it: Hugging Face's "other" and "unknown" say only that the model page has its own terms. */
+export const licenceWord = (name: string, t: typeof Translate): string =>
+  name === 'other' || name === 'unknown' ? t('models.radar.licenceOther') : name
+
+/** The note under a source of the info window: where it lies; Comfy-Org files of a recommended model are the ones VulKara uses. */
+export const sourceNote = (e: RadarEntry, original?: RadarEntry): 'original' | 'comfy' | 'comfyUsed' | 'mflux' | 'civitai' => {
+  const kind = sourceKind(e, original)
+  return kind === 'comfy' && (e.stage === 'A' || e.stage === 'B') ? 'comfyUsed' : kind
+}
+
 /** The table of the info window: only the rows the entry has a value for. The page words the keys and the values
  *  `access` (gated or free) and `found` (an ISO date). */
 export function infoFacts(m: RadarModel): { key: 'family' | 'licence' | 'access' | 'found' | 'pipeline'; value: string }[] {
@@ -157,7 +167,14 @@ export function rowFacts(m: RadarModel): { key: 'models.radar.copies' | 'models.
 /** The facts line of a row as text (`t` is the app's translate function); a licence name that says "License" needs no label. */
 export function factLine(m: RadarModel, t: typeof Translate): string {
   const f = rowFacts(m)
-  return [f.family && t('models.radar.factFamily', { name: f.family }), f.license && (/licen[cs]e/i.test(f.license) ? f.license : t('models.radar.factLicence', { name: f.license })), t(f.key, { n: f.n })].filter(Boolean).join(' · ')
+  const lic = f.license && licenceWord(f.license, t)
+  return [f.family && t('models.radar.factFamily', { name: f.family }), lic && (lic !== f.license || /licen[cs]e/i.test(lic) ? lic : t('models.radar.factLicence', { name: lic })), t(f.key, { n: f.n })].filter(Boolean).join(' · ')
+}
+
+/** The model of an info window after the stored entries changed (a check): the same model grouped anew, or the old
+ *  one when the entries no longer hold it. */
+export function refreshedModel(model: RadarModel, entries: RadarEntry[]): RadarModel {
+  return groupRadar(entries).find((m) => m.entries.some((e) => e.id === model.lead.id)) ?? model
 }
 
 /** The entry with this id in the models (undefined for an unknown id). */

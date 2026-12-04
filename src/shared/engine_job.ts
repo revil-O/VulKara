@@ -54,6 +54,7 @@ export function toEngineJob(job: Job): Record<string, unknown> {
   if (job.photoTool) {
     const t = job.photoTool
     out.photo_tool = { folder: t.folder, strength: t.strength ?? 1, factor: t.factor, variant: t.variant, quality: t.quality, output: t.output ?? 'cutout', mask: t.mask }
+    for (const k of ['edges', 'angle', 'amount', 'auto', 'batch'] as const) if (t[k] !== undefined) (out.photo_tool as Record<string, unknown>)[k] = t[k]
   }
   if (job.removeObject) out.remove_object = { method: job.removeObject.method, objectclear: job.removeObject.objectclear === true }
   if (job.restore) {

@@ -511,7 +511,19 @@
    "checking": "{title} wird geprüft …",
    "fileTypes": ".pth, .safetensors oder .onnx",
    "fileTypesHint": "Eigene Modelle für Fotowerkzeuge. PyTorch-Gewichte laufen auf der GPU: spandrel muss die Architektur kennen (ESRGAN, SwinIR, HAT, DAT, NAFNet, SCUNet, FBCNN, SPAN, OmniSR und andere), Farbbild rein, Farbbild raus, Vergrößerung 1-, 2-, 3-, 4- oder 8-fach; .pth-Dateien werden gelesen, ohne Code auszuführen. ONNX-Modelle laufen auf der CPU und werden vorher geprüft: ein Eingang von 1 × 3 × Höhe × Breite, als Ausgabe ein Bild oder eine Maske, Werte 0–1 oder 0–255; Modelle mit eigenen Operatoren werden abgelehnt. Nutze nur Modelle, deren Lizenz das erlaubt.",
-   "uprightStrengthHint": "Wie weit die senkrechten Linien gerade gerichtet werden: 100 % stellt sie ganz senkrecht, weniger lässt etwas Neigung, das wirkt oft natürlicher (70–90 %)."
+   "uprightStrengthHint": "Wie weit die senkrechten Linien gerade gerichtet werden: 100 % stellt sie ganz senkrecht, weniger lässt etwas Neigung, das wirkt oft natürlicher (70–90 %).",
+   "edges": "Ränder",
+   "edgesHint": "Beim Geraderichten bleiben leere Ecken. Zuschneiden (Standard): abgeschnitten (das Bild wird kleiner), Füllen: aus dem Bild aufgefüllt, Transparent: leer gelassen, um sie mit einem Bildmodell zu füllen.",
+   "edgeFill": "Füllen",
+   "edgeCrop": "Zuschneiden",
+   "edgeOpen": "Transparent",
+   "automatic": "Automatisch",
+   "automaticHint": "Das Werkzeug misst die Korrektur selbst; schalte es aus, um sie selbst einzustellen.",
+   "angle": "Winkel {angle}°",
+   "amount": "Stärke {amount}",
+   "fillEdges": "Ränder mit Bildmodell füllen",
+   "fillEdgesHint": "Öffnet Inpaint mit den leeren Ecken als Maske, damit ein Bildmodell ergänzt, was fehlt.",
+   "noEmptyEdges": "Dieses Ergebnis hat keine leeren Ecken zum Füllen."
   },
   "upscale": {
    "title": "Vergrößern",
@@ -1382,6 +1394,7 @@
    "infos": "Infos",
    "factFamily": "Familie {name}",
    "factLicence": "Lizenz {name}",
+   "licenceOther": "eigene Lizenz (siehe Modellseite)",
    "sources": {
     "one": "{n} Quelle",
     "other": "{n} Quellen"
@@ -2306,6 +2319,16 @@
     "name": "Stürzende Linien",
     "summary": "Senkrechten gerade gerichtet",
     "description": "Von unten oder oben fotografierte Gebäude kippen nach innen. Das Werkzeug findet die senkrechten Kanten des Fotos und richtet sie gerade, ohne Modell; die leer gewordenen Ecken werden abgeschnitten. Die Stärke bestimmt, wie weit: 70–90 % wirken oft natürlicher als 100 %. Ein Foto ohne klare senkrechte Linien bleibt, wie es ist."
+   },
+   "level": {
+    "name": "Horizont",
+    "summary": "Schiefes Foto gerade gerichtet",
+    "description": "Ein schiefer Horizont oder eine Schräglage lässt ein Foto unsauber wirken. Das Werkzeug findet die Waagerechte des Fotos (Horizont, Ufer, Gebäude) und dreht das Bild gerade, ohne Modell; oder du stellst den Winkel selbst ein. Leer gewordene Ecken werden gefüllt, abgeschnitten oder transparent gelassen. Ein Foto ohne klare Linien bleibt, wie es ist."
+   },
+   "lens": {
+    "name": "Objektivverzeichnung",
+    "summary": "Tonnen- und Kissenverzeichnung entfernt",
+    "description": "Weitwinkelobjektive biegen gerade Linien nach außen (Tonne), manche Zoomobjektive nach innen (Kissen). Das Werkzeug misst an den langen geraden Linien des Fotos, wie stark, und korrigiert es, ohne Modell; oder du stellst die Stärke selbst ein. Leer gewordene Ecken werden gefüllt, abgeschnitten oder transparent gelassen. Ein Foto ohne lange gerade Linien bleibt, wie es ist."
    }
   },
   "subject": {
@@ -2366,7 +2389,8 @@
   "scans": {
    "needsDiffusers": "Fotos auf einem Scan werden mit der Diffusers-Runtime gefunden: Installiere sie unter Einstellungen → Runtimes",
    "restored": "restauriert",
-   "badFrames": "Ein Rahmen dieses Scans ist kein Rechteck, das VulKara ausschneiden kann; zieh ihn neu"
+   "badFrames": "Ein Rahmen dieses Scans ist kein Rechteck, das VulKara ausschneiden kann; zieh ihn neu",
+   "heicFailed": "{name}: Das HEIC-Foto konnte nicht vorbereitet werden ({reason}). Versuche es noch einmal, wenn Entwickeln nichts mehr exportiert."
   }
  },
  "engine": {
@@ -2455,11 +2479,19 @@
   "ltxEncoding": "Prompt wird gelesen (Gemma 3 12B)",
   "ltxMaking": "Video wird erstellt (LTX-2.3, {width} × {height}, {frames} Bilder)",
   "ltxDecoding": "Video wird dekodiert",
-  "ltxDecodingSound": "Video und Ton werden dekodiert"
+  "ltxDecodingSound": "Video und Ton werden dekodiert",
+  "uprightNone": "Das Foto blieb, wie es ist: Es hat keine klaren stürzenden Senkrechten, oder das Geraderichten hätte zu viel abgeschnitten.",
+  "levelNone": "Das Foto blieb, wie es ist: Es hat keinen klaren Horizont und keine Senkrechten, an denen sich ausrichten lässt.",
+  "levelAlready": "Das Foto blieb, wie es ist: Es ist schon gerade.",
+  "levelDone": "Horizont um {angle}° gerade gerichtet.",
+  "lensNone": "Das Foto blieb, wie es ist: Es hat keine langen geraden Linien, an denen sich die Verzeichnung messen lässt; stelle die Stärke selbst ein.",
+  "lensDone": "Objektivverzeichnung korrigiert (Stärke {n}).",
+  "edgesTooMuch": "Ränder zugeschnitten: zu viel leere Fläche zum Füllen",
+  "edgesNoModel": "Ränder zugeschnitten: das Füllmodell ist nicht verfügbar ({reason})"
  },
  "scans": {
   "title": "Scans",
-  "subtitle": "Fotos aus Flachbett-Scans ausschneiden: Rand weg, gerade gestellt, je eine Datei",
+  "subtitle": "Fotos aus Flachbett-Scans und abfotografierte Bilder ausschneiden: gerade gestellt, je eine Datei",
   "empty": "Scans hierher ziehen (PNG oder JPEG) oder Dateien bzw. einen ganzen Ordner wählen. Mehrere Fotos auf einem Scan werden getrennt.",
   "load": "Scans laden …",
   "more": "Scans hinzufügen",
@@ -2473,6 +2505,18 @@
   },
   "exported": "exportiert",
   "newFrame": "Neuer Rahmen",
+  "loadPhotographed": "Abfotografiert …",
+  "toRect": "Als Rechteck bearbeiten",
+  "toQuad": "Als Viereck bearbeiten (für schräg abfotografierte Bilder)",
+  "aspect": "Seitenverhältnis",
+  "aspects": {
+   "found": "Wie gefunden",
+   "a4": "A4",
+   "a5": "A5",
+   "letter": "Letter",
+   "10x15": "10 × 15",
+   "square": "Quadrat"
+  },
   "drawHint": "Über den Scan ziehen, um einen Rahmen um ein Foto zu zeichnen",
   "editHint": "Rahmen ziehen zum Verschieben, Ecken und Kanten zum Ändern der Größe, den runden Griff darüber zum Geradestellen",
   "photo": "Foto {n}",

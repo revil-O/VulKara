@@ -434,16 +434,50 @@ def blend(original, result, strength):
     return np.clip(mixed, 0, 255).round().astype(np.uint8)
 
 
+def _upright(rgb, opts, stop, report, note):
+    import upright
+    out, found = upright.straighten(rgb, float(opts.get("strength", 1.0)), stop, opts.get("edges", "crop"), report, note)
+    text = None if found else "The photo was left as it is: it has no clear converging verticals, or straightening them would have cut off too much."
+    return out, found, text
+
+
+def _level(rgb, opts, stop, report, note):
+    import level
+    hand = opts.get("angle") if opts.get("auto") is False else None
+    out, found, angle = level.level(rgb, hand, opts.get("edges", "crop"), stop, report, note)
+    text = ("The photo was left as it is: it has no clear horizon or verticals to level by." if not found else
+            "The photo was left as it is: it is level already." if abs(angle) < level.STRAIGHT else
+            "Horizon levelled by %.1f°." % abs(angle))
+    return out, found, text
+
+
+def _lens(rgb, opts, stop, report, note):
+    import lens
+    hand = opts.get("amount") if opts.get("auto") is False else None
+    out, found, amount = lens.undistort(rgb, hand, opts.get("edges", "crop"), stop, report, note)
+    text = ("Lens distortion corrected (strength %d)." % round(abs(amount)) if found else
+            "The photo was left as it is: it has no long straight lines to measure the distortion by; set the strength by hand.")
+    return out, found, text
+
+
+# the app's own tools, without a model or a folder: id -> (manifest, function(rgb, opts, stop, report, note) -> (out | None, found, note text | None))
+def _builtin():
+    import lens
+    import level
+    import upright
+    return {upright.TOOL_ID: (upright.MANIFEST, _upright), level.TOOL_ID: (level.MANIFEST, _level),
+            lens.TOOL_ID: (lens.MANIFEST, _lens)}
+
+
 def apply(job, images_dir, report=None, stop=None, note=None):
     """A photo tool job: {"photo_tool": {"folder", "strength", "output": "cutout" | "mask", "mask": path}, "input_image"}.
     Returns the saved PNG's path, or None when stopped."""
     import uuid
     from PIL import Image
     opts = job["photo_tool"]
-    import upright
-    builtin = opts["folder"] == upright.TOOL_ID  # tools of the app itself, without a model or a folder
+    builtin = _builtin().get(opts["folder"])
     if builtin:
-        folder, m = None, upright.MANIFEST
+        folder, m = None, builtin[0]
     else:
         folder = os.path.realpath(opts["folder"])
         if not folder.startswith(os.path.realpath(root()) + os.sep):
@@ -460,13 +494,17 @@ def apply(job, images_dir, report=None, stop=None, note=None):
     given = (rgb.shape[1], rgb.shape[0])  # the picture's own size, before it may be made smaller
     stem = "".join(filter(str.isalnum, os.path.splitext(os.path.basename(job["input_image"]))[0][:30])) or "photo"
     if builtin:
-        out, found = upright.straighten(rgb, float(opts.get("strength", 1.0)), stop)
+        if opts.get("edges") == "open" and opts.get("batch"):  # a batch saves RGB: open edges are cropped
+            opts = {**opts, "edges": "crop"}
+        out, found, text = builtin[1](rgb, opts, stop, report, note)
         if out is None:
             return None
-        if not found and note:
-            note("The photo was left as it is: it has no clear converging verticals, or straightening them would have cut off too much.")
-        path = os.path.join(str(images_dir), "%s_upright_%s.png" % (stem, uuid.uuid4().hex[:12]))
-        Image.fromarray(out).save(path)
+        if opts.get("edges") == "open" and out.shape[2] == 3:  # left as it was: no transparent edge, but still RGBA
+            out = np.dstack([out, np.full(out.shape[:2], 255, np.uint8)])
+        if text and note:
+            note(text)
+        path = os.path.join(str(images_dir), "%s_%s_%s.png" % (stem, m["task"], uuid.uuid4().hex[:12]))
+        Image.fromarray(out).save(path)  # RGBA when the edges are left open
         return path
     max_side = m.get("max_side")
     if max_side and max(rgb.shape[:2]) > max_side:

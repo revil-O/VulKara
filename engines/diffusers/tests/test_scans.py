@@ -281,3 +281,172 @@ def test_dpi_follows_a_turned_jpeg(tmp_path):
 def test_a_slight_tilt_of_a_wide_photo_is_straightened():
     # the far edge moves 0.26 px on a 300 px photo, 2.1 px on a 2400 px one
     assert scans.straight({"w": 300, "h": 200, "angle": 0.05}) and not scans.straight({"w": 2400, "h": 1800, "angle": 0.05})
+
+
+# ------------------------------------------------------------------ photographed pages: a quadrilateral, rectified
+
+SCENE_W, SCENE_H, FOCAL = 1400, 1100, 1400.0  # the camera's principal point is the picture's middle
+PAGE_W = 700
+PAGE_H = round(PAGE_W * 2 ** 0.5)  # A4 upright
+
+
+def page():
+    """A white A4 page with dark text lines."""
+    img = np.full((PAGE_H, PAGE_W, 3), 245, np.uint8)
+    for y in range(120, PAGE_H - 100, 60):
+        cv2.rectangle(img, (70, y), (PAGE_W - 70, y + 14), (25, 25, 25), -1)
+    return img
+
+
+def projected(tilt, spin=15.0, focal=FOCAL):
+    """The page's corners (top left, top right, bottom right, bottom left) as a camera sees it: turned by spin in its
+    plane, then tilted back by tilt degrees."""
+    a, t = np.radians(spin), np.radians(tilt)
+    pts = np.array([[-PAGE_W / 2, -PAGE_H / 2], [PAGE_W / 2, -PAGE_H / 2], [PAGE_W / 2, PAGE_H / 2], [-PAGE_W / 2, PAGE_H / 2]])
+    pts = pts @ np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]).T
+    x, y, z = pts[:, 0], pts[:, 1] * np.cos(t), 1700.0 + pts[:, 1] * np.sin(t)
+    return np.stack([SCENE_W / 2 + focal * x / z, SCENE_H / 2 + focal * y / z], -1)
+
+
+def photographed(tilt, spin=15.0):
+    """The page photographed on a dark table; the picture and the true corners."""
+    corners = projected(tilt, spin)
+    src = np.float32([[0, 0], [PAGE_W, 0], [PAGE_W, PAGE_H], [0, PAGE_H]])
+    m = cv2.getPerspectiveTransform(src, np.float32(corners))
+    table = np.clip(60 + np.random.default_rng(4).normal(0, 4, (SCENE_H, SCENE_W, 3)), 0, 255).astype(np.uint8)
+    on = cv2.warpPerspective(np.full((PAGE_H, PAGE_W), 255, np.uint8), m, (SCENE_W, SCENE_H)) > 127
+    table[on] = cv2.warpPerspective(page(), m, (SCENE_W, SCENE_H), flags=cv2.INTER_LINEAR)[on]
+    return table, corners
+
+
+def side(q):
+    return max(np.hypot(*(np.subtract(q[i], q[(i + 1) % 4]))) for i in range(4))
+
+
+def line_angles(img):
+    """The tilt in degrees of every text line of a cut-out page."""
+    grey = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    contours, _ = cv2.findContours((grey < 120).astype(np.uint8) * 255, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    out = []
+    for c in contours:
+        if cv2.contourArea(c) < 2000:
+            continue
+        vx, vy = cv2.fitLine(c, cv2.DIST_L2, 0, 0.01, 0.01).ravel()[:2]
+        a = np.degrees(np.arctan2(vy, vx))
+        out.append((a + 90) % 180 - 90)
+    return out
+
+
+def quad_frame(corners, aspect="found", turn=0):
+    return {"cx": 0.0, "cy": 0.0, "w": 1.0, "h": 1.0, "angle": 0.0, "turn": turn,
+            "quad": [[float(x), float(y)] for x, y in corners], "aspect": aspect}
+
+
+def test_tilted_page_is_found():
+    img, corners = photographed(30)
+    found = scans.find_quads(img)
+    assert len(found) == 1 and found[0]["aspect"] == "found"
+    tol = 0.01 * side(corners)
+    assert np.abs(np.array(found[0]["quad"]) - corners).max() <= tol
+
+
+def test_nothing_found_on_an_empty_table():
+    img = np.clip(60 + np.random.default_rng(4).normal(0, 4, (SCENE_H, SCENE_W, 3)), 0, 255).astype(np.uint8)
+    assert scans.find_quads(img) == []
+
+
+@pytest.mark.parametrize("tilt", [0, 20, 35])
+def test_aspect_found_within_2_percent(tilt):
+    r = scans.aspect_from_quad(projected(tilt).tolist(), SCENE_W, SCENE_H)
+    assert r == pytest.approx(2 ** -0.5, rel=0.02)
+
+
+@pytest.mark.parametrize("tilt", [0, 3, 8])
+def test_aspect_on_noisy_corners_seen_nearly_from_above(tilt):
+    # a phone held over the page: corners found to about 3 px; near-parallel sides must not drive the focal length
+    rng = np.random.default_rng(tilt)
+    for _ in range(20):
+        q = projected(tilt) + rng.uniform(-3, 3, (4, 2))
+        assert scans.aspect_from_quad(q.tolist(), SCENE_W, SCENE_H) == pytest.approx(2 ** -0.5, rel=0.02)
+
+
+def test_aspect_of_a_page_tilted_straight_back():
+    # one pair of sides stays parallel: the focal length is assumed (0.7 diagonals)
+    q = projected(35, spin=0, focal=0.7 * np.hypot(SCENE_W, SCENE_H))
+    assert scans.aspect_from_quad(q.tolist(), SCENE_W, SCENE_H) == pytest.approx(2 ** -0.5, rel=0.02)
+
+
+def test_cut_quad_is_rectangular_text():
+    img, corners = photographed(30)
+    out = scans.cut_quad(img, quad_frame(corners))
+    h, w = out.shape[:2]
+    assert h > w and w / h == pytest.approx(2 ** -0.5, rel=0.02)
+    assert max(h, w) == pytest.approx(side(corners), abs=2)
+    angles = line_angles(out)
+    assert len(angles) >= 10 and max(abs(a) for a in angles) <= 0.5
+
+
+def test_preset_aspect_follows_the_quad():
+    img, corners = photographed(30)
+    out = scans.cut_quad(img, quad_frame(corners, "a4", turn=90))  # turned after rectifying: landscape
+    assert out.shape[1] / out.shape[0] == pytest.approx(2 ** 0.5, rel=0.01)
+
+
+@pytest.mark.parametrize("corners", [
+    [[100, 100], [900, 100], [100, 900], [900, 900]],  # crossed: a bow tie
+    [[100, 100], [900, 100], [500, 200], [100, 900]],  # not convex
+    [[100, 100], [100, 900], [900, 900], [900, 100]],  # mirrored order
+    [[10, 10], [40, 10], [40, 40], [10, 40]],  # smaller than 1 % of the picture
+])
+def test_bad_quad_is_refused(corners):
+    img = np.zeros((1000, 1000, 3), np.uint8)
+    with pytest.raises(ValueError, match="do not make a frame"):
+        scans.cut_quad(img, quad_frame(corners))
+
+
+def test_heic_exif_turn(tmp_path):
+    # stored a quarter turn to the left, EXIF orientation 6 shows it upright; the corners are those of the upright picture
+    img, corners = photographed(30)
+    exif = Image.Exif()
+    exif[274] = 6
+    src = str(tmp_path / "phone.jpg")
+    Image.fromarray(cv2.cvtColor(np.ascontiguousarray(np.rot90(img, 1)), cv2.COLOR_BGR2RGB)).save(src, quality=95, exif=exif)
+    out = cv2.imread(scans.cut_photos(src, [quad_frame(corners)], str(tmp_path / "o"), "Page")[0])
+    assert out.shape[0] > out.shape[1]
+    assert max(abs(a) for a in line_angles(out)) <= 0.5
+
+
+def test_flatbed_and_quad_frames_in_one_job(tmp_path):
+    img, corners = photographed(30)
+    src = saved(tmp_path, img, "mixed.png")
+    files = scans.cut_photos(src, [rect(200, 200, 150, 150), quad_frame(corners)], str(tmp_path / "o"), "Photo")
+    assert len(files) == 2 and cv2.imread(files[0]).shape[:2] == (150, 150) and cv2.imread(files[1]).shape[0] > 500
+
+
+def test_find_quads_main_prints_one_line(tmp_path, capsys):
+    img, _ = photographed(30)
+    path = saved(tmp_path, img, "p.png")
+    assert scans.find_quads_main([path]) == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert len(lines) == 1 and lines[0].startswith("__quads__ ")
+    data = json.loads(lines[0].split(" ", 1)[1])
+    assert data["size"] == [SCENE_W, SCENE_H] and len(data["photos"]) == 1 and len(data["photos"][0]["quad"]) == 4
+    assert scans.find_quads_main([str(tmp_path / "missing.png")]) == 1
+    assert capsys.readouterr().out.startswith("__error__ ")
+
+
+def test_heic_with_a_rectangle_frame(tmp_path, monkeypatch):
+    # cv2 reads no HEIC: a rectangle drawn on a phone picture is cut from the upright sRGB picture too (here a JPEG
+    # stored turned, named .heic, and cv2's reader made to fail as it would)
+    img = photo(300, 200, seed=7)
+    exif = Image.Exif()
+    exif[274] = 6
+    src = str(tmp_path / "phone.heic")
+    Image.fromarray(cv2.cvtColor(np.ascontiguousarray(np.rot90(img, 1)), cv2.COLOR_BGR2RGB)).save(src, "JPEG", quality=95, exif=exif)
+
+    def no_heic(_path):
+        raise ValueError("Could not read the picture")
+    monkeypatch.setattr(scans, "load", no_heic)
+    out = cv2.imread(scans.cut_photos(src, [rect(150, 100, 100, 60)], str(tmp_path / "o"), "Photo")[0])
+    assert out.shape[:2] == (60, 100)
+    assert np.abs(out.astype(int) - img[70:130, 100:200].astype(int)).mean() < 12

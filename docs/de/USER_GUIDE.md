@@ -547,12 +547,28 @@ Linie die Lizenz, ihren Hinweis und die Quelle.
 | Werkzeug | Was es tut | Läuft auf | Größe · Lizenz |
 | --- | --- | --- | --- |
 | **Stürzende Linien** | richtet die stürzenden Linien von Gebäuden gerade, die von unten oder oben fotografiert wurden, ohne Modell; die leeren Ecken werden abgeschnitten. **Stärke** bestimmt, wie weit (70–90 % wirken oft natürlicher). Ein Foto ohne klare Senkrechten oder fast senkrecht nach oben aufgenommen bleibt, wie es ist | CPU | eingebaut · VulKara |
+| **Horizont** | richtet ein schiefes Foto gerade (Horizont, Ufer, Gebäude), ohne Modell. **Automatisch** misst die Schieflage aus den langen Linien des Fotos; ausgeschaltet stellst du den **Winkel** von Hand ein (±15°, Schritte von 0,1°). Ein Foto ohne klaren Horizont oder klare Senkrechten bleibt, wie es ist, und das Ergebnis sagt es | CPU | eingebaut · VulKara Einen dunstigen Horizont (grauer Himmel über grauem Meer) findet die Automatik oft nicht: dann den Winkel von Hand einstellen. |
+| **Objektivverzeichnung** | entfernt Tonnenverzeichnung (Weitwinkel, Action-Kameras) und Kissenverzeichnung, auch bei JPEG, HEIC und PNG, ohne RAW. **Automatisch** misst sie aus den langen geraden Linien des Fotos; ausgeschaltet stellt der Regler **Stärke** (−100 bis +100; 0 = nichts, plus = Tonne, minus = Kissen) sie von Hand ein. Ein Foto ohne lange gerade Linien bleibt, wie es ist; Fischaugen-Fotos sind dafür nicht gedacht | CPU | eingebaut · VulKara |
 | **Schärfen (NAFNet)** | entfernt Unschärfe aus verwackelten oder leicht unscharfen Fotos | CPU | 92 MB · MIT |
 | **Entrauschen (SCUNet)** | entfernt das Rauschen echter Fotos (hohe ISO, wenig Licht) | GPU | 72 MB · Apache-2.0 |
 | **Vergrößern ×4 (SwinIR)** | vergrößert echte Fotos auf das Vierfache und stellt feine Details neu her; ein Bild mit mehr als 2048 px an der längeren Seite wird zuerst auf 2048 verkleinert (der Hinweis zum Ergebnis sagt das), sodass Ergebnisse höchstens 8192 px erreichen | GPU | 67 MB · Apache-2.0 |
 | **JPEG-Bereinigung (FBCNN)** | entfernt die Blöcke und Säume starker JPEG-Kompression; ermittelt die Qualität selbst | GPU | 288 MB · Apache-2.0 |
 | **Hintergrund entfernen (BiRefNet)** | das Hauptmotiv auf transparentem Hintergrund oder seine Maske | CPU | 115 MB · MIT |
 | **Objekte auswählen (SAM 2.1)** | auf das klicken, was ausgewählt werden soll (⌥-Klick auf das, was nicht dazugehört) | CPU | 155 MB · Apache-2.0 |
+
+- **Ränder** (Stürzende Linien, Horizont und Objektivverzeichnung): Beim Drehen oder Entzerren eines Fotos bleiben leere
+  Ecken. **Zuschneiden** (Standard) schneidet sie weg, das Foto wird etwas kleiner. **Füllen** lässt LaMa, das Modell
+  aus Restaurieren, sie aus dem Bild malen; das geht bis etwa 12 % leerer Fläche, bei mehr wird zugeschnitten und das
+  Ergebnis sagt es (ebenso, wenn das Modell nicht geladen werden kann). LaMa wird beim ersten Einsatz einmal geladen
+  (0,2 GB). **Transparent** lässt die Ecken leer (ein PNG mit durchsichtigen Ecken); der Knopf **Ränder mit Bildmodell
+  füllen** unter dem Ergebnis öffnet dann [Inpainting](#6-inpainting) mit dem Bild und den leeren Ecken als Maske.
+  Transparent gibt es für ein einzelnes Bild, nicht im Stapel. Füllen gelingt bei Himmel und ähnlichen Flächen gut;
+  bei Gebäuden am Bildrand kann die gefüllte Fläche milchig wirken, dann ist Zuschneiden oder ein Bildmodell besser.
+- **Automatisch** (Horizont, Objektivverzeichnung) arbeitet Bild für Bild, auch im Stapel; ein von Hand eingestellter
+  Winkel oder eine Stärke gilt für alle Bilder. Was gemessen wurde, steht im Hinweis des Ergebnisses (z. B. *Horizont
+  um 2,3° gedreht*).
+
+![Verbessern: Horizont, Objektivverzeichnung und Ränder](../screenshots/de/enhance_geometry.jpg)
 
 - **Herunterladen** holt ein Werkzeug einmalig von seinem Herausgeber in einer festen, geprüften Version (ein Hugging-Face-Commit
   oder eine GitHub-Release-Datei mit ihrer Prüfsumme); alle sechs sind frei nutzbar, auch kommerziell. Das
@@ -712,6 +728,17 @@ Rahmen, mit **Neuer Rahmen** ziehst du einen über ein Foto, das nicht gefunden 
 auf weißem Deckel passieren). Ein weißer Papierrand alter Abzüge wird mit dem Deckel abgeschnitten. Ein Foto, das in zwei Rahmen geteilt wurde (ein heller Streifen
 quer hindurch): beide entfernen, einen neuen ziehen; zwei Fotos mit weniger als etwa einem Millimeter Abstand: je einen
 Rahmen ziehen.
+
+**Abfotografierte Bilder und Dokumente.** Ein Bild an der Wand, ein Plakat, eine Seite auf dem Tisch: **Abfotografiert …**
+(neben **Scans laden …**) oder ein auf die Seite gezogenes JPEG-, PNG- oder HEIC/HEIF-Foto eines Handys wird nicht als
+Flachbett-Scan gelesen, sondern als abfotografiertes Bild. VulKara sucht die Seite als Viereck und schneidet sie in
+einem Schritt als gerades Rechteck aus. Der Rahmen hat **vier Ecken, die du einzeln ziehst**, und in der App schaltest
+du einen Rahmen zwischen *Rechteck* und *Viereck* um. Das **Seitenverhältnis** bestimmt die Form des Ergebnisses: *Wie
+gefunden* (aus dem Viereck selbst geschätzt), *A4*, *A5*, *Letter*, *10 × 15* oder *Quadrat*. Tipp: War das Foto genau
+von vorn nach hinten gekippt, ist die Schätzung unsicher; wähle dann ein Papierformat. Die Seite muss sich vom Untergrund
+abheben und mindestens etwa ein Fünftel des Fotos füllen; wird sie nicht gefunden, stellst du den Rahmen von Hand ein.
+
+![Scans: ein abfotografiertes Bild](../screenshots/de/scans_photographed.jpg)
 
 **Alle exportieren** speichert jedes Foto als PNG mit dem Namen seines Scans, z. B. *Album 3 – Foto 1.png*, im
 Export-Ordner (Einstellungen → Ordner → *Export-Ordner*, Standard `~/VulKara/scans`; Entwickeln nutzt denselben Ordner). Die Nummern folgen der
@@ -1240,13 +1267,15 @@ markiert. Einträge bleiben 60 Tage. Der Tab zeigt, wann zuletzt gesucht wurde. 
 Liste, und der Tab sagt, dass der letzte Lauf keine Verbindung fand. Auf einem Mac mini M4 dauerte der erste Lauf
 etwa 4 Sekunden und fand 59 Modelle.
 
+Wie weit das Radar zurückschaut: Die Hugging-Face-Liste neuer Modelle enthält jeden Text-zu-Bild-Upload, auch LoRAs (im Dezember 2026 etwa 60 am Tag); das Radar liest davon etwa die letzten 8 Tage, neue GGUF-Dateien (kaum LoRAs) über mehrere Wochen. *Empfohlen, auf 24 GB getestet* ist grün wie *auf 16 GB gemessen*, aber umrandet. Prüfst du ein Modell in der Liste, zeigt ein offenes Infofenster dazu das Ergebnis sofort.
+
 ### Updates
 
 ![Modell-Updates](../screenshots/de/models_updates.jpg)
 
 **Updates** listet installierte Modelle (unter dem Namen, den die App zeigt), die dort, woher sie kamen, eine neuere Fassung haben; der Tab zeigt ihre
 Anzahl. Es ist standardmäßig an (Einstellungen → Datenschutz) und prüft einmal täglich ein paar Sekunden nach dem
-Start und nach jedem Import, nie, während Bilder entstehen oder etwas installiert wird; **Jetzt prüfen** fragt sofort.
+Start und nach jedem Import (dann nur das neue Modell), nie, während Bilder entstehen oder etwas installiert wird; **Jetzt prüfen** fragt sofort.
 Beim ersten Öffnen des Tabs sagt ein Hinweis, was abgefragt wird, und verlinkt die Einstellung.
 
 - **Hugging Face**: Ein Modell gilt nur als aktualisiert, wenn sich eine seiner Modelldateien im Repository geändert

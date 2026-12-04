@@ -5,10 +5,10 @@
 // shows which side becomes the top), taken away with ×. With `drawing`, dragging over the scan draws a new frame.
 // Positions are in the scan's pixels; the layer covers the scan as it is shown.
 import { computed, ref } from 'vue'
-import { ArrowUp, RotateCw, X } from '@lucide/vue'
-import type { ScanPhoto } from '@shared/api'
+import { ArrowUp, RotateCw, Square, SquareDashed, X } from '@lucide/vue'
+import type { ScanAspect, ScanPhoto } from '@shared/api'
 import { t } from '../i18n'
-import { corners, move, moveCorner, moveEdge, rotateTo, turnRight } from '../util/scan_frames'
+import { corners, move, moveCorner, moveEdge, quadCorner, rotateTo, toQuad, toRect, turnRight } from '../util/scan_frames'
 
 const props = defineProps<{ photos: ScanPhoto[]; size: [number, number]; drawing?: boolean }>()
 const emit = defineEmits<{ 'update:photos': [photos: ScanPhoto[]]; drawn: [] }>()
@@ -64,7 +64,7 @@ function moved(event: PointerEvent): void {
   const s = drag.start
   let next: ScanPhoto
   if (drag.kind === 'move') next = move(s, x - drag.x, y - drag.y)
-  else if (drag.kind === 'corner') next = moveCorner(s, drag.part, x, y)
+  else if (drag.kind === 'corner') next = s.quad ? quadCorner(s, drag.part, x, y) : moveCorner(s, drag.part, x, y)
   else if (drag.kind === 'edge') next = moveEdge(s, drag.part, x, y)
   else if (drag.kind === 'turn') next = rotateTo(s, (Math.atan2(y - s.cy, x - s.cx) * 180) / Math.PI + 90)
   else next = { ...s, cx: (drag.x + x) / 2, cy: (drag.y + y) / 2, w: Math.abs(x - drag.x), h: Math.abs(y - drag.y) }
@@ -81,6 +81,9 @@ function up(): void {
   drag = undefined
 }
 
+const ASPECTS: ScanAspect[] = ['found', 'a4', 'a5', 'letter', '10x15', 'square']
+const mode = (index: number): void => emit('update:photos', props.photos.map((q, i) => (i === index ? (q.quad ? toRect(q) : toQuad(q)) : q)))
+const aspect = (index: number, value: string): void => emit('update:photos', props.photos.map((q, i) => (i === index ? { ...q, aspect: value as ScanAspect } : q)))
 const remove = (index: number): void => emit('update:photos', props.photos.filter((_, i) => i !== index))
 const quarter = (index: number): void => emit('update:photos', props.photos.map((q, i) => (i === index ? turnRight(q) : q)))
 </script>
@@ -98,13 +101,19 @@ const quarter = (index: number): void => emit('update:photos', props.photos.map(
     </svg>
     <template v-for="(f, i) in frames" :key="i">
       <span v-for="(c, k) in f.c" :key="`c${k}`" class="grip corner" :style="at(c)" @pointerdown="down($event, 'corner', i, k)" />
-      <span v-for="(e, k) in f.e" :key="`e${k}`" class="grip edge" :style="at(e)" @pointerdown="down($event, 'edge', i, k)" />
-      <span class="grip turn" :style="at(f.handle)" :aria-label="t('scans.turnHandle')" @pointerdown="down($event, 'turn', i)" />
+      <span v-for="(e, k) in f.p.quad ? [] : f.e" :key="`e${k}`" class="grip edge" :style="at(e)" @pointerdown="down($event, 'edge', i, k)" />
+      <span v-if="!f.p.quad" class="grip turn" :style="at(f.handle)" :aria-label="t('scans.turnHandle')" @pointerdown="down($event, 'turn', i)" />
       <span class="up" :style="{ ...at([f.p.cx, f.p.cy]), transform: `translate(-50%, -50%) rotate(${f.p.angle - f.p.turn}deg)` }">
         <ArrowUp :size="22" />
       </span>
       <div class="tag" :style="at(f.c[0])">
         <span>{{ t('scans.photo', { n: i + 1 }) }}</span>
+        <button :aria-label="f.p.quad ? t('scans.toRect') : t('scans.toQuad')" @pointerdown.stop @click.stop="mode(i)">
+          <SquareDashed v-if="f.p.quad" :size="11" /><Square v-else :size="11" />
+        </button>
+        <select v-if="f.p.quad" :value="f.p.aspect ?? 'found'" :aria-label="t('scans.aspect')" @pointerdown.stop @change="aspect(i, ($event.target as HTMLSelectElement).value)">
+          <option v-for="a in ASPECTS" :key="a" :value="a">{{ t(`scans.aspects.${a}`) }}</option>
+        </select>
         <button :aria-label="t('scans.quarter')" @pointerdown.stop @click.stop="quarter(i)"><RotateCw :size="11" /></button>
         <button :aria-label="t('scans.remove')" @pointerdown.stop @click.stop="remove(i)"><X :size="11" /></button>
       </div>
@@ -199,6 +208,16 @@ svg.overlay {
   background: transparent;
   color: #fff;
   cursor: pointer;
+}
+
+.tag select {
+  /* as wide as the chosen text in every language (Chromium 139+), never cut off */
+  field-sizing: content;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 15%);
+  color: #fff;
+  font: inherit;
 }
 
 .tag button:hover {

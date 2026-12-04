@@ -175,6 +175,16 @@ export default {
       summary: 'Converging verticals straightened',
       description: 'Buildings photographed from below or above lean inwards. Upright finds the vertical edges of the photo and straightens them, without a model; the corners left empty are cut off. Strength sets how far: 70–90 % often looks more natural than 100 %. A photo without clear vertical lines stays as it is.',
     },
+    level: {
+      name: 'Horizon',
+      summary: 'Tilted photo levelled',
+      description: 'A tilted horizon or lean makes a photo look careless. Horizon finds the level line of the photo (horizon, shore, buildings) and turns the picture straight, without a model; or you set the angle by hand. Corners left empty are filled, cut off or left transparent. A photo without clear lines stays as it is.',
+    },
+    lens: {
+      name: 'Lens distortion',
+      summary: 'Barrel and pincushion distortion removed',
+      description: 'Wide-angle lenses bend straight lines outwards (barrel), some zoom lenses inwards (pincushion). Lens distortion measures how much from the long straight lines of the photo and corrects it, without a model; or you set the strength by hand. Corners left empty are filled, cut off or left transparent. A photo without long straight lines stays as it is.',
+    },
     needsDiffusers: 'Selecting objects needs the Diffusers runtime: install it in Settings → Runtimes',
     selectionStopped: 'The selection stopped.',
     noSelection: 'No selection',
@@ -223,6 +233,7 @@ export default {
     /** the word at the end of a restored photo's file name in the export folder */
     restored: 'restored',
     badFrames: 'A frame of this scan is not a rectangle VulKara can cut out; draw it again',
+    heicFailed: '{name}: The HEIC photo could not be prepared ({reason}). Try again when Develop is not exporting anymore.',
   },
   develop: {
     choosePhoto: 'Choose a RAW or HEIC photo.',

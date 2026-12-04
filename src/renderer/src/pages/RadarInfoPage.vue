@@ -5,7 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
 import type { RadarAction, RadarModel } from '@shared/api'
-import { canImport, checkable, checkResult, importEntry, infoFacts, sourceKind, stageBadge } from '../util/model_radar_ui'
+import { canImport, checkResult, checkable, importEntry, infoFacts, licenceWord, refreshedModel, sourceKind, sourceNote, stageBadge } from '../util/model_radar_ui'
 import { dateTime, t } from '../i18n'
 
 const model = ref<RadarModel>()
@@ -22,24 +22,36 @@ const act = async (type: RadarAction['type'], id: string): Promise<void> => {
 const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') close() }
 
 // the description of the model card is fetched when the window opens (the main process keeps it)
+const same = (m: RadarModel): boolean => !!model.value && (model.value.original ?? model.value.lead).id === (m.original ?? m.lead).id
 async function loadAbout(m: RadarModel): Promise<void> {
   about.value = undefined
   loading.value = true
   try {
     const a = await window.vk.radar.about((m.original ?? m.lead).id)
-    if (model.value === m) about.value = a
+    if (same(m)) about.value = a
   } catch { /* no description: the section stays away */ }
-  if (model.value === m) loading.value = false
+  if (same(m)) loading.value = false
 }
-watch(model, (m) => {
+// the description belongs to the model, not to its stage: read only when another model comes in
+watch(() => model.value && (model.value.original ?? model.value.lead).id, () => {
+  const m = model.value
   if (m) { document.title = m.name; void loadAbout(m) }
 }, { immediate: true })
 
+// a check in the main window changes the stored entries: the window shows the new result (the main process keeps the
+// description, so reading it again costs no download)
+let stopChanged: (() => void) | undefined
 onMounted(async () => {
   model.value = await window.vk.radar.infoPayload()
   window.addEventListener('keydown', onKey)
+  stopChanged = window.vk.radar.onChanged((status) => {
+    if (!model.value) return
+    const next = refreshedModel(model.value, status.entries)
+    // only a real change (a check's result) replaces it: another model's result leaves this window as it is
+    if (JSON.stringify(next.entries) !== JSON.stringify(model.value.entries)) model.value = next
+  })
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); stopChanged?.() })
 
 const badge = computed(() => (model.value ? stageBadge(model.value.stage) : undefined))
 const facts = computed(() => (model.value ? infoFacts(model.value) : []))
@@ -48,7 +60,7 @@ const toCheck = computed(() => (model.value ? checkable(model.value) : undefined
 const toImport = computed(() => (model.value && canImport(model.value) ? importEntry(model.value) : undefined))
 const factValue = (f: (typeof facts.value)[number]): string =>
   f.key === 'access' ? t(`models.radar.info.access.${f.value as 'gated' | 'free'}`)
-    : f.key === 'found' ? dateTime(Date.parse(f.value), { dateStyle: 'medium' }) : f.value
+    : f.key === 'found' ? dateTime(Date.parse(f.value), { dateStyle: 'medium' }) : f.key === 'licence' ? licenceWord(f.value, t) : f.value
 </script>
 
 <template>
@@ -80,7 +92,7 @@ const factValue = (f: (typeof facts.value)[number]): string =>
           <strong>{{ t('models.radar.info.whereTitle') }}</strong>
           <div v-for="s in model.sources" :key="s.id" class="card source">
             <span><strong>{{ t(`models.radar.info.kind.${sourceKind(s, model.original)}`) }}</strong> · <span class="mono dim selectable">{{ s.ref ?? s.title }}</span></span>
-            <span class="dim">{{ t(`models.radar.info.note.${sourceKind(s, model.original) === 'comfy' && (s.stage === 'A' || s.stage === 'B') ? 'comfyUsed' : sourceKind(s, model.original)}`) }}</span>
+            <span class="dim">{{ t(`models.radar.info.note.${sourceNote(s, model.original)}`) }}</span>
           </div>
           <span v-if="model.copies" class="dim">{{ t('models.radar.info.copies', { n: model.copies }) }}</span>
         </section>

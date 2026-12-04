@@ -8,10 +8,17 @@ photo. Each connected area becomes the smallest turned rectangle around it (no l
 screen), turn the user's quarter turns (0, 90, 180, 270, clockwise) applied after straightening.
 
     python main.py find_photos <scan>    __photos__ {"size": [w, h], "photos": [...]}
+    python main.py find_quads <picture>  __quads__ {"size": [w, h], "photos": [...]}
     python main.py cut_photos <job.json> __cut__ {"files": [...]}; job: {"scan", "photos", "out", "word"}
 
 Cut-out photos keep the scan's bit depth (16 bit stays 16 bit), DPI and colour profile; they are written as PNG
 "<scan> – <word> <n>.png" and never over an existing file.
+
+Photographed pages and pictures (a phone held over a table) are a quadrilateral instead: such a frame also carries
+"quad" (top left, top right, bottom right, bottom left in pixels of the upright picture) and "aspect" ("found" or a
+paper size). It is rectified with one homography; the found aspect ratio comes from the quadrilateral alone (Zhang & He,
+focal length from the quad, principal point in the picture's middle), no camera data. Such pictures are read as sRGB
+(HEIC, EXIF orientation) and written without the source's DPI and profile.
 """
 import json
 import math
@@ -22,12 +29,20 @@ import zlib
 import cv2
 import numpy as np
 
+import colour
+
 WORK_SIZE = 1500  # long side of the copy the photos are found on
 EDGE_STRIP = 0.02  # share of each side the background is measured on
 MIN_AREA = 0.02  # areas below this share of the scan are dust or marks
 INSET = 0.004  # the rectangle is drawn in by this share of the photo's short side, so no background seam is left
 PAPER_BORDER = 0.08  # a white print border is cut off when it is at most this share of the side
 MIN_FILL = 0.35  # a photo fills its rectangle (less only by bright holes); a strip along the scan's edge does not
+MIN_QUAD = 0.20  # a found page covers at least this share of the picture
+MIN_DRAWN_QUAD = 0.01  # a quadrilateral the user draws covers at least this share
+MIN_FOCAL = 0.3  # a focal length below this share of the diagonal is no camera: the aspect ratio falls back
+PARALLEL = 0.05  # a pair of sides this close to parallel (vanishing point's direction, relative) gives no focal length
+ASSUMED_FOCAL = 0.7  # focal length in diagonals when only one pair of sides converges (a constant, no camera data)
+PAPER = {"a4": 2 ** -0.5, "a5": 2 ** -0.5, "letter": 8.5 / 11, "10x15": 10 / 15, "square": 1.0}  # short / long side
 
 
 def load(path):
@@ -170,6 +185,131 @@ def find_main(argv):
         return 1
 
 
+def _upright(path):
+    """A photographed picture as 8-bit BGR in sRGB, turned upright by its EXIF orientation (HEIC too)."""
+    return cv2.cvtColor(np.asarray(colour.open_rgb(path)), cv2.COLOR_RGB2BGR)
+
+
+def _ordered(pts):
+    """Four points as top left, top right, bottom right, bottom left (clockwise on screen from the top left one)."""
+    pts = np.asarray(pts, np.float64)
+    c = pts.mean(axis=0)
+    pts = pts[np.argsort(np.arctan2(pts[:, 1] - c[1], pts[:, 0] - c[0]))]  # y points down: rising angle is clockwise
+    return np.roll(pts, -int(np.argmin(pts.sum(axis=1))), axis=0)
+
+
+def _sides(q):
+    return [float(np.hypot(*(q[(i + 1) % 4] - q[i]))) for i in range(4)]
+
+
+def aspect_from_quad(quad, w, h):
+    """Width / height of the rectangle the quadrilateral shows (top left, top right, bottom right, bottom left).
+
+    Zhang & He, "Whiteboard scanning and image enhancement" (Digital Signal Processing 17, 2007; MSR-TR-2003-39):
+    with the principal point in the picture's middle the focal length follows from the quadrilateral, then the ratio.
+    Falls back to the mean of opposite sides when both pairs of sides are near parallel or the focal length is not real
+    or too short; when only one pair is near parallel, a focal length of 0.7 diagonals is assumed."""
+    q = np.asarray(quad, np.float64)
+    top, right, bottom, left = _sides(q)
+    fallback = (top + bottom) / (left + right)
+    diag = math.hypot(w, h)
+    # the paper's m1..m4 = top left, top right, bottom left, bottom right; centred and scaled to the diagonal
+    m1, m2, m4, m3 = (np.append((p - (w / 2, h / 2)) / diag, 1.0) for p in q)
+    k2 = np.cross(m1, m4) @ m3 / (np.cross(m2, m4) @ m3)
+    k3 = np.cross(m1, m4) @ m2 / (np.cross(m3, m4) @ m2)
+    n2, n3 = k2 * m2 - m1, k3 * m3 - m1
+    # near-parallel pairs measured relative to the side's direction: on noisy corners f² would be noise / noise
+    flat2, flat3 = (abs(n[2]) < PARALLEL * math.hypot(n[0], n[1]) for n in (n2, n3))
+    if flat2 and flat3:  # seen from straight above: the sides are as long as they look
+        return fallback
+    if flat2 or flat3:  # only one pair converges (tilted straight back): f can not be found, a usual phone lens is taken
+        f2 = ASSUMED_FOCAL ** 2
+    else:
+        f2 = -(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2])
+        if not np.isfinite(f2) or f2 < MIN_FOCAL ** 2:
+            return fallback
+    r2 = (n2[0] ** 2 + n2[1] ** 2 + f2 * n2[2] ** 2) / (n3[0] ** 2 + n3[1] ** 2 + f2 * n3[2] ** 2)
+    return float(math.sqrt(r2))
+
+
+def check_quad(img, q):
+    """The four corners must be in order (clockwise on screen), convex and cover 1 % of the picture."""
+    q = np.asarray(q, np.float64)
+    h, w = img.shape[:2]
+    if q.shape != (4, 2) or not np.isfinite(q).all():
+        raise ValueError("the four corners do not make a frame")
+    e = np.roll(q, -1, axis=0) - q
+    turns = e[:, 0] * np.roll(e, -1, axis=0)[:, 1] - e[:, 1] * np.roll(e, -1, axis=0)[:, 0]
+    area = cv2.contourArea(np.float32(q))
+    if not (turns > 0).all() or area < MIN_DRAWN_QUAD * w * h:
+        raise ValueError("the four corners do not make a frame")
+    if max(_sides(q)) > 2 * math.hypot(w, h):
+        raise ValueError("a frame is larger than the scan")
+    return q
+
+
+def quad_size(q, aspect, w, h):
+    """Width and height of the rectified picture: the long side as long as the quad's longest, the other by the ratio."""
+    if aspect == "found":
+        r = aspect_from_quad(q, w, h)
+    elif aspect in PAPER:
+        top, right, bottom, left = _sides(q)
+        r = PAPER[aspect] if left + right >= top + bottom else 1 / PAPER[aspect]
+    else:
+        raise ValueError(f"unknown aspect {aspect}")
+    long = max(_sides(q))
+    return (max(1, round(long)), max(1, round(long / r))) if r >= 1 else (max(1, round(long * r)), max(1, round(long)))
+
+
+def cut_quad(img, p):
+    """One photographed page or picture rectified with one homography, then turned by its quarter turns."""
+    q = check_quad(img, p["quad"])
+    w, h = quad_size(q, p.get("aspect", "found"), img.shape[1], img.shape[0])
+    m = cv2.getPerspectiveTransform(np.float32(q), np.float32([[0, 0], [w, 0], [w, h], [0, h]]))
+    out = cv2.warpPerspective(img, m, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    return np.ascontiguousarray(np.rot90(out, -(p.get("turn", 0) // 90)))
+
+
+def find_quads(img):
+    """Photographed pages as frames with a quadrilateral, the largest first: convex, at least a fifth of the picture,
+    differing from the table along the picture's edge; [] when there is none."""
+    colour_ = _eight_bit_colour(img)
+    h, w = colour_.shape[:2]
+    scale = min(1.0, WORK_SIZE / max(h, w))
+    small = cv2.resize(colour_, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA) if scale < 1 else colour_
+    mask = _photo_mask(small)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    found = []
+    for c in contours:
+        hull = cv2.convexHull(c)
+        if cv2.contourArea(hull) < MIN_QUAD * small.shape[0] * small.shape[1]:
+            continue
+        approx = cv2.approxPolyDP(hull, 0.02 * cv2.arcLength(hull, True), True)
+        if len(approx) != 4:
+            continue
+        q = _ordered(approx.reshape(4, 2) / scale)
+        qw, qh = quad_size(q, "found", w, h)
+        cx, cy = q.mean(axis=0)
+        found.append({"cx": float(cx), "cy": float(cy), "w": float(qw), "h": float(qh), "angle": 0.0, "turn": 0,
+                      "quad": q.tolist(), "aspect": "found", "_area": cv2.contourArea(np.float32(q))})
+    found.sort(key=lambda f: -f["_area"])
+    return [{k: v for k, v in f.items() if k != "_area"} for f in found]
+
+
+def find_quads_main(argv):
+    """main.py find_quads <picture>: one line __quads__ {"size": [w, h], "photos": [...]} or __error__."""
+    try:
+        img = _upright(argv[0])
+        photos = [{k: (round(v, 2) if isinstance(v, float) else [[round(x, 2), round(y, 2)] for x, y in v] if k == "quad" else v)
+                   for k, v in p.items()} for p in find_quads(img)]
+        print("__quads__ " + json.dumps({"size": [img.shape[1], img.shape[0]], "photos": photos}), flush=True)
+        return 0
+    except Exception as e:
+        print("__error__ " + json.dumps({"error": str(e)}), flush=True)
+        return 1
+
+
 def _corners(p):
     """Top left, top right and bottom left of the turned rectangle in the scan's pixels."""
     a = math.radians(p["angle"])
@@ -260,17 +400,22 @@ def _scan_info(path):
 
 def cut_photos(scan, photos, out_dir, word, report=None):
     """Every photo of the scan cut out into out_dir as "<scan> – <word> <n>.png"; the files written."""
-    img = load(scan)
+    # each kind of frame reads the picture its own way, once; HEIC (cv2 reads none) only as the upright sRGB picture
+    heic = scan.lower().endswith((".heic", ".heif"))
+    upright = _upright(scan) if heic or any("quad" in p for p in photos) else None
+    img = upright if heic else load(scan) if not photos or any("quad" not in p for p in photos) else None
     dpi, icc = _scan_info(scan)
     os.makedirs(out_dir, exist_ok=True)
     stem = os.path.splitext(os.path.basename(scan))[0]
     files = []
     for i, p in enumerate(photos, 1):
-        photo = cut(img, p)
+        quad = "quad" in p
+        photo = cut_quad(upright, p) if quad else cut(img, p)
         while True:
             path = unique_path(out_dir, f"{stem} \u2013 {word} {i}")
             try:
-                write_png(path, photo, dpi, icc)
+                # a rectified photo (and anything cut from a HEIC) is sRGB now and has no DPI of its own
+                write_png(path, photo, *((None, None) if quad or heic else (dpi, icc)))
                 break
             except FileExistsError:  # taken in the meantime by another export
                 continue

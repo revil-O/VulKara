@@ -25,6 +25,7 @@ import { cleanError } from '../stores/runtimes'
 import { t } from '../i18n'
 import type { PhotoTool, QueuedJob, RecommendedTool, Selected } from '@shared/api'
 import { nextRequest, type Click } from '../util/mask_ops'
+import { alphaToMask, edgeChoices, geometryFields, type Edges } from '../util/enhance_geometry'
 import type { Job } from '@shared/types'
 
 const queue = useQueueStore()
@@ -45,6 +46,11 @@ const factor = ref(4)
 // fine-tuning: another weights file of the tool (Denoise: natural or sharp), the JPEG quality to clean for (0 = auto)
 const variant = ref('default')
 const quality = ref(0)
+// the built-in perspective tools: what happens with the empty corners, and the correction (automatic or by hand)
+const edges = ref<Edges>('crop')
+const auto = ref(true)
+const angle = ref(0)
+const amount = ref(0)
 // only the exact catalog entry (an older install under another id may work differently, e.g. ONNX)
 const options = computed(() => recommended.value.find((r) => r.id === tool.value?.recommended))
 const chosenVariant = computed(() => options.value?.variants?.find((v) => v.id === variant.value))
@@ -209,14 +215,19 @@ async function run(out: 'cutout' | 'mask' = output.value): Promise<void> {
 }
 
 /** The job of one picture with the page's settings (also each picture of a batch). */
-function jobFor(tl: PhotoTool, path: string, sz: [number, number] | undefined, out: 'cutout' | 'mask', mask?: string): Omit<Job, 'id'> {
+function jobFor(tl: PhotoTool, path: string, sz: [number, number] | undefined, out: 'cutout' | 'mask', mask?: string, inBatch = false): Omit<Job, 'id'> {
   const to = targetOf(sz)
+  const f = geometryFields(tl.task)
   return {
     page: 'enhance', prompt: '', modelId: '', modelDir: '', width: to?.[0] ?? 0, height: to?.[1] ?? 0, seed: 0,
     // the label in English, as every label a job keeps (labels.ts shows it in the app's language)
     inputImage: path, label: englishToolName(catalogOf(tl)?.id) ?? fullName(tl),
     photoTool: { folder: tl.folder, strength: strength.value / 100, factor: tl.scale > 1 ? factor.value : undefined,
-      variant: variant.value !== 'default' ? variant.value : undefined, quality: options.value?.quality && quality.value ? quality.value : undefined, output: out, mask },
+      variant: variant.value !== 'default' ? variant.value : undefined, quality: options.value?.quality && quality.value ? quality.value : undefined, output: out, mask,
+      // by hand: only the value the tool has, and auto off; in a batch the corners are never left transparent (cropped)
+      ...(f.edges ? { edges: inBatch && edges.value === 'open' ? 'crop' as const : edges.value } : {}),
+      ...(f.edges && !auto.value && (f.angle || f.amount) ? { auto: false, ...(f.angle ? { angle: Number(angle.value) || 0 } : { amount: Number(amount.value) || 0 }) } : {}),
+      ...(inBatch ? { batch: true } : {}) },
   }
 }
 
@@ -224,7 +235,7 @@ function jobFor(tl: PhotoTool, path: string, sz: [number, number] | undefined, o
 const batch = ref<string[]>([])
 const remote = isRemote()
 const batchBlocked = computed(() => !tool.value ? t('edit.enhance.chooseTool') : tool.value.kind === 'segment' ? t('edit.batch.notSelect') : undefined)
-const makeJob = (path: string, sz: [number, number]): Omit<Job, 'id'> => jobFor(tool.value!, path, sz, output.value)
+const makeJob = (path: string, sz: [number, number]): Omit<Job, 'id'> => jobFor(tool.value!, path, sz, output.value, undefined, true)
 
 // a click on the picture: left = belongs to it, with ⌥ = does not
 async function click(event: MouseEvent): Promise<void> {
@@ -273,6 +284,41 @@ async function select(c: Click): Promise<void> {
 
 function undoClick(): void {
   rows.value = rows.value.slice(0, -1)
+}
+
+// the last result with transparent corners (Edges: Transparent) can go to Inpaint, the corners as its mask
+const geometry = computed(() => geometryFields(tool.value?.task ?? ''))
+const edgeLabel = { fill: () => t('edit.enhance.edgeFill'), crop: () => t('edit.enhance.edgeCrop'), open: () => t('edit.enhance.edgeOpen') }
+const openResult = computed(() => {
+  const last = jobs.value[0]
+  return last?.state === 'done' && last.job.photoTool?.edges === 'open' ? queue.shown(last)[0] : undefined
+})
+async function fillEdges(): Promise<void> {
+  const file = openResult.value
+  if (!file) return
+  try {
+    const img = new Image()
+    img.crossOrigin = 'anonymous' // vk-file:// is another origin: without it the canvas is tainted and cannot be read
+    img.src = window.vk.files.url(file)
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    ;[canvas.width, canvas.height] = [img.naturalWidth, img.naturalHeight]
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    const mask = alphaToMask(data.data)
+    if (!mask.some((v, i) => i % 4 === 0 && v === 255)) {
+      error.value = t('edit.enhance.noEmptyEdges')
+      return
+    }
+    data.data.set(mask)
+    ctx.putImageData(data, 0, 0)
+    const maskImage = await window.vk.files.writeImage(canvas.toDataURL('image/png'))
+    handoff.send('inpaint', { inputImage: file, maskImage })
+    void router.push({ path: '/inpaint', query: { t: Date.now() } })
+  } catch (err) {
+    error.value = cleanError(err)
+  }
 }
 
 function toInpaint(): void {
@@ -327,6 +373,7 @@ function open(q: QueuedJob, file: string): void {
         <span v-else-if="size && result" class="dim">{{ t('edit.becomes', { size: `${size[0]} × ${size[1]}`, result }) }}</span>
         <span v-else />
         <div class="actions">
+          <button v-if="openResult" class="btn" @click="fillEdges"><Paintbrush :size="14" /> {{ t('edit.enhance.fillEdges') }} <HintBadge above :text="t('edit.enhance.fillEdgesHint')" /></button>
           <template v-if="tool?.kind === 'segment'">
             <button class="btn" :disabled="!points.length" @click="undoClick"><Eraser :size="14" /> {{ t('edit.enhance.undoClick') }}</button>
             <button class="btn" :disabled="!selection" @click="toInpaint"><Paintbrush :size="14" /> {{ t('edit.enhance.toInpaint') }}</button>
@@ -377,7 +424,24 @@ function open(q: QueuedJob, file: string): void {
           </div>
           <input v-model.number="quality" type="range" min="0" max="95" step="5" :aria-label="t('edit.enhance.jpegQualityLabel')" />
         </div>
-        <div v-if="tool?.kind === 'image'" class="field">
+        <template v-if="tool && geometry.edges">
+          <div class="field">
+            <span class="title">{{ t('edit.enhance.edges') }} <HintBadge start :text="t('edit.enhance.edgesHint')" /></span>
+            <div class="presets wide">
+              <button v-for="e in edgeChoices(batch.length > 0)" :key="e" class="preset" :class="{ on: edges === e }" @click="edges = e">{{ edgeLabel[e]() }}</button>
+            </div>
+          </div>
+          <div v-if="geometry.angle || geometry.amount" class="field">
+            <label class="title"><input v-model="auto" type="checkbox" /> {{ t('edit.enhance.automatic') }} <HintBadge start :text="t('edit.enhance.automaticHint')" /></label>
+            <template v-if="!auto">
+              <span v-if="geometry.angle">{{ t('edit.enhance.angle', { angle }) }}</span>
+              <input v-if="geometry.angle" v-model.number="angle" :aria-label="t('edit.enhance.angle', { angle })" type="number" min="-15" max="15" step="0.1" />
+              <span v-if="geometry.amount">{{ t('edit.enhance.amount', { amount }) }}</span>
+              <input v-if="geometry.amount" v-model.number="amount" :aria-label="t('edit.enhance.amount', { amount })" type="range" min="-100" max="100" step="1" />
+            </template>
+          </div>
+        </template>
+        <div v-if="tool?.kind === 'image' && !geometry.angle && !geometry.amount" class="field">
           <span class="title">{{ t('edit.enhance.strength', { strength }) }} <HintBadge start :text="tool.task === 'upright' ? t('edit.enhance.uprightStrengthHint') : t('edit.enhance.strengthHint')" /></span>
           <input v-model.number="strength" type="range" min="10" max="100" step="5" />
         </div>

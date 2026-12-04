@@ -50,6 +50,14 @@ IMAGES_DIR = paths.images_dir()
 PREVIEWS = ".previews"
 
 
+def _tool_report(p):
+    """Photo tools report a fraction (progress) or a text (status)."""
+    if isinstance(p, str):
+        protocol.status(p)
+    else:
+        protocol.progress(round(p, 1))
+
+
 def _face_points(given, box, scale):
     """The faces the user placed (landmarks in the photo's pixels) for the picture being restored: moved into the
     preview's part and scaled to the result's size; those outside the part are left out. None: find them."""
@@ -1810,8 +1818,7 @@ class DiffusersEngine:
         protocol.progress(-1)
         t0 = time.time()
         stop = (lambda: self.reader.stop_requested()) if self.reader is not None else None
-        path = photo_tools.apply(d, self.images_dir, report=lambda p: protocol.progress(round(p, 1)), stop=stop,
-                                 note=protocol.note)
+        path = photo_tools.apply(d, self.images_dir, report=_tool_report, stop=stop, note=protocol.note)
         if path is None:
             raise StopRequested()
         protocol.log("[photo tool] done in %.1fs" % (time.time() - t0))

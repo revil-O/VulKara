@@ -206,12 +206,13 @@ def square(x, y, bw, bh, w, h):
     return (x0, y0, min(w, x0 + side), min(h, y0 + side))
 
 
-def fill(img, m, report=None):
-    """Fills the damage m (0/1 at the photo's size) with LaMa, area by area; outside the damage nothing changes."""
+def fill(img, m, report=None, boxes=None):
+    """Fills the damage m (0/1 at the photo's size) with LaMa, area by area (the given square boxes, else around each
+    mark); outside the damage nothing changes."""
     session = _lama_session(report)
     names = [i.name for i in session.get_inputs()]
     out = to_array(img).copy()
-    for x0, y0, x1, y1 in _boxes(m, max(24, int(min(m.shape) * 0.06))):
+    for x0, y0, x1, y1 in boxes or _boxes(m, max(24, int(min(m.shape) * 0.06))):
         crop, cm = out[y0:y1, x0:x1], m[y0:y1, x0:x1]
         if not cm.any():
             continue

@@ -36,3 +36,12 @@ def test_the_bf16_check_is_measured_once_per_chip(monkeypatch, tmp_path):
     monkeypatch.setattr(engine, "_chip", lambda: "")
     (tmp_path / "bf16_check.json").unlink()
     assert not engine.bf16_is_slow("mps") and not (tmp_path / "bf16_check.json").exists()
+
+
+def test_tool_report_sends_text_as_status_and_numbers_as_progress(monkeypatch):
+    got = []
+    monkeypatch.setattr(engine.protocol, "progress", lambda v: got.append(("progress", v)))
+    monkeypatch.setattr(engine.protocol, "status", lambda m: got.append(("status", m)))
+    engine._tool_report("Looking for straight lines")
+    engine._tool_report(0.54)
+    assert got == [("status", "Looking for straight lines"), ("progress", 0.5)]

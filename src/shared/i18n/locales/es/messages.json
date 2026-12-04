@@ -511,7 +511,19 @@
    "checking": "Comprobando {title}…",
    "fileTypes": ".pth, .safetensors o .onnx",
    "fileTypesHint": "Modelos de fotos propios. Los pesos de PyTorch se ejecutan en la GPU: spandrel debe conocer la arquitectura (ESRGAN, SwinIR, HAT, DAT, NAFNet, SCUNet, FBCNN, SPAN, OmniSR y otras), imagen en color de entrada, imagen en color de salida, ampliando 1, 2, 3, 4 u 8 veces; los archivos .pth se leen sin ejecutar código. Los modelos ONNX se ejecutan en la CPU y se comprueban antes: una entrada de 1 × 3 × alto × ancho, una imagen o máscara de salida, valores 0–1 o 0–255; los modelos con operadores propios se rechazan. Usa solo modelos cuya licencia lo permita.",
-   "uprightStrengthHint": "Cuánto se enderezan las verticales: 100 % las deja del todo verticales, menos deja algo de inclinación, que suele verse más natural (70–90 %)."
+   "uprightStrengthHint": "Cuánto se enderezan las verticales: 100 % las deja del todo verticales, menos deja algo de inclinación, que suele verse más natural (70–90 %).",
+   "edges": "Bordes",
+   "edgesHint": "Al enderezar quedan esquinas vacías. Recortar (predeterminado): se cortan (la imagen se hace más pequeña), Rellenar: se rellenan con la imagen, Transparente: se dejan vacías para rellenarlas con un modelo de imagen.",
+   "edgeFill": "Rellenar",
+   "edgeCrop": "Recortar",
+   "edgeOpen": "Transparente",
+   "automatic": "Automático",
+   "automaticHint": "La herramienta mide la corrección ella misma; desactívalo para ajustarla a mano.",
+   "angle": "Ángulo {angle}°",
+   "amount": "Intensidad {amount}",
+   "fillEdges": "Rellenar bordes con un modelo de imagen",
+   "fillEdgesHint": "Abre Inpaint con las esquinas vacías como máscara, para que un modelo de imagen pinte lo que falta.",
+   "noEmptyEdges": "Este resultado no tiene esquinas vacías que rellenar."
   },
   "upscale": {
    "title": "Ampliar",
@@ -1382,6 +1394,7 @@
    "infos": "Info",
    "factFamily": "Familia {name}",
    "factLicence": "Licencia {name}",
+   "licenceOther": "licencia propia (ver la página del modelo)",
    "sources": {
     "one": "{n} fuente",
     "other": "{n} fuentes"
@@ -2306,6 +2319,16 @@
     "name": "Líneas convergentes",
     "summary": "Verticales convergentes enderezadas",
     "description": "Los edificios fotografiados desde abajo o desde arriba se inclinan hacia dentro. La herramienta encuentra los bordes verticales de la foto y los endereza, sin modelo; las esquinas que quedan vacías se recortan. La intensidad fija cuánto: 70–90 % suele verse más natural que 100 %. Una foto sin líneas verticales claras queda igual."
+   },
+   "level": {
+    "name": "Horizonte",
+    "summary": "Foto torcida enderezada",
+    "description": "Un horizonte torcido o una inclinación hace que una foto parezca descuidada. Horizonte encuentra la línea horizontal de la foto (horizonte, orilla, edificios) y endereza la imagen, sin modelo; o ajustas el ángulo a mano. Las esquinas que quedan vacías se rellenan, se recortan o se dejan transparentes. Una foto sin líneas claras se queda como está."
+   },
+   "lens": {
+    "name": "Distorsión del objetivo",
+    "summary": "Distorsión de barril y de cojín eliminada",
+    "description": "Los objetivos gran angular curvan las líneas rectas hacia fuera (barril) y algunos zoom hacia dentro (cojín). Distorsión del objetivo mide cuánto a partir de las líneas rectas largas de la foto y la corrige, sin modelo; o ajustas la intensidad a mano. Las esquinas que quedan vacías se rellenan, se recortan o se dejan transparentes. Una foto sin líneas rectas largas se queda como está."
    }
   },
   "subject": {
@@ -2366,7 +2389,8 @@
   "scans": {
    "needsDiffusers": "Las fotos de un escaneo se detectan con el runtime Diffusers: instálalo en Ajustes → Runtimes",
    "restored": "restaurada",
-   "badFrames": "Un marco de este escaneo no es un rectángulo que VulKara pueda recortar; dibújalo de nuevo"
+   "badFrames": "Un marco de este escaneo no es un rectángulo que VulKara pueda recortar; dibújalo de nuevo",
+   "heicFailed": "{name}: No se pudo preparar la foto HEIC ({reason}). Inténtalo de nuevo cuando Revelar ya no esté exportando."
   }
  },
  "engine": {
@@ -2455,11 +2479,19 @@
   "ltxEncoding": "Leyendo el prompt (Gemma 3 12B)",
   "ltxMaking": "Creando el vídeo (LTX-2.3, {width} × {height}, {frames} fotogramas)",
   "ltxDecoding": "Decodificando el vídeo",
-  "ltxDecodingSound": "Decodificando el vídeo y el sonido"
+  "ltxDecodingSound": "Decodificando el vídeo y el sonido",
+  "uprightNone": "La foto se dejó como está: no tiene verticales convergentes claras, o enderezarlas habría recortado demasiado.",
+  "levelNone": "La foto se dejó como está: no tiene un horizonte claro ni verticales para enderezarla.",
+  "levelAlready": "La foto se dejó como está: ya está recta.",
+  "levelDone": "Horizonte enderezado {angle}°.",
+  "lensNone": "La foto se dejó como está: no tiene líneas rectas largas con las que medir la distorsión; ajusta la intensidad a mano.",
+  "lensDone": "Distorsión del objetivo corregida (intensidad {n}).",
+  "edgesTooMuch": "Bordes recortados: demasiada superficie vacía para rellenar",
+  "edgesNoModel": "Bordes recortados: el modelo de relleno no está disponible ({reason})"
  },
  "scans": {
   "title": "Escaneos",
-  "subtitle": "Fotos recortadas de escaneos de escáner plano: sin borde, enderezadas, un archivo cada una",
+  "subtitle": "Fotos recortadas de escaneos de escáner plano e imágenes fotografiadas: enderezadas, un archivo cada una",
   "empty": "Arrastra escaneos aquí (PNG o JPEG) o elige archivos o una carpeta entera. Varias fotos en un escaneo se separan.",
   "load": "Cargar escaneos …",
   "more": "Añadir escaneos",
@@ -2473,6 +2505,18 @@
   },
   "exported": "exportado",
   "newFrame": "Nuevo marco",
+  "loadPhotographed": "Fotografiado …",
+  "toRect": "Editar como rectángulo",
+  "toQuad": "Editar como cuadrilátero (para imágenes fotografiadas en ángulo)",
+  "aspect": "Proporción",
+  "aspects": {
+   "found": "Como se encontró",
+   "a4": "A4",
+   "a5": "A5",
+   "letter": "Carta",
+   "10x15": "10 × 15",
+   "square": "Cuadrado"
+  },
   "drawHint": "Arrastra sobre el escaneo para dibujar un marco alrededor de una foto",
   "editHint": "Arrastra un marco para moverlo, sus esquinas y bordes para cambiar el tamaño, el tirador redondo de arriba para enderezarlo",
   "photo": "Foto {n}",

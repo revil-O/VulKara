@@ -135,6 +135,7 @@ export default {
     infos: 'Info',
     factFamily: 'Family {name}',
     factLicence: 'Licence {name}',
+    licenceOther: 'own licence (see the model page)',
     sources: {
       one: '{n} source',
       other: '{n} sources',

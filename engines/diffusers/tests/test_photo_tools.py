@@ -479,3 +479,27 @@ def test_apple_vision_cuts_out_with_the_apps_helper_and_says_when_it_finds_nothi
         photo_tools.apply(job, tmp_path)
     with pytest.raises(ValueError, match="no variant"):
         photo_tools.apply(dict(job, photo_tool=dict(job["photo_tool"], variant="gone")), tmp_path)
+
+
+def _facade_file(tmp_path):
+    import test_upright
+    path = tmp_path / "house.png"
+    Image.fromarray(test_upright.seen_from_below(test_upright.facade())).save(path)
+    return str(path)
+
+
+def test_builtin_open_saves_rgba(tmp_path):
+    job = {"photo_tool": {"folder": "builtin:upright", "edges": "open"}, "input_image": _facade_file(tmp_path)}
+    assert Image.open(photo_tools.apply(job, str(tmp_path))).mode == "RGBA"
+
+
+def test_open_in_a_batch_job_crops(tmp_path):
+    job = {"photo_tool": {"folder": "builtin:upright", "edges": "open", "batch": True}, "input_image": _facade_file(tmp_path)}
+    with Image.open(photo_tools.apply(job, str(tmp_path))) as out:
+        assert out.mode == "RGB" and out.size[0] < 1200
+
+
+def test_builtin_tools_crop_by_default(tmp_path):
+    job = {"photo_tool": {"folder": "builtin:upright"}, "input_image": _facade_file(tmp_path)}
+    with Image.open(photo_tools.apply(job, str(tmp_path))) as out:
+        assert out.size[0] < 1200 and out.size[1] < 900

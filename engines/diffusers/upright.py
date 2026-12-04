@@ -12,6 +12,9 @@ import math
 import cv2
 import numpy as np
 
+import edges as edges_mod
+from edges import inner_box
+
 TOOL_ID = "builtin:upright"
 MANIFEST = {"name": "Upright", "task": "upright", "kind": "image"}
 
@@ -29,19 +32,25 @@ MIN_KEPT = 0.5  # a result keeping less of the photo's area is not given
 MAX_SEGMENTS = 300  # the longest segments carry the estimate; more only cost time on busy photos (trees, grass)
 
 
-def _segments(rgb):
-    """Nearly vertical line segments [(x1, y1, x2, y2)] in the photo's pixels, longest first."""
+def edge_map(rgb):
+    """The Canny edges of a copy at most WORK_SIZE across, and that copy's scale."""
     h, w = rgb.shape[:2]
     scale = min(1.0, WORK_SIZE / max(h, w))
     grey = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     if scale < 1:
         grey = cv2.resize(grey, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
-    edges = cv2.Canny(grey, 50, 150)
-    found = cv2.HoughLinesP(edges, 1, np.pi / 180, 40, minLineLength=max(20, int(min(grey.shape) * 0.05)), maxLineGap=8)
+    return cv2.Canny(grey, 50, 150), scale
+
+
+def segments(rgb, max_lean=MAX_LEAN):
+    """Line segments [(x1, y1, x2, y2)] leaning at most max_lean degrees from vertical, in the photo's pixels, longest
+    first (also used by level.py)."""
+    edges, scale = edge_map(rgb)
+    found = cv2.HoughLinesP(edges, 1, np.pi / 180, 40, minLineLength=max(20, int(min(edges.shape) * 0.05)), maxLineGap=8)
     out = []
     for x1, y1, x2, y2 in (found.reshape(-1, 4) if found is not None else []):  # (N, 1, 4) in OpenCV 4, (N, 4) in 5
         lean = (math.degrees(math.atan2(x2 - x1, y2 - y1)) + 90) % 180 - 90
-        if abs(lean) <= MAX_LEAN:
+        if abs(lean) <= max_lean:
             out.append(np.array([x1, y1, x2, y2], np.float64) / scale)
     return sorted(out, key=lambda s: -math.hypot(s[2] - s[0], s[3] - s[1]))[:MAX_SEGMENTS]
 
@@ -97,41 +106,13 @@ def _through(v, x, y, at_y):
     return x + dx * (at_y - y) / dy
 
 
-def _inner_box(valid):
-    """The largest upright rectangle (x0, y0, x1, y1) inside the valid area, searched on a coarse grid."""
-    h, w = valid.shape
-    k = max(1, max(h, w) // 300)
-    small = valid[::k, ::k]
-    rows = []
-    for r in small:
-        xs = np.flatnonzero(r)
-        rows.append((xs[0], xs[-1]) if len(xs) and xs[-1] - xs[0] + 1 == len(xs) else (None, None))
-    best, box = 0, (0, 0, w, h)
-    n = len(rows)
-    for top in range(n):
-        if rows[top][0] is None:
-            continue
-        left, right = rows[top]
-        for bottom in range(top, n):
-            if rows[bottom][0] is None:
-                break
-            left, right = max(left, rows[bottom][0]), min(right, rows[bottom][1])
-            if right <= left:
-                break
-            area = (right - left + 1) * (bottom - top + 1)
-            if area > best:
-                best, box = area, (left * k, top * k, (right + 1) * k, (bottom + 1) * k)
-    # one pixel in from each side: the edge rows of the grid may still touch the empty corner
-    x0, y0, x1, y1 = box
-    return x0 + k, y0 + k, min(w, x1) - k, min(h, y1) - k
-
-
-def straighten(rgb, strength=1.0, stop=None):
+def straighten(rgb, strength=1.0, stop=None, edges="crop", report=None, note=None):
     """The photo with its verticals straightened by the strength (0..1); and whether clear verticals were found. Without
-    them, or at strength 0, the photo comes back as it is. (None, False) when stop() asks to end."""
+    them, or at strength 0, the photo comes back as it is. (None, False) when stop() asks to end.
+    edges: "crop" (default, also for any other value) cuts the empty corners off; "fill" and "open" keep the size (see
+    edges.finish)."""
     strength = max(0.0, min(1.0, float(strength)))
-    segments = _segments(rgb)
-    v, agreeing = vanishing_point(segments)
+    v, agreeing = vanishing_point(segments(rgb))
     if v is None or len(agreeing) < MIN_LINES:
         return rgb, False
     h, w = rgb.shape[:2]
@@ -162,13 +143,20 @@ def straighten(rgb, strength=1.0, stop=None):
     size = (int(x_max - x_min), int(y_max - y_min))
     if size[0] * size[1] > 4 * w * h:
         return rgb, True  # a degenerate estimate: leave the photo as it is rather than distort it
+    if edges in ("fill", "open"):  # the photo's own size: no shift, the empty corners are dealt with by edges.finish
+        valid = cv2.warpPerspective(np.full((h, w), 255, np.uint8), m, (w, h), flags=cv2.INTER_NEAREST) > 0
+        bx0, by0, bx1, by1 = inner_box(valid)  # what a crop (also finish's fallback) would keep
+        if bx1 <= bx0 or by1 <= by0 or (bx1 - bx0) * (by1 - by0) < MIN_KEPT * w * h:
+            return rgb, False
+        warped = cv2.warpPerspective(rgb, m, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        return edges_mod.finish(np.ascontiguousarray(warped), valid, edges, report, note), True
     # where the corrected photo has no empty corners, found on a coarse copy (a few hundred pixels across) ...
     k = max(1.0, max(size) / 400)
     coarse = np.diag([1 / k, 1 / k, 1.0])
     small_src = (max(1, round(w / k)), max(1, round(h / k)))
     valid = cv2.warpPerspective(np.full(small_src[::-1], 255, np.uint8), coarse @ shift @ m @ np.linalg.inv(coarse),
                                 (max(1, math.ceil(size[0] / k)), max(1, math.ceil(size[1] / k))), flags=cv2.INTER_NEAREST) > 0
-    bx0, by0, bx1, by1 = _inner_box(valid)
+    bx0, by0, bx1, by1 = inner_box(valid)
     x0, y0 = math.ceil(bx0 * k), math.ceil(by0 * k)
     x1, y1 = min(size[0], math.floor(bx1 * k)), min(size[1], math.floor(by1 * k))
     if x1 <= x0 or y1 <= y0 or (x1 - x0) * (y1 - y0) < MIN_KEPT * w * h:

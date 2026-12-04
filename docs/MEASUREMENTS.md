@@ -3664,3 +3664,65 @@ IPv4 first, same addresses).
 Conclusion: the time is lost in the Python requests before the transfer (each AAAA address waits for its timeout), not in
 the Xet transfer; IPv4 first alone removes it, Xet stays on. Open: very large files over Xet on such a route (only a
 9.8 MB file measured), and the run-to-run spread (one run per row).
+
+## 7di. Model radar: how far the Hugging Face lists reach (2026-12-02, Mac mini M4 16 GB)
+
+Question: The radar runs once a week. Does its Hugging Face list "new" (every text-to-image upload, sorted by
+creation date) reach back a full week?
+
+The public HF API, 2026-12-02 about 20:25, 5 pages × 50 entries each:
+
+| List | Reaches back to | LoRAs among the 250 |
+|---|---|---|
+| `pipeline_tag=text-to-image` (the list until 0.11.6) | 2026-11-28 22:39 (about 4 days) | 156 (62 %) |
+| … plus `filter=diffusers` | 2026-11-24 07:26 | 186 |
+| … plus `filter=gguf` | 2026-10-10 21:19 | 22 |
+
+The API has no filter that leaves LoRAs out, and `library=` was ignored (the same answer as without it).
+
+Change (0.11.8): the list "new" reads up to 10 pages, about 8 days at this rate. A second list, new GGUF uploads,
+reads 5 pages; it has few LoRAs, so it reaches back weeks.
+
+The same week was then measured with one live radar run (`radar.run`, since = now − 7 days, IPv4 first like the
+engine, ~/vk_test/radar_cov.sh, 2026-12-02 21:58):
+
+| Setting | Entries | of them Hugging Face | of them GGUF | Stages |
+|---|---|---|---|---|
+| before (5 pages, no GGUF list) | 53 | 29 | 1 | D 6, guess 38, unknown 9 |
+| after (10 pages + GGUF list) | 60 | 36 | 3 | D 6, guess 41, unknown 13 |
+
+The radar itself leaves LoRAs out, so the gain is 7 models a week. The first attempt of this measurement ran without
+IPv4 first and stood still on the Mini's black-holed IPv6 route; the radar of the app runs inside the engine, which
+calls `net.install()` (7dh).
+
+## 7dj. Perspective 2: Horizon, lens distortion, edges (0.11.8, 2026-12-04, Mac mini M4 16 GB)
+
+Question: How long do the new Enhance tools take, and what does filling the empty edges cost? Test DMG of commit
+33ccea2, one job per row in the app; the time is the job in the app, the engine already loaded except in the first row
+(its start is in it). The engine process stays loaded; its size grew from 0.4 to 2.1 GB over the run.
+
+| Tool | Picture | Edges | Time |
+|---|---|---|---|
+| Horizon | 12 MP (4256×2832) | Crop | 5.3 s (with the engine start) |
+| Horizon | 24 MP (6000×4000) | Crop | 2.4 s |
+| Horizon | 24 MP | Fill (LaMa) | 45.9 s |
+| Upright | 12 MP | Crop | 1.3 s |
+| Upright | 24 MP | Crop | 2.6 s |
+| Upright | 24 MP | Fill (LaMa) | 6.0 s |
+| Lens distortion (Automatic) | 8 MP (3264×2448) | Crop | 1.3 s |
+| Lens distortion (Automatic) | 24 MP | Crop | 3.2 s |
+| Lens distortion (Automatic) | 24 MP | Fill | 3.5 s |
+
+Fill is slow where the turn leaves long empty wedges (Horizon: 45.9 s against 2.4 s); LaMa works on squares along the
+edge. Lens distortion at 24 MP left hardly any empty area, so Fill cost 0.3 s.
+
+Rectify (Scans, photographed pictures), aspect ratio from the quadrilateral:
+
+- A synthetic photographed print (pinhole camera, f = 0.8 × diagonal, tilted 28°) was found automatically; aspect ratio
+  1.690 against 1.683 (0.4 %).
+- Zhang and He estimate with ±3 px of corner noise: at most 1.2 % off up to 8° tilt, 2.3 % at 20°, 3.6 % at 35°.
+- A pure backward tilt with an assumed focal length of 0.7 × diagonal: −12.8 % (true 0.5 × D) to +9.6 % (1.0 × D). This
+  is why the tip is to pick a paper size for such photos.
+
+Finding on LaMa: the fill is good on sky, but milky on buildings at the picture's edge. Therefore the default of
+*Edges* is Crop (user decision, 2026-12-04). Test photos: Wikimedia Commons (CC BY / BY-SA), only used for testing.

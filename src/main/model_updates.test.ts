@@ -122,6 +122,25 @@ describe('ModelUpdates', () => {
     expect(r.error).toBe('no connection')
     expect(r.checkedAt).toBe(1000)
   })
+  it('a check of one new model keeps the results of the others and the date of the full check', async () => {
+    let t = 1000
+    const urls: string[] = []
+    const { u } = make(async (url) => (urls.push(url), hf(repo('r1'))), undefined, () => t)
+    await u.check([hfModel('/m/a'), hfModel('/m/b')])
+    t = 2000
+    urls.length = 0
+    const r = await u.check([hfModel('/m/c')], { only: true })
+    expect(urls.length).toBe(1)
+    expect(r.items.map((i) => i.asset).sort()).toEqual(['/m/a', '/m/b', '/m/c'])
+    expect(r.checkedAt).toBe(1000)
+  })
+  it('a failed check of one new model shows its error', async () => {
+    let fail = false
+    const { u } = make(async () => { if (fail) throw new Error('offline'); return hf(repo('r1')) })
+    await u.check([hfModel('/m/a')])
+    fail = true
+    expect((await u.check([hfModel('/m/b')], { only: true })).error).toBe('no connection')
+  })
   it('olderThan(24h) false right after a check', async () => {
     let t = 1000
     const { u } = make(async () => hf(repo('r1')), undefined, () => t)

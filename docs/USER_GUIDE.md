@@ -517,12 +517,27 @@ download size, and below a line the licence, its note and the source.
 | Tool | What it does | Runs on | Size · licence |
 | --- | --- | --- | --- |
 | **Upright** | straightens converging verticals of buildings photographed from below or above, without a model; the empty corners are cut off. **Strength** sets how far (70–90 % often looks more natural). A photo without clear verticals, or one taken almost straight up, stays as it is | CPU | built in · VulKara |
+| **Horizon** | turns a tilted photo straight (horizon, shore, buildings), without a model. **Automatic** measures the tilt from the long lines of the photo; switched off, you set the **Angle** by hand (±15°, steps of 0.1°). A photo without a clear horizon or clear verticals stays as it is, and the result says so | CPU | built in · VulKara A hazy horizon (grey sky over grey sea) is often not found: then set the angle by hand. |
+| **Lens distortion** | removes barrel distortion (wide-angle lenses, action cameras) and pincushion distortion, also from JPEG, HEIC and PNG, no RAW needed. **Automatic** measures it from the long straight lines of the photo; switched off, the **Strength** slider (−100 to +100; 0 = nothing, plus = barrel, minus = pincushion) sets it by hand. A photo without long straight lines stays as it is; fisheye photos are not meant for it | CPU | built in · VulKara |
 | **Sharpen (NAFNet)** | removes blur from shaken or slightly out-of-focus photos | CPU | 92 MB · MIT |
 | **Denoise (SCUNet)** | removes the noise of real photos (high ISO, low light) | GPU | 72 MB · Apache-2.0 |
 | **Upscale ×4 (SwinIR)** | enlarges real photos four times and recreates fine detail; a picture over 2048 px on the longer side is made smaller to 2048 first (the result's note says so), so results reach at most 8192 px | GPU | 67 MB · Apache-2.0 |
 | **JPEG cleanup (FBCNN)** | removes the blocks and halos of strong JPEG compression; finds the quality itself | GPU | 288 MB · Apache-2.0 |
 | **Remove background (BiRefNet)** | the main subject on a transparent background, or its mask | CPU | 115 MB · MIT |
 | **Select objects (SAM 2.1)** | click on what to select (⌥-click on what does not belong to it) | CPU | 155 MB · Apache-2.0 |
+
+- **Edges** (Upright, Horizon and Lens distortion): turning or bending a photo leaves empty corners. **Crop** (the
+  default) cuts them away, the photo gets a little smaller. **Fill** lets LaMa, the model of Restore, paint them from
+  the picture; it works up to about 12 % empty area, with more the photo is cropped and the result says so (the same
+  if the model cannot be loaded). LaMa is downloaded once (0.2 GB) when first used. **Transparent** leaves the corners
+  empty (a PNG with transparent corners); the button **Fill edges with an image model** under the result then opens
+  [Inpainting](#6-inpainting) with the picture and the empty corners as the mask. Transparent is offered for one
+  picture, not for a batch. Fill works well on sky and similar areas; for buildings at the edge of the picture the
+  filled area can look milky, there Crop or an image model is the better choice.
+- **Automatic** (Horizon, Lens distortion) works picture by picture, also in a batch; an angle or strength set by hand
+  applies to all pictures. What was measured is in the result's note (for example *Horizon levelled by 2.3°*).
+
+![Enhance: Horizon, Lens distortion and Edges](screenshots/enhance_geometry.jpg)
 
 - **Download** fetches a tool once from its publisher at a fixed, checked version (a Hugging Face commit or a GitHub
   release file with its checksum); all six are free to use, also commercially. The trash icon moves an installed
@@ -670,6 +685,17 @@ arrow in the middle shows which side becomes the top. **×** removes a frame, **
 photo that was missed (a light photo on a white lid can be). A white paper border of old prints is cut off with the
 lid. A photo split into two frames (a light band across it): remove both and draw one; two photos less
 than about a millimetre apart: draw one frame for each.
+
+**Photographed pictures and documents.** A picture on a wall, a poster, a page on the table: **Photographed …**
+(next to **Load scans …**), or a JPEG, PNG or HEIC/HEIF photo of a phone dropped onto the page, is not read as a flatbed
+scan but as a photographed picture. VulKara looks for the page as a quadrilateral and cuts it out as a straight
+rectangle in one step. The frame has **four corners you drag one by one**, and you switch a frame between *rectangle*
+and *quadrilateral* in the app. The **Aspect ratio** sets the shape of the result: *As found* (estimated from the
+quadrilateral itself), *A4*, *A5*, *Letter*, *10 × 15* or *Square*. Tip: if the photo was tilted exactly from front to
+back, the estimate is uncertain; then pick a paper size. The page must stand out from its background and fill at least
+about a fifth of the photo; if it is not found, set the frame by hand.
+
+![Scans: a photographed picture](screenshots/scans_photographed.jpg)
 
 **Export all** saves every photo as a PNG named after its scan, e.g. *Album 3 – Photo 1.png*, into the export folder
 (Settings → Folders → *Export folder*, by default `~/VulKara/scans`; Develop uses the same folder). The numbers follow the photos' places on the scan,
@@ -1159,12 +1185,14 @@ checks the entry in the list. A model you installed is marked *Installed*. Entri
 it last looked. Without a connection the last list stays and the tab says that the last run found no connection. On a
 Mac mini M4 the first run took about 4 seconds and found 59 models.
 
+How far the radar looks back: the Hugging Face list of new models holds every text-to-image upload, LoRAs included (about 60 a day in December 2026), so the radar reads about the last 8 days of it, and new GGUF files (few LoRAs) for several weeks. *Recommended, tested on 24 GB* is green like *measured on 16 GB*, but outlined. When you check a model in the list, an open info window of it shows the result at once.
+
 ### Updates
 
 ![Model updates](screenshots/models_updates.jpg)
 
 **Updates** lists installed models, by the name the app shows for them, that have a newer version where they came from; the tab shows how many and when it last checked. It is on by
-default (Settings → Privacy) and checks once a day a few seconds after the start and after each import, never while
+default (Settings → Privacy) and checks once a day a few seconds after the start and after each import (then only the new model), never while
 pictures are made or something is installed; **Check now** asks at once. The first time you open the tab, a note says
 what is asked and links to the setting.
 

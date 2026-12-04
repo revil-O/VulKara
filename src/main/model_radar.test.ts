@@ -161,6 +161,33 @@ describe('ModelRadar.about', () => {
     await r.about('hf:a/b', f, true, t.v + 31 * DAY)
     expect(urls.length).toBe(2)
   })
+  it('skips Setext headings and prefers prose to a list', async () => {
+    const { r } = await ready([hf])
+    const { f } = fetcher({ text: 'Flora Model\n===========\n\n- fast sampling\n- small files\n\nFeatures\n--------\n\nFlora draws soft watercolour pictures.' })
+    expect(await r.about('hf:a/b', f, true)).toBe('Flora draws soft watercolour pictures.')
+  })
+  it('joins a card that is only a list without bullets', async () => {
+    const { r } = await ready([hf])
+    const { f } = fetcher({ text: '- fast sampling for portraits\n- small files for every Mac' })
+    expect(await r.about('hf:a/b', f, true)).toBe('fast sampling for portraits; small files for every Mac')
+  })
+  it('reads a card with Windows line ends', async () => {
+    const { r } = await ready([hf])
+    const { f } = fetcher({ text: '---\r\nlicense: mit\r\n---\r\nFlora\r\n=====\r\n\r\nFlora draws soft watercolour pictures.' })
+    expect(await r.about('hf:a/b', f, true)).toBe('Flora draws soft watercolour pictures.')
+  })
+  it('skips a link bar of short labels between dots', async () => {
+    const { r } = await ready([hf])
+    const { f } = fetcher({ text: '<p><a href="a">User guide</a> &nbsp;·&nbsp; <a href="b">中文用户指南</a> &nbsp;·&nbsp; <a href="c">ComfyUI</a></p>\n\nMOSS-Image draws pictures from long Chinese and English prompts.' })
+    expect(await r.about('hf:a/b', f, true)).toBe('MOSS-Image draws pictures from long Chinese and English prompts.')
+  })
+  it('asks nothing for a reference that is no repository id', async () => {
+    const odd: RadarEntry = { ...entry('hf:x'), ref: '../..' }
+    const { r } = await ready([odd])
+    const { f, urls } = fetcher({ text: 'Ein kleines Modell.' })
+    expect(await r.about('hf:x', f, true)).toBeUndefined()
+    expect(urls).toEqual([])
+  })
   it('keeps the text over a new run', async () => {
     const { r } = await ready([hf])
     await r.about('hf:a/b', fetcher({ text: 'Ein kurzer Text.' }).f, true)

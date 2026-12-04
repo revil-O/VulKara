@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelUpdateItem, RadarEntry, RadarModel } from '@shared/api'
 import type { Asset } from '@shared/types'
-import { canCheck, canImport, checkable, checkResult, factLine, freeName, importEntry, infoFacts, sourceKind, groupRadar, groupUpdates, isUpdating, radarInstalled, radarKey, radarResult, rowFacts, routeRadarAction, findEntry, settleUpdates, showUpdatesHint, stageBadge } from './model_radar_ui'
+import { canCheck, canImport, checkable, checkResult, factLine, freeName, importEntry, infoFacts, sourceKind, groupRadar, groupUpdates, isUpdating, radarInstalled, radarKey, radarResult, rowFacts, routeRadarAction, findEntry, licenceWord, refreshedModel, settleUpdates, showUpdatesHint, sourceNote, stageBadge } from './model_radar_ui'
 
 const entry = (source: RadarEntry['source'], extra: Partial<RadarEntry> = {}): RadarEntry =>
   ({ id: source + ':x', source, ref: 'a/b', title: 'x', url: 'u', stage: 'unknown', ...extra })
@@ -15,8 +15,10 @@ describe('radar cards', () => {
     for (const s of ['A', 'B', 'C', 'D', 'E', 'guess', 'unknown'] as const) {
       const b = stageBadge(s)
       expect(b.key).toBe(`models.radar.stage.${s}`)
-      expect(['good', 'warn', 'bad', 'dim']).toContain(b.tone)
+      expect(['good', 'tested', 'warn', 'bad', 'dim']).toContain(b.tone)
     }
+    // B (tested on 24 GB) is recommended too, but not the same as A (measured on 16 GB)
+    expect([stageBadge('A').tone, stageBadge('B').tone]).toEqual(['good', 'tested'])
   })
   it('offers the check only for Diffusers repositories on Hugging Face without a curated or checked stage', () => {
     const d = { library: 'diffusers' }
@@ -258,7 +260,25 @@ describe('radar rows and info window actions', () => {
   it('leaves out the licence label when the name already says licence', () => {
     const t = ((k: string, p?: { name?: string }) => (k === 'models.radar.factLicence' ? `Licence ${p?.name}` : k === 'models.radar.sources' ? '1 source' : k)) as never
     expect(factLine(groupRadar([hf('x/Y-Z', { license: 'mit' })])[0], t)).toBe('MIT License · 1 source')
-    expect(factLine(groupRadar([hf('x/Y-Z', { license: 'other' })])[0], t)).toBe('Licence other · 1 source')
+    expect(factLine(groupRadar([hf('x/Y-Z', { license: 'weird' })])[0], t)).toBe('Licence weird · 1 source')
+  })
+  it('words a licence the source only calls "other" or "unknown"', () => {
+    const t = ((k: string, p?: { name?: string }) => (k === 'models.radar.factLicence' ? `Licence ${p?.name}` : k === 'models.radar.licenceOther' ? 'own licence (see the model page)' : k === 'models.radar.sources' ? '1 source' : k)) as never
+    expect(factLine(groupRadar([hf('x/Y-Z', { license: 'other' })])[0], t)).toBe('own licence (see the model page) · 1 source')
+    expect(licenceWord('unknown', t)).toBe('own licence (see the model page)')
+    expect(licenceWord('MIT License', t)).toBe('MIT License')
+  })
+  it('notes for each source where it lies, Comfy-Org files of a recommended model as used by VulKara', () => {
+    const comfy = { ...entry('hf'), source: 'comfy-org' as const }
+    expect(sourceNote({ ...comfy, stage: 'A' })).toBe('comfyUsed')
+    expect(sourceNote({ ...comfy, stage: 'guess' })).toBe('comfy')
+    expect(sourceNote(entry('hf'))).toBe('original')
+  })
+  it('refreshes the model of an info window from new entries, keeps it when they lack it', () => {
+    const before = groupRadar([hf('x/Y-Z')])[0]
+    const checked = { ...before.lead, stage: 'C' as const, plan: { downloadGb: 3 } }
+    expect(refreshedModel(before, [checked])?.lead.stage).toBe('C')
+    expect(refreshedModel(before, [hf('other/Q')])).toBe(before)
   })
   it('finds an entry by id, unknown id gives undefined', () => {
     expect(findEntry(all, 'hf:a/Qwen-Image-2.1')?.ref).toBe('a/Qwen-Image-2.1')

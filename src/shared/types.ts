@@ -86,6 +86,16 @@ export interface PhotoToolJob {
   output?: 'cutout' | 'mask'
   /** selection tools: the mask chosen by clicks */
   mask?: string
+  /** built-in perspective tools: the empty edges are filled, cropped away or left transparent */
+  edges?: 'fill' | 'crop' | 'open'
+  /** the horizon tool: the angle in degrees to turn by */
+  angle?: number
+  /** the lens tool: the distortion to remove, -100..100 */
+  amount?: number
+  /** the built-in tools: find the correction automatically */
+  auto?: boolean
+  /** set for each picture of a batch: transparent edges are cropped instead (a batch saves no RGBA) */
+  batch?: boolean
 }
 
 export interface RestoreOptions {

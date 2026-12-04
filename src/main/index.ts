@@ -23,6 +23,7 @@ import { engineCommand } from './runtimes'
 import { handleSchemes, registerSchemes } from './protocols'
 import { mainWindowReady, openSplash, splashWindow } from './splash'
 import { warmMacModel } from './mac_model'
+import { removeStaleRenders } from './scans'
 
 registerSchemes()
 
@@ -194,6 +195,8 @@ if (!app.requestSingleInstanceLock()) {
     // with "prefer tabs: always" in macOS, the splash and the viewer would open as tabs of the main window (and take
     // its size): VulKara's windows are never put into tabs by the system
     if (process.platform === 'darwin') systemPreferences.setUserDefault('AppleWindowTabbingMode', 'string', 'manual')
+    // rendered HEIC folders of an earlier run that ended without cleaning up
+    try { removeStaleRenders(app.getPath('temp')) } catch (e) { log(`[app] stale HEIC renders: ${String(e)}`) }
     handleSchemes(RENDERER_DIR, fileAccess)
     session.defaultSession.setPermissionRequestHandler((_contents, permission, grant) => grant(PERMISSIONS.includes(permission)))
     session.defaultSession.setPermissionCheckHandler((_contents, permission) => PERMISSIONS.includes(permission))

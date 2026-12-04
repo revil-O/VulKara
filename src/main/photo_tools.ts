@@ -52,11 +52,11 @@ export function recommendedTools(enginesDir: string, toolsDir: string): Recommen
 
 /** The installed tools (folders with a tool.json of type photo_tool). */
 /** The app's own photo tools, always there: no download, no folder (engines/diffusers/upright.py). */
-const builtinTools = (): PhotoTool[] => [{
-  folder: 'builtin:upright', name: t('main.tools.upright.name'), task: 'upright', kind: 'image', runtime: 'builtin',
-  summary: t('main.tools.upright.summary'), description: t('main.tools.upright.description'), scale: 1,
+const builtinTools = (): PhotoTool[] => (['upright', 'level', 'lens'] as const).map((task) => ({
+  folder: `builtin:${task}`, name: t(`main.tools.${task}.name`), task, kind: 'image' as const, runtime: 'builtin' as const,
+  summary: t(`main.tools.${task}.summary`), description: t(`main.tools.${task}.description`), scale: 1,
   licence: 'PolyForm-Noncommercial-1.0.0',
-}]
+}))
 
 export function installedTools(toolsDir: string): PhotoTool[] {
   if (!existsSync(toolsDir)) return builtinTools()

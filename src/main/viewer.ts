@@ -20,10 +20,16 @@ export const isRadarInfo = (sender: WebContents): boolean => kindOf(sender) === 
 export const viewerPayload = (sender: WebContents): ViewerPayload | undefined => { const p = payloads.get(sender.id); return p?.kind === 'viewer' ? p.data : undefined }
 export const radarInfoPayload = (sender: WebContents): RadarModel | undefined => { const p = payloads.get(sender.id); return p?.kind === 'radar' ? p.data : undefined }
 
-/** What a radar window may hand back: only a check or an import of one entry, nothing else. */
-export function radarAction(a: unknown): RadarAction | undefined {
+/** What a radar window may hand back: only a check or an import of one entry the window shows, nothing else. */
+export function radarAction(a: unknown, shown: RadarModel | undefined): RadarAction | undefined {
   const { type, id } = (a ?? {}) as Partial<RadarAction>
-  return (type === 'check' || type === 'import') && typeof id === 'string' && id ? { type, id } : undefined
+  const ok = (type === 'check' || type === 'import') && typeof id === 'string' && !!id && !!shown?.entries?.some((e) => e.id === id)
+  return ok ? { type, id } : undefined
+}
+
+/** Tells the open radar info windows (a check changed the stored entries). */
+export function sendToRadarInfo(channel: string, ...args: unknown[]): void {
+  for (const w of windows) if (!w.isDestroyed() && kindOf(w.webContents) === 'radar') w.webContents.send(channel, ...args)
 }
 
 function openWindow(payload: Payload, look: Look, opener?: BrowserWindow): void {

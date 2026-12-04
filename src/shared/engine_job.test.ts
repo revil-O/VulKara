@@ -61,6 +61,16 @@ describe('removing an object for the engine', () => {
   })
 })
 
+describe('Photo tool jobs for the engine', () => {
+  const job: Job = { id: '9', page: 'enhance', prompt: '', modelId: '', modelDir: '', width: 400, height: 600, seed: -1, steps: 0, inputImage: '/p.png' }
+  it('passes edges, angle and auto on, and nothing when they are not set', () => {
+    const t = toEngineJob({ ...job, photoTool: { folder: 'builtin:level', edges: 'crop', angle: 2.5, auto: false } }).photo_tool as Record<string, unknown>
+    expect(t).toMatchObject({ edges: 'crop', angle: 2.5, auto: false })
+    const bare = toEngineJob({ ...job, photoTool: { folder: 'builtin:upright' } }).photo_tool as Record<string, unknown>
+    for (const k of ['edges', 'angle', 'amount', 'auto', 'batch']) expect(k in bare).toBe(false)
+  })
+})
+
 describe('Restore jobs for the engine', () => {
   it('fills in the defaults of the AI steps an older job or template does not have', () => {
     const r = toEngineJob(BASE).restore as Record<string, unknown>

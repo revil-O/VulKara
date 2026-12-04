@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Oliver Schmidt
 export default {
   title: 'Scans',
-  subtitle: 'Photos cut out of flatbed scans: border off, straightened, one file each',
+  subtitle: 'Photos cut out of flatbed scans and photographed pictures: straightened, one file each',
   empty: 'Drop scans here (PNG or JPEG), or choose files or a whole folder. Several photos on one scan are separated.',
   load: 'Load scans …',
   more: 'Add scans',
@@ -13,6 +13,11 @@ export default {
   count: { one: '{n} photo', other: '{n} photos' },
   exported: 'exported',
   newFrame: 'New frame',
+  loadPhotographed: 'Photographed …',
+  toRect: 'Edit as a rectangle',
+  toQuad: 'Edit as a quadrilateral (for pictures photographed at an angle)',
+  aspect: 'Aspect ratio',
+  aspects: { found: 'As found', a4: 'A4', a5: 'A5', letter: 'Letter', '10x15': '10 × 15', square: 'Square' },
   drawHint: 'Drag over the scan to draw a frame around a photo',
   editHint: 'Drag a frame to move it, its corners and edges to resize it, the round handle above it to straighten it',
   photo: 'Photo {n}',

@@ -511,7 +511,19 @@
    "checking": "Verificando {title} …",
    "fileTypes": ".pth, .safetensors ou .onnx",
    "fileTypesHint": "Modelos de foto seus. Pesos PyTorch rodam na GPU: o spandrel precisa conhecer a arquitetura (ESRGAN, SwinIR, HAT, DAT, NAFNet, SCUNet, FBCNN, SPAN, OmniSR e outras), imagem colorida na entrada e na saída, ampliando 1, 2, 3, 4 ou 8 vezes; arquivos .pth são lidos sem executar código. Modelos ONNX rodam na CPU e são verificados antes: uma entrada de 1 × 3 × altura × largura, uma imagem ou máscara na saída, valores 0–1 ou 0–255; modelos com operadores próprios são recusados. Use só modelos cuja licença permita isso.",
-   "uprightStrengthHint": "Quanto as verticais são endireitadas: 100 % as deixa totalmente verticais, menos deixa um pouco da inclinação, o que costuma parecer mais natural (70–90 %)."
+   "uprightStrengthHint": "Quanto as verticais são endireitadas: 100 % as deixa totalmente verticais, menos deixa um pouco da inclinação, o que costuma parecer mais natural (70–90 %).",
+   "edges": "Bordas",
+   "edgesHint": "Ao endireitar ficam cantos vazios. Cortar (padrão): removidos (a imagem fica menor), Preencher: preenchidos com a imagem, Transparente: deixados vazios para preenchê-los com um modelo de imagem.",
+   "edgeFill": "Preencher",
+   "edgeCrop": "Cortar",
+   "edgeOpen": "Transparente",
+   "automatic": "Automático",
+   "automaticHint": "A ferramenta mede a correção sozinha; desligue para ajustá-la manualmente.",
+   "angle": "Ângulo {angle}°",
+   "amount": "Intensidade {amount}",
+   "fillEdges": "Preencher bordas com um modelo de imagem",
+   "fillEdgesHint": "Abre o Inpaint com os cantos vazios como máscara, para que um modelo de imagem pinte o que falta.",
+   "noEmptyEdges": "Este resultado não tem cantos vazios para preencher."
   },
   "upscale": {
    "title": "Ampliar",
@@ -1382,6 +1394,7 @@
    "infos": "Infos",
    "factFamily": "Família {name}",
    "factLicence": "Licença {name}",
+   "licenceOther": "licença própria (veja a página do modelo)",
    "sources": {
     "one": "{n} fonte",
     "other": "{n} fontes"
@@ -2306,6 +2319,16 @@
     "name": "Linhas convergentes",
     "summary": "Verticais convergentes endireitadas",
     "description": "Prédios fotografados de baixo ou de cima se inclinam para dentro. A ferramenta encontra as bordas verticais da foto e as endireita, sem modelo; os cantos que ficam vazios são recortados. A intensidade define quanto: 70–90 % costuma parecer mais natural que 100 %. Uma foto sem linhas verticais claras fica como está."
+   },
+   "level": {
+    "name": "Horizonte",
+    "summary": "Foto torta endireitada",
+    "description": "Um horizonte torto ou uma inclinação faz a foto parecer descuidada. Horizonte encontra a linha horizontal da foto (horizonte, margem, prédios) e endireita a imagem, sem modelo; ou você ajusta o ângulo manualmente. Os cantos que ficam vazios são preenchidos, cortados ou deixados transparentes. Uma foto sem linhas claras fica como está."
+   },
+   "lens": {
+    "name": "Distorção da lente",
+    "summary": "Distorção de barril e de almofada removida",
+    "description": "Lentes grande-angulares curvam linhas retas para fora (barril) e algumas zooms para dentro (almofada). Distorção da lente mede quanto a partir das linhas retas longas da foto e a corrige, sem modelo; ou você ajusta a intensidade manualmente. Os cantos que ficam vazios são preenchidos, cortados ou deixados transparentes. Uma foto sem linhas retas longas fica como está."
    }
   },
   "subject": {
@@ -2366,7 +2389,8 @@
   "scans": {
    "needsDiffusers": "As fotos de uma digitalização são encontradas com o runtime Diffusers: instale-o em Ajustes → Runtimes",
    "restored": "restaurada",
-   "badFrames": "Uma moldura desta digitalização não é um retângulo que o VulKara possa recortar; desenhe-a de novo"
+   "badFrames": "Uma moldura desta digitalização não é um retângulo que o VulKara possa recortar; desenhe-a de novo",
+   "heicFailed": "{name}: Não foi possível preparar a foto HEIC ({reason}). Tente novamente quando o Revelar não estiver mais exportando."
   }
  },
  "engine": {
@@ -2455,11 +2479,19 @@
   "ltxEncoding": "Lendo o prompt (Gemma 3 12B)",
   "ltxMaking": "Criando o vídeo (LTX-2.3, {width} × {height}, {frames} quadros)",
   "ltxDecoding": "Decodificando o vídeo",
-  "ltxDecodingSound": "Decodificando o vídeo e o som"
+  "ltxDecodingSound": "Decodificando o vídeo e o som",
+  "uprightNone": "A foto ficou como está: não tem verticais convergentes claras, ou endireitá-las teria cortado demais.",
+  "levelNone": "A foto ficou como está: não tem um horizonte claro nem verticais para nivelar.",
+  "levelAlready": "A foto ficou como está: já está nivelada.",
+  "levelDone": "Horizonte nivelado em {angle}°.",
+  "lensNone": "A foto ficou como está: não tem linhas retas longas para medir a distorção; ajuste a intensidade manualmente.",
+  "lensDone": "Distorção da lente corrigida (intensidade {n}).",
+  "edgesTooMuch": "Bordas cortadas: área vazia grande demais para preencher",
+  "edgesNoModel": "Bordas cortadas: o modelo de preenchimento não está disponível ({reason})"
  },
  "scans": {
   "title": "Digitalizações",
-  "subtitle": "Fotos recortadas de digitalizações de scanner de mesa: sem borda, endireitadas, um arquivo cada",
+  "subtitle": "Fotos recortadas de digitalizações de scanner de mesa e de imagens fotografadas: endireitadas, um arquivo cada",
   "empty": "Arraste digitalizações para cá (PNG ou JPEG) ou escolha arquivos ou uma pasta inteira. Várias fotos numa digitalização são separadas.",
   "load": "Carregar digitalizações …",
   "more": "Adicionar digitalizações",
@@ -2473,6 +2505,18 @@
   },
   "exported": "exportada",
   "newFrame": "Nova moldura",
+  "loadPhotographed": "Fotografado …",
+  "toRect": "Editar como retângulo",
+  "toQuad": "Editar como quadrilátero (para imagens fotografadas em ângulo)",
+  "aspect": "Proporção",
+  "aspects": {
+   "found": "Como encontrado",
+   "a4": "A4",
+   "a5": "A5",
+   "letter": "Carta",
+   "10x15": "10 × 15",
+   "square": "Quadrado"
+  },
   "drawHint": "Arraste sobre a digitalização para desenhar uma moldura em volta de uma foto",
   "editHint": "Arraste uma moldura para movê-la, os cantos e bordas para mudar o tamanho, a alça redonda acima para endireitá-la",
   "photo": "Foto {n}",

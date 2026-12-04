@@ -6,7 +6,7 @@
 // can go on to Restore as a batch whose results land in the export folder too.
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { FolderOpen, Images, Plus, ScanLine, Trash2, WandSparkles } from '@lucide/vue'
+import { Camera, FolderOpen, Images, Plus, ScanLine, Trash2, WandSparkles } from '@lucide/vue'
 import PageFrame from '../components/PageFrame.vue'
 import PhotoFrames from '../components/PhotoFrames.vue'
 import HintBadge from '../components/HintBadge.vue'
@@ -14,18 +14,22 @@ import { useHandoffStore } from '../stores/handoff'
 import { useSettingsStore } from '../stores/settings'
 import { cleanError } from '../stores/runtimes'
 import { t } from '../i18n'
-import { readingOrder } from '../util/scan_frames'
+import { readingOrder, scanKind, withAngle } from '../util/scan_frames'
+import { DEFAULT_SETTINGS } from '@shared/develop'
 import type { ScanPhoto } from '@shared/api'
 
 interface Scan {
   path: string
+  /** what the page shows: the file itself, or for HEIC the Develop helper's upright preview */
+  shown?: string
   size?: [number, number]
   photos: ScanPhoto[]
+  /** found as photographed pictures (quadrilaterals) rather than photos on a flatbed scan */
+  quads?: boolean
   state: 'waiting' | 'finding' | 'found' | 'none' | 'failed' | 'exported'
   error?: string
 }
 
-const SCAN = /\.(png|jpe?g)$/i
 const MAX_SCANS = 100
 
 const settings = useSettingsStore()
@@ -46,17 +50,19 @@ const total = computed(() => scans.value.reduce((n, s) => n + s.photos.length, 0
 const folder = computed(() => settings.values.scanExportDir || '~/VulKara/scans')
 
 /** Adds scans (no doubles) and finds the photos on each, one after another. */
-async function add(paths: string[]): Promise<void> {
+async function add(paths: string[], quads = false): Promise<void> {
   const known = new Set(scans.value.map((s) => s.path))
-  const fresh = paths.filter((p) => SCAN.test(p) && !known.has(p)).slice(0, MAX_SCANS - scans.value.length)
-  scans.value.push(...fresh.map((path): Scan => ({ path, photos: [], state: 'waiting' })))
+  const fresh = paths.filter((p) => scanKind(p, quads) && !known.has(p)).slice(0, MAX_SCANS - scans.value.length)
+  scans.value.push(...fresh.map((path): Scan => ({ path, photos: [], quads: scanKind(path, quads) === 'quads', state: 'waiting' })))
   for (const s of scans.value) {
     if (s.state !== 'waiting') continue
     s.state = 'finding'
     try {
-      const found = await window.vk.scans.find(s.path)
+      // a browser cannot show HEIC: the Develop helper's preview is upright at a smaller scale, the frames use found.size
+      if (/\.(heic|heif)$/i.test(s.path)) s.shown = url(await window.vk.develop.preview(s.path, JSON.parse(JSON.stringify(DEFAULT_SETTINGS))))
+      const found = await (s.quads ? window.vk.scans.findQuads(s.path) : window.vk.scans.find(s.path))
       s.size = found.size
-      s.photos = found.photos
+      s.photos = found.photos.map(withAngle)
       s.state = found.photos.length ? 'found' : 'none'
     } catch (err) {
       s.state = 'failed'
@@ -65,8 +71,8 @@ async function add(paths: string[]): Promise<void> {
   }
 }
 
-async function choose(): Promise<void> {
-  await add(await window.vk.files.chooseMany())
+async function choose(quads = false): Promise<void> {
+  await add(await window.vk.files.chooseMany(quads), quads)
 }
 
 function drop(event: DragEvent): void {
@@ -75,7 +81,7 @@ function drop(event: DragEvent): void {
 }
 
 function removeScan(i: number): void {
-  scans.value.splice(i, 1)
+  void window.vk.scans.forget(scans.value.splice(i, 1)[0].path)
   chosen.value = Math.min(chosen.value, Math.max(0, scans.value.length - 1))
 }
 
@@ -130,13 +136,14 @@ onMounted(() => void settings.load())
       >
         <ScanLine :size="28" />
         <p>{{ t('scans.empty') }}</p>
-        <button class="btn primary" @click="choose"><Images :size="14" /> {{ t('scans.load') }}</button>
+        <button class="btn primary" @click="choose()"><Images :size="14" /> {{ t('scans.load') }}</button>
+        <button class="btn" @click="choose(true)"><Camera :size="14" /> {{ t('scans.loadPhotographed') }}</button>
       </div>
 
       <div v-else class="work" @dragover.prevent @drop.prevent="drop">
         <ul class="list card">
           <li v-for="(s, i) in scans" :key="s.path" :class="{ on: i === chosen }" @click="chosen = i">
-            <img :src="url(s.path)" alt="" />
+            <img :src="s.shown ?? url(s.path)" alt="" />
             <span class="what">
               <span class="file">{{ name(s.path) }}</span>
               <small class="dim">
@@ -148,7 +155,8 @@ onMounted(() => void settings.load())
             </span>
             <button class="btn small ghost" :aria-label="t('scans.removeScan')" :disabled="exporting" @click.stop="removeScan(i)"><Trash2 :size="12" /></button>
           </li>
-          <li class="more"><button class="btn small" @click="choose"><Plus :size="12" /> {{ t('scans.more') }}</button></li>
+          <li class="more"><button class="btn small" @click="choose()"><Plus :size="12" /> {{ t('scans.more') }}</button>
+            <button class="btn small" @click="choose(true)"><Camera :size="12" /> {{ t('scans.loadPhotographed') }}</button></li>
         </ul>
 
         <div v-if="current" class="view">
@@ -161,7 +169,7 @@ onMounted(() => void settings.load())
           <p v-if="current.state === 'failed'" class="error selectable">{{ current.error }}</p>
           <div class="stage">
             <div class="scan">
-              <img :src="url(current.path)" alt="" draggable="false" />
+              <img :src="current.shown ?? url(current.path)" alt="" draggable="false" />
               <PhotoFrames
                 v-if="current.size" :photos="current.photos" :size="current.size" :drawing="drawing"
                 @update:photos="setPhotos" @drawn="drawing = false"

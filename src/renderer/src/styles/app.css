@@ -344,6 +344,12 @@ button {
   color: var(--ok);
 }
 
+/* stage B (tested on 24 GB): recommended like A, but set apart from it by an outline */
+.radar-tag.tested {
+  color: var(--ok);
+  box-shadow: inset 0 0 0 1px var(--ok);
+}
+
 .radar-tag.warn {
   color: var(--accent);
 }

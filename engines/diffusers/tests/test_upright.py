@@ -91,6 +91,17 @@ def test_an_upright_photo_is_left_alone():
     assert found and out.shape == img.shape and np.abs(out.astype(int) - img.astype(int)).mean() < 1
 
 
+def test_fill_keeps_the_size():
+    img = seen_from_below(facade())
+    out, found = upright.straighten(img, 1.0, edges="fill")
+    assert found and out.shape == img.shape
+
+
+def test_crop_is_as_before():
+    out, found = upright.straighten(seen_from_below(facade()), 1.0, edges="crop")
+    assert found and out.shape == (892, 980, 3) and abs(float(out.mean()) - 155.31) < 0.5  # frozen from the code before edges
+
+
 def test_the_tool_runs_through_the_photo_tools(tmp_path):
     src = tmp_path / "house.png"
     Image.fromarray(seen_from_below(facade())).save(src)
@@ -148,7 +159,7 @@ def test_no_full_size_canvas_is_made_for_the_correction(monkeypatch):
         sizes.append(size[0] * size[1])
         return real(src, m, size, *a, **k)
     monkeypatch.setattr(cv2, "warpPerspective", watch)
-    out, found = upright.straighten(tilted, 1.0)
+    out, found = upright.straighten(tilted, 1.0, edges="crop")
     assert found and out.shape[0] * out.shape[1] >= 0.5 * H * W
     assert max(sizes) <= 1.05 * H * W
 
@@ -161,7 +172,7 @@ def test_a_busy_photo_is_handled_quickly():
         x, y = int(rng.integers(0, W)), int(rng.integers(0, H - 80))
         cv2.line(img, (x, y), (x + int(rng.integers(-8, 9)), y + 70), (int(rng.integers(0, 255)),) * 3, 2)
     started = time.perf_counter()
-    upright.straighten(img, 1.0)
+    upright.straighten(img, 1.0, edges="crop")  # the line search is timed, not the LaMa fill
     assert time.perf_counter() - started < 2.0
 
 
@@ -170,3 +181,42 @@ def test_stop_ends_the_tool_without_a_result(tmp_path):
     Image.fromarray(seen_from_below(facade())).save(src)
     assert photo_tools.apply({"photo_tool": {"folder": upright.TOOL_ID}, "input_image": str(src)}, str(tmp_path),
                              stop=lambda: True) is None
+
+
+def kept(out):
+    """The area a result keeps of the photo: its size, or with open edges the largest rectangle without transparency."""
+    if out.shape[2] == 4:
+        x0, y0, x1, y1 = upright.inner_box(out[..., 3] > 0)
+        return (x1 - x0) * (y1 - y0)
+    return out.shape[0] * out.shape[1]
+
+
+def estimate_at(monkeypatch, turn, distance=1.2):
+    """The vanishing point forced distance picture heights from the middle, turn degrees from the right (image y down)."""
+    v = np.array([W / 2 + distance * H * math.cos(math.radians(turn)), H / 2 + distance * H * math.sin(math.radians(turn)), 1.0])
+    monkeypatch.setattr(upright, "vanishing_point", lambda segs: (v / np.linalg.norm(v), segs))
+
+
+@pytest.mark.parametrize("edges", ["fill", "open", "crop"])
+def test_a_degenerate_estimate_is_left_alone_with_every_edge_mode(edges, monkeypatch):
+    # a vanishing point close by and slanted, turned without the MAX_CORRECTION cap: the corrected photo would be many
+    # times its size (fill and open used to give it, cut to the photo's frame)
+    estimate_at(monkeypatch, 45, 0.81)
+    monkeypatch.setattr(upright, "MAX_CORRECTION", 89)
+    img = seen_from_below(facade())
+    out, _found = upright.straighten(img, 1.0, edges=edges)
+    assert np.array_equal(out, img)
+
+
+@pytest.mark.parametrize("edges", ["fill", "open"])
+def test_fill_and_open_keep_at_least_min_kept_of_the_frame(edges, monkeypatch):
+    # a strong slanted correction: inside the photo's own frame less than MIN_KEPT would stay free of empty corners
+    import restore
+
+    def offline(report=None):
+        raise OSError("offline")
+    monkeypatch.setattr(restore, "_lama_session", offline)
+    estimate_at(monkeypatch, 30)
+    img = seen_from_below(facade())
+    out, found = upright.straighten(img, 1.0, edges=edges)
+    assert np.array_equal(out, img) if not found else kept(out) >= upright.MIN_KEPT * H * W

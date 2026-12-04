@@ -535,12 +535,19 @@ origem.
 | Ferramenta | O que faz | Executada em | Tamanho · licença |
 | --- | --- | --- | --- |
 | **Linhas convergentes** | endireita as verticais convergentes de edifícios fotografados de baixo ou de cima, sem modelo; os cantos vazios são recortados. **Intensidade** define quanto (70–90 % parece muitas vezes mais natural). Uma fotografia sem verticais claras, ou tirada quase na vertical para cima, fica como está | CPU | integrada · VulKara |
+| **Horizonte** | endireita uma fotografia torta (horizonte, margem de água, edifícios), sem modelo. **Automático** mede a inclinação a partir das linhas longas da fotografia; desligado, você ajusta o **Ângulo** manualmente (±15°, passos de 0,1°). Uma fotografia sem horizonte claro nem verticais claras fica como está, e o resultado avisa | CPU | integrada · VulKara Um horizonte enevoado (céu cinzento sobre mar cinzento) muitas vezes não é encontrado: então ajuste o ângulo manualmente. |
+| **Distorção da objetiva** | remove a distorção de barril (grande-angulares, câmaras de ação) e de almofada, também em JPEG, HEIC e PNG, sem RAW. **Automático** mede-a a partir das linhas retas longas da fotografia; desligado, o controlo **Intensidade** (de −100 a +100; 0 = nada, mais = barril, menos = almofada) ajusta-a manualmente. Uma fotografia sem linhas retas longas fica como está; as fotografias olho de peixe não se destinam a isto | CPU | integrada · VulKara |
 | **Nitidez (NAFNet)** | remove a desfocagem de fotos tremidas ou ligeiramente desfocadas | CPU | 92 MB · MIT |
 | **Reduzir ruído (SCUNet)** | remove o ruído de fotos reais (ISO elevado, pouca luz) | GPU | 72 MB · Apache-2.0 |
 | **Ampliar ×4 (SwinIR)** | amplia fotos reais quatro vezes e recria detalhes finos; uma imagem com mais de 2048 px no lado maior é primeiro reduzida a 2048 (a nota do resultado indica-o), pelo que os resultados chegam no máximo a 8192 px | GPU | 67 MB · Apache-2.0 |
 | **Limpeza de JPEG (FBCNN)** | remove os blocos e halos de uma compressão JPEG forte; deteta a qualidade sozinha | GPU | 288 MB · Apache-2.0 |
 | **Remover fundo (BiRefNet)** | o motivo principal sobre um fundo transparente, ou a respetiva máscara | CPU | 115 MB · MIT |
 | **Selecionar objetos (SAM 2.1)** | clique no que deve ser selecionado (⌥ + clique no que não faz parte) | CPU | 155 MB · Apache-2.0 |
+
+- **Margens** (Linhas convergentes, Horizonte e Distorção da objetiva): ao girar ou endireitar uma fotografia ficam cantos vazios. **Cortar** (padrão) corta-os, a fotografia fica um pouco menor. **Preencher** deixa o LaMa, o modelo de Restaurar, pintá-los a partir da imagem; funciona até cerca de 12 % de área vazia, com mais a fotografia é cortada e o resultado avisa (o mesmo se o modelo não puder ser carregado). O LaMa é baixado uma vez (0,2 GB) no primeiro uso. **Transparente** deixa os cantos vazios (um PNG com cantos transparentes); o botão **Preencher margens com um modelo de imagem** sob o resultado abre então o [Inpainting](#6-inpainting) com a imagem e os cantos vazios como máscara. Transparente é oferecido para uma só imagem, não em lote. Preencher funciona bem em céu e áreas semelhantes; em edifícios junto à borda a área preenchida pode parecer leitosa, e aí Cortar ou um modelo de imagem é melhor.
+- **Automático** (Horizonte, Distorção da objetiva) trabalha imagem a imagem, também em lote; um ângulo ou uma intensidade ajustados manualmente valem para todas as imagens. O que foi medido está na nota do resultado (por exemplo *Horizonte nivelado em 2,3°*).
+
+![Melhorar: Horizonte, Distorção da objetiva e Margens](../screenshots/pt-PT/enhance_geometry.jpg)
 
 - **Transferir** obtém uma ferramenta uma única vez de quem a publica, numa versão fixa e verificada (um commit do
   Hugging Face ou um ficheiro de release do GitHub com o respetivo checksum); as seis são de utilização livre, também
@@ -696,6 +703,10 @@ estava de lado ou ao contrário; a seta no meio indica que lado fica em cima. **
 moldura** desenha uma sobre uma fotografia que não foi encontrada (pode acontecer com uma fotografia clara numa tampa
 branca). A margem branca de papel das cópias antigas é recortada juntamente com a tampa. Uma fotografia dividida em duas molduras (uma faixa clara atravessa-a): remova as duas
 e desenhe uma; duas fotografias a menos de um milímetro: desenhe uma moldura para cada.
+
+**Imagens e documentos fotografados.** Um quadro na parede, um cartaz, uma página sobre a mesa: **Fotografado …** (ao lado de **Carregar digitalizações …**), ou uma fotografia JPEG, PNG ou HEIC/HEIF de um telemóvel arrastada para a página, não é lida como digitalização de scanner de mesa mas como imagem fotografada. O VulKara procura a página como um quadrilátero e recorta-a como um retângulo reto num só passo. A moldura tem **quatro cantos que arrasta um a um**, e na app muda-se uma moldura entre *retângulo* e *quadrilátero*. A **Proporção** define a forma do resultado: *Como encontrado* (estimada a partir do próprio quadrilátero), *A4*, *A5*, *Carta*, *10 × 15* ou *Quadrado*. Dica: se a fotografia foi inclinada exatamente da frente para trás, a estimativa é incerta; escolha então um formato de papel. A página tem de se destacar do fundo e ocupar pelo menos cerca de um quinto da fotografia; se não for encontrada, ajuste a moldura manualmente.
+
+![Digitalizações: uma imagem fotografada](../screenshots/pt-PT/scans_photographed.jpg)
 
 **Exportar tudo** guarda cada fotografia como PNG com o nome da sua digitalização, por exemplo *Álbum 3 – Fotografia
 1.png*, na pasta de exportação (Definições → Pastas → *Pasta de exportação*, por omissão `~/VulKara/scans`; Revelar usa a mesma pasta). Os
@@ -1212,13 +1223,15 @@ lista. Um modelo instalado recebe a marca *Instalado*. As entradas ficam 60 dias
 pela última vez. Sem ligação, a última lista fica e o separador diz que a última pesquisa não encontrou ligação. Num Mac
 mini M4 a primeira pesquisa demorou cerca de 4 segundos e encontrou 59 modelos.
 
+Até onde o radar olha para trás: a lista de modelos novos do Hugging Face contém cada envio de texto para imagem, incluindo LoRAs (cerca de 60 por dia em dezembro de 2026); o radar lê dela aproximadamente os últimos 8 dias, e os ficheiros GGUF novos (poucos LoRAs) de várias semanas. *Recomendado, testado com 24 GB* é verde como *medido com 16 GB*, mas com contorno. Se verificares um modelo na lista, uma janela de informações aberta dele mostra o resultado de imediato.
+
 ### Atualizações
 
 ![Atualizações de modelos](../screenshots/pt-PT/models_updates.jpg)
 
 **Atualizações** lista os modelos instalados (com o nome que a app mostra) que têm uma versão mais recente lá de onde vieram; o separador mostra
 quantos. Está ligado por predefinição (Definições → Privacidade) e verifica uma vez por dia, alguns segundos após o
-arranque e depois de cada importação, nunca enquanto se geram imagens ou se instala algo; **Verificar agora** pergunta
+arranque e depois de cada importação (então só o modelo novo), nunca enquanto se geram imagens ou se instala algo; **Verificar agora** pergunta
 de imediato. Da primeira vez que abres o separador, um aviso diz o que é consultado e leva à definição.
 
 - **Hugging Face**: um modelo só conta como atualizado quando um dos seus ficheiros de modelo mudou no repositório: a

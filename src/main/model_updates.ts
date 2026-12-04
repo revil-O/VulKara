@@ -81,8 +81,9 @@ export class ModelUpdates {
     return this.status()
   }
 
-  /** Asks the sources one model after the other; never throws. A failure keeps what was known and sets `error`. */
-  async check(assets: { folder: string; manifest: Record<string, unknown> }[]): Promise<ModelUpdatesStatus> {
+  /** Asks the sources one model after the other; never throws. A failure keeps what was known and sets `error`.
+   *  `only`: just these models (one just imported): the results of the others and the date of the last full check stay. */
+  async check(assets: { folder: string; manifest: Record<string, unknown> }[], { only = false } = {}): Promise<ModelUpdatesStatus> {
     const before = new Map(this.stored.items.map((i) => [i.asset, i]))
     const items: ModelUpdateItem[] = []
     let error: string | undefined
@@ -105,7 +106,8 @@ export class ModelUpdates {
     }
     if (stopped) error = t('main.updates.rateLimit')
     // no answer at all (every request failed): the date of the last check stays
-    const checkedAt = error && !answers.size ? this.stored.checkedAt : this.now()
+    const checkedAt = only || (error && !answers.size) ? this.stored.checkedAt : this.now()
+    if (only) items.push(...this.stored.items.filter((i) => !assets.some((a) => a.folder === i.asset)))
     this.stored = { checkedAt, error, items, dismissed: this.stored.dismissed.filter((d) => items.some((i) => d.startsWith(`${i.asset}|`))) }
     this.save()
     return this.status()

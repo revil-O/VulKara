@@ -17,15 +17,26 @@ const ABOUT_TTL = 30 * DAY
 
 export type AboutFetch = (url: string) => Promise<{ ok: boolean; status?: number; json?: unknown; text?: string }>
 
-/** README paragraphs worth showing: soft-wrapped lines joined, no headings, rules, badge or link-bar leftovers, nothing
- *  under 3 words ("ComfyUI", "User guide"); for Comfy-Org the stock "Repackaged … ComfyUI" sentence is no description. */
-const cardParagraphs = (md: string, source?: string): string[] =>
-  md.replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/```[\s\S]*?```/g, '').replace(/^[ \t]*#{1,6}[ \t].*$/gm, '')
+/** README paragraphs worth showing: soft-wrapped lines joined, no headings (# or underlined), rules, badge or link-bar
+ *  leftovers, nothing under 3 words ("ComfyUI", "User guide"); for Comfy-Org the stock "Repackaged … ComfyUI" sentence
+ *  is no description. A block that is only a list comes after the prose, its points joined with "; ". */
+function cardParagraphs(md: string, source?: string): string[] {
+  const blocks = md.replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/```[\s\S]*?```/g, '').replace(/^[ \t]*#{1,6}[ \t].*$/gm, '')
+    .replace(/^[^\n]*\S[^\n]*\n[ \t]*(?:=+|-+)[ \t]*$/gm, '') // Setext heading: a line underlined with === or ---
     .replace(/&nbsp;/g, ' ').split(/\n[ \t]*\n/)
     // a line with | is a table row or a link bar: only that line goes, the rest of its paragraph stays
     .map((block) => markdownToParagraphs(block.split('\n').filter((l) => !l.includes('|')).join('\n'))
-      .map((l) => l.replace(/\[\]\([^)]*\)/g, '').trim()).join(' ').trim())
-    .filter((p) => /\p{L}/u.test(p) && p.split(/\s+/).length >= 3 && !(source === 'comfy-org' && /^Repackaged\b.*ComfyUI/i.test(p)))
+      .map((l) => l.replace(/\[\]\([^)]*\)/g, '').trim()).filter(Boolean))
+  const list = (lines: string[]): boolean => lines.length > 0 && lines.every((l) => l.startsWith('• '))
+  const text = (lines: string[]): string => (list(lines) ? lines.map((l) => l.slice(2)).join('; ') : lines.join(' ')).trim()
+  // a link bar of an HTML header: short labels between dots ("User guide · 中文用户指南 · ComfyUI")
+  const linkBar = (p: string): boolean => { const parts = p.split(/\s+[·•|]\s+/); return parts.length >= 3 && parts.every((x) => x.split(/\s+/).length <= 3) }
+  return [...blocks.filter((b) => !list(b)), ...blocks.filter(list)].map(text)
+    .filter((p) => /\p{L}/u.test(p) && p.split(/\s+/).length >= 3 && !linkBar(p) && !(source === 'comfy-org' && /^Repackaged\b.*ComfyUI/i.test(p)))
+}
+
+/** A Hugging Face repository id ("owner/name"): only such a ref goes into a URL. */
+const HF_REPO = /^(?!\.)[\w.-]+\/(?!\.)[\w.-]+$/
 
 /** Model card and Civitai answers are read up to this size: a huge or endless answer is not read whole. */
 export const ABOUT_MAX_BYTES = 256 * 1024
@@ -131,7 +142,7 @@ export class ModelRadar {
     let nsfw: boolean | undefined
     try {
       if (e.source === 'hf' || e.source === 'comfy-org') {
-        if (!e.ref) return undefined
+        if (!e.ref || !HF_REPO.test(e.ref)) return undefined
         const r = await fetch(`https://huggingface.co/${e.ref}/raw/main/README.md`)
         if (r.ok && typeof r.text === 'string') text = shortAbout(cardParagraphs(r.text, e.source))
         else if (r.status !== 404) return undefined // transient (429, 5xx, 401/403): ask again next time

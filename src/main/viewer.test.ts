@@ -36,11 +36,14 @@ describe('secondary windows', () => {
       .toEqual([true, false, false, true, false])
   })
 
-  it('takes a radar action only as check or import of a string id', () => {
-    expect(v.radarAction({ type: 'check', id: 'hf:a' })).toEqual({ type: 'check', id: 'hf:a' })
-    expect(v.radarAction({ type: 'import', id: 'hf:a', extra: 1 })).toEqual({ type: 'import', id: 'hf:a' })
-    for (const bad of [{ type: 'remove', id: 'x' }, { type: 'check' }, { type: 'check', id: 5 }, { type: 'check', id: '' }, null, 'check']) {
-      expect(v.radarAction(bad)).toBeUndefined()
+  it('takes a radar action only as check or import of an entry the window shows', () => {
+    const shown = { entries: [{ id: 'hf:a' }] } as RadarModel
+    expect(v.radarAction({ type: 'check', id: 'hf:a' }, shown)).toEqual({ type: 'check', id: 'hf:a' })
+    expect(v.radarAction({ type: 'import', id: 'hf:a', extra: 1 }, shown)).toEqual({ type: 'import', id: 'hf:a' })
+    for (const bad of [{ type: 'remove', id: 'hf:a' }, { type: 'check' }, { type: 'check', id: 5 }, { type: 'check', id: '' }, null, 'check',
+      { type: 'check', id: 'hf:other' }]) {
+      expect(v.radarAction(bad, shown)).toBeUndefined()
     }
+    expect(v.radarAction({ type: 'check', id: 'hf:a' }, undefined)).toBeUndefined()
   })
 })

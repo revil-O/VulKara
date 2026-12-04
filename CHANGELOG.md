@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.11.8 – 2026-12-04
+
+- **Enhance: Horizon.** A new built-in tool turns a tilted photo straight (horizon, shore, buildings), without a model.
+  *Automatic* measures the tilt from the long lines of the photo, or you set the angle by hand (±15°). A photo without a
+  clear horizon or clear verticals stays as it is, and the result says so (MEASUREMENTS 7dj).
+- **Enhance: Lens distortion.** A new built-in tool removes barrel and pincushion distortion, also from JPEG, HEIC and
+  PNG (no RAW needed). *Automatic* measures it from the long straight lines of the photo; the strength slider
+  (−100 to +100) sets it by hand. Fisheye photos are not meant for it.
+- **Edges for Upright, Horizon and Lens distortion.** Turning a photo leaves empty corners; *Edges* chooses what happens:
+  *Crop* (the default), *Fill* (LaMa paints them, up to about 12 % empty area, otherwise the photo is cropped and the
+  result says so) or *Transparent*, where the button *Fill edges with an image model* opens Inpainting with the empty
+  corners as the mask (one picture, not in a batch). On buildings at the picture's edge the LaMa fill can look milky.
+- **Scans: photographed pictures and documents.** The new button *Photographed …* (and HEIC/HEIF photos dropped onto the
+  page) finds a picture, poster or page as a quadrilateral and cuts it out as a straight rectangle, with four corners to
+  drag, a switch between rectangle and quadrilateral, and an aspect ratio of *As found*, A4, A5, Letter, 10 × 15 or
+  Square. The page's subtitle names photographed pictures too.
+- **The model radar looks back a full week.** Hugging Face's list of new text-to-image models holds every upload,
+  LoRAs included (about 60 a day), so the radar's 5 pages reached only about 4 days back; it now reads 10 pages of it and
+  a second list of new GGUF files. A week's run found 60 models instead of 53 (MEASUREMENTS 7di).
+- **Radar details.** *Recommended, tested on 24 GB* is outlined, so it is told apart from *measured on 16 GB*; a licence
+  Hugging Face only calls "other" reads "own licence (see the model page)"; model card descriptions skip underlined
+  headings, link bars ("User guide · 中文用户指南 · ComfyUI") and Windows line ends and put a bare list after the prose; an open info window shows a check's result at
+  once and follows a new radar run; it can only ask to check or import the model it shows.
+- **The update check after an import asks only about the new model.** It no longer checks every installed model, keeps
+  the others' results and shows its own error; a "Check now" while it runs waits for it instead of being skipped.
+
 ## 0.11.7 – 2026-12-03
 
 - **VulKara starts when macOS's region differs from its language.** With, for example, English as the language and

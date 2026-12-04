@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7dh). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7dj). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -985,6 +985,24 @@ const MORE = [
       ['Xet on (default), IPv4 first', '', 1.1, ['on', 'yes', '1.1']],
       ['Xet off, IPv4 not first', '', 80.6, ['off', 'no', '80.6']],
       ['Xet off, IPv4 first', '', 0.5, ['off', 'yes', '0.5']]] }] },
+  { id: 'radar-reach', tip: '7di', title: 'Model radar: how far the Hugging Face lists reach',
+    sub: 'The radar looks once a week. The Hugging Face list of new text-to-image models holds every upload, LoRAs included: on 2026-12-02 its 250 newest entries (5 pages, what the radar read until 0.11.6) reached back only about 4 days, and 62 % were LoRAs. There is no filter that leaves LoRAs out. From 0.11.8 the radar reads 10 pages of that list (about 8 days) and a second list of new GGUF files. One live radar run over the same 7 days on a Mac mini M4 (IPv4 first, like the engine): 60 models instead of 53; the radar leaves LoRAs out itself.',
+    tables: [{ bar: false, heads: ['Hugging Face list, 5 pages × 50', 'reaches back to', 'LoRAs among 250'], rows: [
+      ['text-to-image, newest first (until 0.11.6)', '', null, ['2026-11-28 22:39', '156']],
+      ['… only filter=diffusers', '', null, ['2026-11-24 07:26', '186']],
+      ['… only filter=gguf', 'the new second list', null, ['2026-10-10 21:19', '22']]] },
+    { bar: false, heads: ['One radar run over 7 days', 'entries', 'of them Hugging Face', 'of them GGUF'], rows: [
+      ['before: 5 pages, no GGUF list', '', null, ['53', '29', '1']],
+      ['after: 10 pages + GGUF list', '', null, ['60', '36', '3']]] }] },
+  { id: 'perspective-2', tip: '7dj', title: 'Perspective 2: Horizon, lens distortion and edges',
+    sub: 'The new Enhance tools on a 24 MP photo (6000 × 4000) on a Mac mini M4 with 16 GB, one job in the app per row, the engine already loaded. Crop cuts the empty corners away; Fill lets LaMa paint them. Fill costs most where a turn leaves long empty wedges (Horizon). On 12 MP the same tools took 5.3 s (Horizon, with the engine start) and 1.3 s (Upright); lens distortion on 8 MP took 1.3 s. Fill looked good on sky but milky on buildings at the edge, so Crop is the default.',
+    tables: [{ bar: true, heads: ['Tool and edges, 24 MP', 'time', 's'], rows: [
+      ['Horizon, Crop', '', 2.4, ['2.4']],
+      ['Horizon, Fill (LaMa)', '', 45.9, ['45.9']],
+      ['Upright, Crop', '', 2.6, ['2.6']],
+      ['Upright, Fill (LaMa)', '', 6.0, ['6.0']],
+      ['Lens distortion (Automatic), Crop', '', 3.2, ['3.2']],
+      ['Lens distortion (Automatic), Fill', '', 3.5, ['3.5']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {

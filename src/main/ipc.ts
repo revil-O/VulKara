@@ -5,7 +5,7 @@
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, net, powerSaveBlocker, ShareMenu, shell, type IpcMainInvokeEvent } from 'electron'
 import { type ChildProcess, execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { totalmem } from 'node:os'
 import { describeMac, macModel } from './mac_model'
@@ -34,10 +34,10 @@ import { cachedInfo, fetchInfo } from './lora_info'
 import { loraDetails, setCategory, setTriggerWords } from './loras'
 import { previewPicture, searchLoras, type FetchLike } from './lora_search'
 import { captionImage, detect, detectPose, findFaces } from './pose'
-import { checkPhotos, exportCopy } from './scans'
+import { HeicRenders, checkPhotos, exportCopy } from './scans'
 import { DevelopHelper, exportPhotos, grantPhotos, onlyDropped, rememberDropped } from './develop'
 import { loadPresets, loadSettings, removePreset, savePreset, saveSettings } from './develop_store'
-import { DEVELOP_EXT, DEVELOP_PHOTO, cleanSettings } from '../shared/develop'
+import { DEFAULT_SETTINGS, DEVELOP_EXT, DEVELOP_PHOTO, cleanSettings } from '../shared/develop'
 import { Trainer, folderImages } from './training'
 import { JobQueue } from './queue'
 import { runTool } from './tool_process'
@@ -48,14 +48,14 @@ import { ModelUpdates, tokenOnRetry } from './model_updates'
 import curatedModels from '@shared/data/curated_models.json'
 import { APP_CHECK_INTERVAL, AppUpdater, appCheckDue } from './app_update'
 import { checkToken, getToken, hasToken, setToken, type TokenService } from './secrets'
-import { closeViewers, isRadarInfo, isViewer, openRadarInfo, openViewer, radarAction, radarInfoPayload, viewerPayload } from './viewer'
+import { closeViewers, isRadarInfo, isViewer, openRadarInfo, openViewer, radarAction, radarInfoPayload, sendToRadarInfo, viewerPayload } from './viewer'
 import { isMonitor, monitorContents } from './monitor_window'
 import { confirmSplash, isSplash, splashState } from './splash'
 import { engineLine, mainLanguage, t } from './i18n'
 import { MAX_REFERENCES } from '@shared/engine_job'
 import { engineEnv, getSettings, helpersDir, historyDir, imagesDir, isValidSetting, modelsDir, scanExportDir, settableByPage, lorasDir, onSettingChanged, setSetting } from './settings'
 import type { LoraSearchRequest } from '@shared/lora_bases'
-import type { AppUpdateState, FoundPhotos, ImportJob, ImportRequest, QueueSnapshot, RadarAction, RadarModel, TrainingRequest, UpdateWork, ViewerAction, ViewerItem } from '@shared/api'
+import type { AppUpdateState, FoundPhotos, ImportJob, ImportRequest, QueueSnapshot, RadarModel, TrainingRequest, UpdateWork, ViewerAction, ViewerItem } from '@shared/api'
 import { FOLDER_KEYS, type FolderKey, type Settings } from '@shared/settings'
 import type { Job } from '@shared/types'
 
@@ -248,7 +248,7 @@ const imports = new ImportQueue(
       log(`[import] the model could not be linked into the models folder: ${(err as Error).message}`)
     }
     send('assets:change')
-    if (getSettings().modelUpdateChecks) void checkModelUpdates()
+    if (getSettings().modelUpdateChecks && typeof result.model_path === 'string') void checkModelUpdates(result.model_path)
     // the preview picture from the source passes the content filter like a result (safe mode included)
     const preview = typeof result.model_path === 'string' ? join(result.model_path, 'preview.jpg') : ''
     if (preview && existsSync(preview)) {
@@ -343,6 +343,14 @@ let developing: { stopped: boolean } | undefined
 let developHelper: DevelopHelper | undefined
 const developer = (): DevelopHelper =>
   (developHelper ??= new DevelopHelper(nativeHelper('develop', app.isPackaged, process.resourcesPath, app.getAppPath()), log, join(dataDir(), 'develop', 'previews')))
+// resolves when no develop export runs (the helper is busy with it, a second render would hit its time limit)
+const developIdle = async (): Promise<void> => {
+  while (developing) await new Promise((r) => setTimeout(r, 500))
+}
+// phone photos (HEIC) of the Scans page as JPEG for the engine, rendered by the develop helper with neutral settings; deleted at quit
+let heicRenders: HeicRenders | undefined
+const heics = (): HeicRenders =>
+  (heicRenders ??= new HeicRenders(join(app.getPath('temp'), `vulkara-heic-${process.pid}`), (path, out) => developer().render(path, DEFAULT_SETTINGS, out, 'jpeg'), developIdle))
 // a picture being described (caption:image), stopped by caption:stop
 let captioning: { proc?: ChildProcess; stopped: boolean } | undefined
 
@@ -404,16 +412,29 @@ const modelUpdates = (): ModelUpdates => (modelUpdatesChecker ??= new ModelUpdat
   log,
 }))
 
-/** Checks the installed models (never LoRAs: they have their own version check) and tells the pages. */
-let modelUpdatesRunning: Promise<unknown> | undefined
-function checkModelUpdates(): Promise<unknown> {
-  return (modelUpdatesRunning ??= (async () => {
-    const assets = listAssets().filter((a) => a.type === 'model').flatMap((a) => {
+/** Checks the installed models (never LoRAs: they have their own version check) and tells the pages; with `only`
+ *  just the model in that folder (one just imported), the others keep their last result. */
+// checks run one after the other: a full check asked for while one model is checked waits for it, never joins it
+let modelUpdatesQueue: Promise<unknown> = Promise.resolve()
+let fullCheck: Promise<unknown> | undefined
+function checkModelUpdates(only?: string): Promise<unknown> {
+  if (!only && fullCheck) return fullCheck
+  const run = async (): Promise<void> => {
+    const real = (p: string): string => { try { return realpathSync(p) } catch { return p } }
+    const assets = listAssets().filter((a) => a.type === 'model' && (!only || real(a.folder) === real(only))).flatMap((a) => {
       const manifest = readJsonFile(join(a.folder, 'model.json'))
       return manifest ? [{ folder: a.folder, manifest }] : []
     })
-    send('modelUpdates:changed', await modelUpdates().check(assets))
-  })().finally(() => { modelUpdatesRunning = undefined }))
+    if (only && !assets.length) return // a LoRA: it has its own version check
+    send('modelUpdates:changed', await modelUpdates().check(assets, { only: !!only }))
+  }
+  const p = modelUpdatesQueue.then(run, run)
+  modelUpdatesQueue = p.catch(() => undefined)
+  if (!only) {
+    fullCheck = p
+    void p.finally(() => { if (fullCheck === p) fullCheck = undefined }).catch(() => undefined)
+  }
+  return p
 }
 
 function readJsonFile(path: string): Record<string, unknown> | undefined {
@@ -453,6 +474,7 @@ let radarRunning: Promise<unknown> | undefined
 const radarCheck = (force: boolean): Promise<unknown> => (radarRunning ??= (async () => {
   const result = await modelRadar().check(force, !getSettings().allowExplicit)
   send('radar:changed', result)
+  sendToRadarInfo('radar:changed', result)
   return result
 })().finally(() => { radarRunning = undefined }))
 
@@ -656,6 +678,7 @@ export function registerIpc(): void {
     if (typeof id !== 'string' || !r || (r.stage !== 'C' && r.stage !== 'E')) throw new Error('Invalid radar result')
     const result = modelRadar().setResult(id, { stage: r.stage, plan: r.plan, reason: typeof r.reason === 'string' ? r.reason : undefined })
     send('radar:changed', result)
+    sendToRadarInfo('radar:changed', result) // an info window showing this model shows the new result
     return result
   })
   handle('radar:info', (model: RadarModel) => {
@@ -663,8 +686,8 @@ export function registerIpc(): void {
     openRadarInfo(model, win)
   })
   handleFrom('radar:infoPayload', (event) => radarInfoPayload(event.sender))
-  handle('radar:act', (a: RadarAction) => {
-    const action = radarAction(a)
+  handleFrom('radar:act', (event, a: unknown) => {
+    const action = radarAction(a, radarInfoPayload(event.sender))
     if (!action || !win || win.isDestroyed()) return
     send('radar:action', action)
     if (win.isMinimized()) win.restore()
@@ -1019,10 +1042,10 @@ export function registerIpc(): void {
     return res.filePaths[0]
   })
   // a batch on Enhance and Restore: pictures and folders (their pictures, not the subfolders'), granted as chosen
-  handle('files:chooseMany', async () => {
+  handle('files:chooseMany', async (photographed?: unknown) => {
     if (!win) return []
     const res = await dialog.showOpenDialog(win, { properties: ['openFile', 'openDirectory', 'multiSelections'],
-      filters: [{ name: t('main.dialogs.pictures'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }] })
+      filters: [{ name: t('main.dialogs.pictures'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', ...(photographed === true ? ['heic', 'heif'] : [])] }] })
     if (res.canceled) return []
     const out: string[] = []
     for (const p of res.filePaths) {
@@ -1227,17 +1250,20 @@ export function registerIpc(): void {
   })
 
   // Scans page: the photos on a scan found, then cut out into the export folder (engines/diffusers/scans.py)
-  const scanFile = (path: unknown): string => {
-    if (typeof path !== 'string' || !isAbsolute(path) || !/\.(png|jpe?g)$/i.test(path) || !existsSync(path)) throw new Error(t('main.files.choosePicture'))
+  const scanFile = (path: unknown, photographed = false): string => {
+    if (typeof path !== 'string' || !isAbsolute(path) || !(photographed ? /\.(png|jpe?g|heic|heif)$/i : /\.(png|jpe?g)$/i).test(path) || !existsSync(path)) throw new Error(t('main.files.choosePicture'))
     fileAccess.check(path)
     return path
   }
   handle('scans:find', (path: string) =>
     detect<FoundPhotos>(engineCommand('diffusers', ['find_photos', scanFile(path)]), engineEnv(), '__photos__', () => t('main.scans.needsDiffusers'), () => {}))
+  handle('scans:findQuads', async (path: string) =>
+    detect<FoundPhotos>(engineCommand('diffusers', ['find_quads', await heics().readable(scanFile(path, true))]), engineEnv(), '__quads__', () => t('main.scans.needsDiffusers'), () => {}))
   handle('scans:cut', async (path: string, photos: unknown, word: unknown) => {
-    const scan = scanFile(path)
-    holdForUpdate()
     const checked = checkPhotos(photos)
+    // a phone picture (HEIC) is read upright by the engine also for rectangle frames
+    const scan = await heics().readable(scanFile(path, checked.some((p) => p.quad) || (typeof path === 'string' && /\.hei[cf]$/i.test(path))))
+    holdForUpdate()
     // the word is part of a file name: no folder separators or characters Finder refuses
     const name = typeof word === 'string' ? word.replace(/[\\/:*?"<>|\0]/g, '').trim().slice(0, 40) : ''
     const out = scanExportDir()
@@ -1255,6 +1281,8 @@ export function registerIpc(): void {
       rmSync(job, { force: true })
     }
   })
+  // a removed scan: its rendered HEIC goes too
+  handle('scans:forget', (path: unknown) => { if (typeof path === 'string') heicRenders?.forget(path) })
   handle('scans:openFolder', async () => {
     mkdirSync(scanExportDir(), { recursive: true })
     await shell.openPath(scanExportDir())
@@ -1412,6 +1440,7 @@ export function shutdown(): void {
   updateWaiting = undefined
   exporting?.kill()
   developHelper?.stop()
+  heicRenders?.clear()
   monitor.stop()
   trainer.stop()
   imports.cancelAll()

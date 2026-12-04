@@ -193,16 +193,24 @@ def test_paging_stops_at_since():
     assert sum("cursor=2" in u for u, _ in fetch.calls) >= 1
 
 
-def test_at_most_five_pages():
+def test_the_new_list_reads_ten_pages_the_others_five():
     new = {"id": "a/new-model", "library_name": "diffusers", "tags": [], "createdAt": "2099-01-01T00:00:00.000Z"}
     fetch = _fake(lambda u, t: _std(u, t, hf_rows=[new], headers={"link": '<%s&cursor=2>; rel="next"' % u}))
     _run(fetch)
     per_list = {}
     for u, _ in fetch.calls:
         if "huggingface.co" in u:
-            key = "comfy" if "Comfy-Org" in u else "trending" if "trendingScore" in u else "new"
+            key = ("comfy" if "Comfy-Org" in u else "trending" if "trendingScore" in u else "gguf" if "filter=gguf" in u
+                   else "new")
             per_list[key] = per_list.get(key, 0) + 1
-    assert max(per_list.values()) == 5
+    # every text-to-image upload (LoRAs too) reaches only ~4 days back in 5 pages: the plain new list reads 10
+    assert (per_list["new"], per_list["gguf"], per_list["trending"]) == (10, 5, 5)  # the Comfy-Org fixture is older
+
+
+def test_a_model_in_the_new_and_the_gguf_list_shows_once():
+    row = {"id": "a/Flora-GGUF", "library_name": "gguf", "tags": ["gguf"], "createdAt": "2099-01-01T00:00:00.000Z"}
+    out = _run(_fake(lambda u, t: _std(u, t, hf_rows=[row])))
+    assert [e["ref"] for e in out["entries"]].count("a/Flora-GGUF") == 1
 
 
 def test_rate_limit_stops_with_partial():

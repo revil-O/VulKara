@@ -165,7 +165,14 @@ export interface ScanPhoto {
   h: number
   angle: number
   turn: 0 | 90 | 180 | 270
+  /** a photographed picture or document: its four corners (top left, top right, bottom right, bottom left) in the
+   *  upright picture's pixels; the frame is then cut straight out of them */
+  quad?: [number, number][]
+  aspect?: ScanAspect
 }
+
+/** The shape a quadrilateral is straightened to: as found, or a paper or print size. */
+export type ScanAspect = 'found' | 'a4' | 'a5' | 'letter' | '10x15' | 'square'
 
 /** The photos found on a scan, in reading order, and the scan's size. */
 export interface FoundPhotos {
@@ -836,8 +843,12 @@ export interface VulkaraApi {
   scans: {
     /** the photos on a scan (PNG or JPEG) */
     find(path: string): Promise<FoundPhotos>
+    /** the pictures and documents photographed on a table, as quadrilaterals (PNG, JPEG or HEIC) */
+    findQuads(path: string): Promise<FoundPhotos>
     /** the photos cut out into the export folder as "<scan> – <word> <n>.png"; the files written */
     cut(path: string, photos: ScanPhoto[], word: string): Promise<string[]>
+    /** a scan taken off the page: the JPEG rendered from its HEIC is deleted */
+    forget(path: string): Promise<void>
     /** the export folder in the Finder */
     openFolder(): Promise<void>
   }
@@ -886,7 +897,8 @@ export interface VulkaraApi {
     url(path: string): string
     choose(kind: 'image' | 'folder' | 'model'): Promise<string | undefined>
     /** pictures and folders for a batch (a folder: its pictures); every one granted to the pages */
-    chooseMany(): Promise<string[]>
+    /** photographed: HEIC files can be chosen too */
+    chooseMany(photographed?: boolean): Promise<string[]>
     saveAs(path: string, suggestedName: string): Promise<boolean>
     reveal(path: string): Promise<void>
     /** macOS's share menu for a result (Mail, Messages, AirDrop, apps that offer themselves); false: not allowed */

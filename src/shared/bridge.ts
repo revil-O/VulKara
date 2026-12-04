@@ -149,7 +149,9 @@ export function makeApi(call: Call, on: On, extra: BridgeExtra): VulkaraApi {
     },
     scans: {
       find: (path) => call('scans:find', path),
+      findQuads: (path) => call('scans:findQuads', path),
       cut: (path, photos, word) => call('scans:cut', path, photos, word),
+      forget: (path) => call('scans:forget', path),
       openFolder: () => call('scans:openFolder'),
     },
     develop: {
@@ -184,7 +186,7 @@ export function makeApi(call: Call, on: On, extra: BridgeExtra): VulkaraApi {
     files: {
       url: (path) => extra.fileUrl(path),
       choose: (kind) => call('files:choose', kind),
-      chooseMany: () => call('files:chooseMany'),
+      chooseMany: (photographed) => call('files:chooseMany', photographed),
       saveAs: (path, suggestedName) => call('files:saveAs', path, suggestedName),
       reveal: (path) => call('files:reveal', path),
       share: (path) => call('files:share', path),
