@@ -17,6 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import net
 import paths
 
 SIZE = 384
@@ -160,23 +161,11 @@ def _save(data, folder, name=FILE):
     return os.path.join(folder, name)
 
 
-class _HttpsOnly(urllib.request.HTTPRedirectHandler):
-    """A redirect may not leave https, and a token does not follow it to another host."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if urllib.parse.urlparse(newurl).scheme != "https":
-            raise ValueError("The picture moved to a plain http address")
-        new = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if new is not None and urllib.parse.urlparse(newurl).hostname != urllib.parse.urlparse(req.full_url).hostname:
-            new.remove_header("Authorization")  # urllib copies it to any host; a token belongs to its own host
-        return new
-
-
 def _get(url):
     """A picture from the web; https only (the URLs come from Civitai's answers)."""
     if urllib.parse.urlparse(url or "").scheme != "https":
         raise ValueError("Not an https address: %s" % str(url)[:100])
-    opener = urllib.request.build_opener(_HttpsOnly)
+    opener = urllib.request.build_opener(net.HttpsOnlyRedirect)
     with opener.open(urllib.request.Request(url, headers={"User-Agent": "VulKara"}), timeout=30) as r:
         data = r.read(MAX_DOWNLOAD + 1)
     if len(data) > MAX_DOWNLOAD:

@@ -14,6 +14,9 @@ const OTHER_ENGINE = new Map((photoTools.tools as { variants?: Record<string, { 
 export const photoToolEngine = (variant: unknown): 'diffusers' | 'mlx' =>
   OTHER_ENGINE.get(String(variant)) === 'mlx' ? 'mlx' : 'diffusers'
 
+// the pre-quantized mflux packages make pictures from text only (no input picture, mask, reference or control picture)
+export const MLX_TEXT_ONLY = ['flux2_klein_mlx', 'z_image_mlx']
+
 /** further pictures beside the input picture an edit model takes at most (Fibo 2.0 edits four together) */
 export const MAX_REFERENCES = 3
 

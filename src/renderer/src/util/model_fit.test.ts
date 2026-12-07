@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { guidanceHint, stepsHint } from './model_fit'
+import { guidanceHint, researchOnlyHint, stepsHint } from './model_fit'
 import type { ModelMeta } from '@shared/types'
 
 const meta = (m: Partial<ModelMeta> & { steps: number; guidance: number }): ModelMeta => {
@@ -85,8 +85,22 @@ describe('guidance for the model', () => {
     expect(guidanceHint({ ...SDXL_TURBO, runtime: 'comfyui' }, 7, 4)).not.toBeNull()
   })
 
+  it('treats the MLX 4-bit packages as distilled klein 4B and Z-Image Turbo on MLX', () => {
+    const kleinPkg = { ...KLEIN, arch: 'flux2_klein_mlx', runtime: 'mlx' } as ModelMeta
+    expect(guidanceHint(kleinPkg, 4, 4)).not.toBeNull()
+    expect(guidanceHint(kleinPkg, 4, 20)).toBeNull()
+    expect(guidanceHint({ ...ZIT, arch: 'z_image_mlx', runtime: 'mlx' }, 5, 8)?.text).toBe('This distilled Z-Image has no guidance: this value has no effect.')
+  })
+
   it('says nothing for an unknown model or one without defaults', () => {
     expect(guidanceHint(undefined, 7, 25)).toBeNull()
     expect(guidanceHint({ ...SCHNELL, defaults: undefined }, 7, 25)).toBeNull()
+  })
+
+  it('names the licence of a model for research only (Qwen-Image 2.1), at import and on the model', () => {
+    expect(researchOnlyHint('qwen_image21')).toBe('Qwen Research License Agreement: Research and evaluation only; commercial use needs a separate licence from Alibaba (Tongyi Lab).')
+    expect(researchOnlyHint('qwen_image')).toBe('')
+    expect(researchOnlyHint('fibo2')).toBe('')
+    expect(researchOnlyHint(undefined)).toBe('')
   })
 })

@@ -12,7 +12,7 @@ import { stepsHint } from '../util/model_fit'
 import { useAssetsStore } from '../stores/assets'
 import { useQueueStore } from '../stores/queue'
 import { cleanError } from '../stores/runtimes'
-import { PLAN_TEXT, coverage, fitView, frameFor, planFor, resizeFrame, type Corner, type Layer, type Rect } from '../util/canvas_plan'
+import { PLAN_TEXT, canvasModels, coverage, fitView, frameFor, planFor, resizeFrame, type Corner, type Layer, type Rect } from '../util/canvas_plan'
 import { formatDuration } from '../util/format'
 import { CONSENT_QUESTION } from '@shared/content_policy'
 import type { Job } from '@shared/types'
@@ -20,11 +20,10 @@ import type { QueuedJob } from '@shared/api'
 import { seedOf } from '@/util/seed'
 import { pickImage } from '../util/pick_image'
 import { askConsent } from '../util/consent'
+import { viewerOverlay } from '../viewer_overlay'
 import { t } from '../i18n'
 
 const RATIOS = [{ id: '1:1', w: 1, h: 1 }, { id: '3:4', w: 3, h: 4 }, { id: '4:3', w: 4, h: 3 }, { id: '16:9', w: 16, h: 9 }, { id: '9:16', w: 9, h: 16 }]
-// model families that can fill a masked part
-const FILL_FAMILIES = ['sdxl', 'sd3', 'flux1', 'chroma', 'z_image']
 const STORE_KEY = 'vk.canvas'
 
 const assets = useAssetsStore()
@@ -52,9 +51,7 @@ const pending = ref<{ id: string; frame: Rect }>()
 const stage = ref<HTMLElement>()
 const mask = ref<HTMLCanvasElement>()
 
-const models = computed(() => assets.models
-  .filter((m) => m.meta.kind === 'image' && m.meta.runtime !== 'comfyui' && !m.meta.inpaintOnly)
-  .map((m) => ({ asset: m, canFill: m.meta.inpaint === true || FILL_FAMILIES.includes(m.meta.family) })))
+const models = computed(() => canvasModels(assets.models))
 const model = computed(() => models.value.find((m) => m.asset.id === modelId.value))
 const native = computed(() => Number(model.value?.asset.meta.defaults?.width) || 1024)
 // steps far above what a distilled model is made for (typed in; a new model brings its own)
@@ -456,7 +453,7 @@ async function exportPng(): Promise<void> {
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement).tagName)) return
+  if (event.defaultPrevented || viewerOverlay.value || ['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement).tagName)) return
   if ((event.key === 'Delete' || event.key === 'Backspace') && selected.value) removeSelected()
   else if (event.key === 'z' && (event.metaKey || event.ctrlKey)) undo()
   else if (event.key === 'v') tool.value = 'move'

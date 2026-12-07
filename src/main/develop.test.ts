@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Oliver Schmidt
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../shared/develop'
-import { DevelopHelper, exportPhotos, grantPhotos, limit, onlyDropped, photosIn, rememberDropped, timeoutsFor } from './develop'
+import { DevelopHelper, exportPhotos, grantPhotos, limit, onlyDropped, photoPath, photosIn, rememberDropped, timeoutsFor } from './develop'
 
 const FAKE = join(__dirname, 'develop.fake-helper.mjs')
 let root: string
@@ -53,6 +53,13 @@ describe('DevelopHelper', () => {
     expect(existsSync(outside)).toBe(true)
     expect(existsSync(viaLink)).toBe(true)
   })
+  it('forget ignores relative paths', () => {
+    mkdirSync(join(root, 'previews'))
+    const file = join(root, 'previews', 'a.jpg')
+    writeFileSync(file, 'x')
+    expect(helper.forget([relative(process.cwd(), file)])).toBe(0)
+    expect(existsSync(file)).toBe(true)
+  })
   it('rejects a request when the helper dies and starts again for the next one', async () => {
     await expect(helper.render('/p/crash', DEFAULT_SETTINGS, join(root, 'x.jpg'), 'jpeg')).rejects.toThrow()
     await expect(helper.info('/p/a')).resolves.toMatchObject({ ok: true })
@@ -97,13 +104,26 @@ describe('exportPhotos', () => {
     expect(calls.filter((c) => c[2]).length).toBe(2)
     expect(calls.at(-1)).toEqual([1, 1, false, true])
   })
-  it('leaves no .part behind when stopped during a photo', async () => {
+  it('fails a missing photo without waiting for the queue', async () => {
+    const t0 = Date.now()
+    const gone = join(root, 'a', 'gone.NEF')
+    // the stop after 1 s only ends the wait of a broken export; a fixed one never waits
+    const r = await exportPhotos(helper, [{ ...item(gone), error: 'missing' }], opts({ busy: () => true, pollMs: 5, stopped: () => Date.now() - t0 > 1000 }))
+    expect(r).toEqual([{ path: gone, error: 'missing' }])
+    expect(Date.now() - t0).toBeLessThan(500)
+  })
+  it('leaves no .part behind when stopped during a photo, and the stopped photo is no failure', async () => {
     let stopped = false
     setTimeout(() => { stopped = true; helper.stop() }, 300)
     const r = await exportPhotos(helper, [item(photo('a', 'stall.NEF')), item(photo('a', 'next.NEF'))], opts({ stopped: () => stopped }))
-    expect(r.length).toBe(1)
-    expect(r[0].error).toBeTruthy()
+    // no result at all: the page lists it with the others the stop left out, never as "failed"
+    expect(r).toEqual([])
     expect(readdirSync(join(root, 'out'))).toEqual([])
+  })
+  it('says the helper was stopped in the app language', async () => {
+    const pending = helper.render(photo('a', 'stall.NEF'), DEFAULT_SETTINGS, join(root, 'x.jpg'), 'jpeg')
+    setTimeout(() => helper.stop(), 100)
+    await expect(pending).rejects.toThrow('Developing was stopped.')
   })
   it('counts a photo that could not be opened as failed and exports the rest', async () => {
     const r = await exportPhotos(helper, [{ ...item(photo('a', 'gone.NEF')), error: 'missing' }, item(photo('a', 'ok.NEF'))], opts())
@@ -117,46 +137,61 @@ describe('exportPhotos', () => {
   })
 })
 
+describe('photoPath', () => {
+  it('tells a missing photo from a file that is no RAW or HEIC photo', () => {
+    const ok = photo('a', 'ok.NEF')
+    expect(photoPath(ok)).toBe(ok)
+    expect(() => photoPath(join(root, 'a', 'gone.NEF'))).toThrow(/not found/)
+    expect(() => photoPath(photo('a', 'notes.txt'))).toThrow('Choose a RAW or HEIC photo.')
+    expect(() => photoPath('a/ok.NEF')).toThrow('Choose a RAW or HEIC photo.')
+    expect(() => photoPath(42)).toThrow('Choose a RAW or HEIC photo.')
+  })
+})
+
 describe('photosIn', () => {
-  it('reads one folder level: photos sorted, no dotfiles, no subfolders, no other files', () => {
+  it('reads one folder level: photos sorted, no dotfiles, no subfolders, no other files', async () => {
     for (const n of ['b.nef', 'a.dng', 'c.CR3', '.hidden.raw', 'notes.txt']) photo('in', n)
     photo('in/sub', 'd.nef')
-    const r = photosIn([join(root, 'in')])
+    const r = await photosIn([join(root, 'in')])
     expect(r.photos).toEqual(['a.dng', 'b.nef', 'c.CR3'].map((n) => join(root, 'in', n)))
     expect(r.folders).toEqual([join(root, 'in')])
     expect(r.cut).toBe(false)
   })
-  it('cuts at the limit', () => {
+  it('cuts at the limit', async () => {
     for (let i = 0; i < 600; i++) photo('many', `p${String(i).padStart(3, '0')}.nef`)
-    const r = photosIn([join(root, 'many')])
+    const r = await photosIn([join(root, 'many')])
     expect(r.photos).toHaveLength(500)
     expect(r.cut).toBe(true)
   })
-  it('mixes files and folders, drops doubles, and skips non-photos', () => {
+  it('mixes files and folders, drops doubles, and skips non-photos', async () => {
     const f = photo('x', 'one.nef')
     photo('y', 'two.nef')
-    const r = photosIn([f, join(root, 'y'), f, join(root, 'x', 'gone.nef'), photo('x', 'a.txt')])
+    const r = await photosIn([f, join(root, 'y'), f, join(root, 'x', 'gone.nef'), photo('x', 'a.txt')])
     expect(r.photos).toEqual([f, join(root, 'y', 'two.nef')])
     expect(r.folders).toEqual([join(root, 'y')])
   })
-  it('counts files only: a folder named like a photo is none', () => {
+  it('counts files only: a folder named like a photo is none', async () => {
     mkdirSync(join(root, 'in', 'x.nef'), { recursive: true })
     const a = photo('in', 'a.nef')
-    expect(photosIn([join(root, 'in'), join(root, 'in', 'x.nef')]).photos).toEqual([a])
+    expect((await photosIn([join(root, 'in'), join(root, 'in', 'x.nef')])).photos).toEqual([a])
   })
-  it.skipIf(process.getuid?.() === 0)('an unreadable folder does not throw and counts as no photos', () => {
+  it.skipIf(process.getuid?.() === 0)('an unreadable folder does not throw and counts as no photos', async () => {
     const a = photo('ok', 'a.nef')
     photo('locked', 'b.nef')
     chmodSync(join(root, 'locked'), 0o000)
     try {
-      expect(photosIn([join(root, 'locked'), join(root, 'ok')]).photos).toEqual([a])
+      expect((await photosIn([join(root, 'locked'), join(root, 'ok')])).photos).toEqual([a])
     } finally {
       chmodSync(join(root, 'locked'), 0o755)
     }
   })
-  it('an empty folder gives nothing', () => {
+  it('sorts by name with numbers before cutting', async () => {
+    for (const n of ['IMG_10.nef', 'IMG_2.nef', 'IMG_1.nef']) photo('num', n)
+    expect(await photosIn([join(root, 'num')], 2)).toEqual({ photos: ['IMG_1.nef', 'IMG_2.nef'].map((n) => join(root, 'num', n)), folders: [join(root, 'num')], cut: true })
+  })
+  it('an empty folder gives nothing', async () => {
     mkdirSync(join(root, 'empty'))
-    expect(photosIn([join(root, 'empty')])).toEqual({ photos: [], folders: [join(root, 'empty')], cut: false })
+    expect(await photosIn([join(root, 'empty')])).toEqual({ photos: [], folders: [join(root, 'empty')], cut: false })
   })
 })
 
@@ -165,24 +200,24 @@ describe('grantPhotos', () => {
     const got = { files: [] as string[], folders: [] as string[] }
     return { got, access: { grantFiles: (p: string[]) => got.files.push(...p), grantFolder: (p: string) => got.folders.push(p) } }
   }
-  it('grants the photo files only, never the folder', () => {
+  it('grants the photo files only, never the folder', async () => {
     const a = photo('in', 'a.nef')
     photo('in', 'n.txt')
     const { got, access } = fake()
-    grantPhotos([join(root, 'in')], access)
+    await grantPhotos([join(root, 'in')], access)
     expect(got).toEqual({ files: [a], folders: [] })
   })
 })
 
 describe('onlyDropped', () => {
-  it('keeps only paths that were dropped; an undropped folder gives no photos', () => {
+  it('keeps only paths that were dropped; an undropped folder gives no photos', async () => {
     const a = photo('in', 'a.nef')
     const set = new Set<string>()
     rememberDropped(set, join(root, 'other'))
     expect(onlyDropped([join(root, 'in'), 'x', 5], set)).toEqual([])
-    expect(photosIn(onlyDropped([join(root, 'in')], set))).toEqual({ photos: [], folders: [], cut: false })
+    expect(await photosIn(onlyDropped([join(root, 'in')], set))).toEqual({ photos: [], folders: [], cut: false })
     rememberDropped(set, join(root, 'in'))
-    expect(photosIn(onlyDropped([join(root, 'in')], set)).photos).toEqual([a])
+    expect((await photosIn(onlyDropped([join(root, 'in')], set))).photos).toEqual([a])
     expect(onlyDropped('nope', set)).toEqual([])
   })
   it('forgets the oldest path when full', () => {

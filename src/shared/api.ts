@@ -630,6 +630,7 @@ export interface RadarStatus {
 export interface ImportInfo {
   kind: 'model' | 'lora'
   label: string
+  arch?: string
   downloadGb: number
   gated: boolean
   fits?: boolean

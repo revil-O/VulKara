@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7dj). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7dl). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -1003,6 +1003,25 @@ const MORE = [
       ['Upright, Fill (LaMa)', '', 6.0, ['6.0']],
       ['Lens distortion (Automatic), Crop', '', 3.2, ['3.2']],
       ['Lens distortion (Automatic), Fill', '', 3.5, ['3.5']]] }] },
+  { id: 'mlx-packages', tip: '7dk', title: 'MLX 4-bit packages and Qwen-Image 2.1 over MLX',
+    sub: 'Ready-made 4-bit packages for the MLX runtime on a Mac mini M4 with 16 GB, 1024 px, seed 42, in the app. Installed without Xet (with hf-xet 1.6.0 a download stood still for 26 min; without it both packages came in 2:14 min). They make pictures from text only and keep the speed per step of the runtime-quantized models (klein 4B 11.1 s, Z-Image 17.4 s); the gain is the first start: Z-Image 144.5 s against 214 s from the 16-bit repo. Qwen-Image 2.1 straight over MLX needed 29-33 GB on this Mac and swapped up to 22.5 GB; in the app it went on with Diffusers (peak 12.3 GB). Computed, not measured: the MLX plan adds the 3 GB the spike needed above it (29.33 against 26.29 GB), so over MLX Qwen-Image 2.1 needs 26.5 GB at least: it does not fit 24 or 32 GB (budget 25.6 GB) and fits from 36 GB in 4 bit with the text encoder freed after the prompt (budget 28.8 GB).',
+    tables: [{ bar: true, heads: ['Package, picture in the app', 'peak', 's'], rows: [
+      ['FLUX.2 [klein] 4B, MLX 4 bit', 'plan 7.7 GB', 49.3, ['6.96 GB', '49.3']],
+      ['Z-Image Turbo, MLX 4 bit', 'plan 7.9 GB', 144.5, ['8.34 GB', '144.5']]] },
+    { bar: false, heads: ['Qwen-Image 2.1, 8 steps', 'time', 'peak'], rows: [
+      ['mflux q4, 1024² (spike)', 'swap 18.41 GB after', null, ['217.5 s', '29.33 GB']],
+      ['mflux q8, 1024² (spike)', 'swap 21.49 GB after', null, ['218.9 s', '32.88 GB']],
+      ['Diffusers fallback, q8, 768² (app)', 'MLX refused', null, ['400.5 s', '12.3 GB']]] },
+    { bar: false, heads: ['Qwen-Image 2.1 over MLX, computed not measured', 'budget', 'smallest plan'], rows: [
+      ['16 GB Mac: does not fit', '', null, ['12.0 GB', '26.5 GB']],
+      ['24 GB Mac: does not fit', '', null, ['19.2 GB', '26.5 GB']],
+      ['32 GB Mac: does not fit', '', null, ['25.6 GB', '26.5 GB']],
+      ['36 GB Mac: fits in 4 bit, text encoder freed', '', null, ['28.8 GB', '26.5 GB']]] }] },
+  { id: 'large-downloads', tip: '7dl', title: 'Large downloads without Xet and the stall watchdog',
+    sub: 'The 12.8 GB Ming-Image text encoder through the app\'s import code (huggingface_hub 1.33, Xet off, stall watchdog and 1 MiB chunks active) on a Mac mini M4 with 16 GB over a wired line: 209 s in total, 61.2 MB/s on average, of which about 85 s passed before the first byte (the measurement script lacked the app\'s IPv4-first setting, so the connection first hung on an IPv6 address of the CDN); the transfer itself ran at 100-107 MB/s, about 122 s, which is what to expect in the app (derived from this run). Peak memory of the process 102 MB, the watchdog (180 s without a byte, one second try) did not fire. The SHA-256 check of the whole file took 19.0 s (676 MB/s). A running download looks stalled only below about 5.8 kB/s. Hub 1.33 restarts a stalled file from zero, hub 0.36 resumes it. Qwen-Image 2.1 on Diffusers at 16 GB: the peak of 12.3 GB happens while a new prompt is encoded (the 8 bit text encoder loads), not while the picture is made (plan 10.68 GB at 768 px); the one-time quantization runs in a separate process (peaks of 6.4 and 6.9 GB, swap up by about 0.7 GB over the job). The figures for the text encoder size and the encoding cost are computed, not measured.',
+    tables: [{ bar: true, heads: ['Download', 'size', 's'], rows: [
+      ['Ming-Image text encoder, Xet off', '12.81 GB, 61.2 MB/s', 209.2, ['12.81 GB', '209.2']],
+      ['SHA-256 over the same file', '676 MB/s', 19.0, ['12.81 GB', '19.0']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {

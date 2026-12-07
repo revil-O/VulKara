@@ -37,15 +37,15 @@ def root():
 def ensure_model(name, report=None):
     """The detector's folder, fetched once at its pinned commit and checked (pinned.py)."""
     import pinned
-    from importer import _ProgressWatcher
+    from importer import _watched
     spec = MODELS[name]
     d = root() / name
     if pinned.ready(spec["repo"], str(d)):
         return d
     d.mkdir(parents=True, exist_ok=True)
     stage = "Downloading %s preprocessor (%.2f GB, one-time)" % (name, spec["size_gb"])
-    with _ProgressWatcher(str(d), int(spec["size_gb"] * 1024 ** 3), stage, report=report):
-        pinned.fetch_pinned(spec["repo"], str(d))
+    _watched(lambda: pinned.fetch_pinned(spec["repo"], str(d)), str(d), int(spec["size_gb"] * 1024 ** 3), stage,
+             report=report)
     return d
 
 

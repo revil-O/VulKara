@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import net
 import registry
 
 HF_LIBRARIES = {"diffusers", "diffusion-single-file", "gguf", "mlx"}
@@ -157,18 +158,14 @@ _CIVITAI = "https://civitai.com/api/v1/"
 _MFLUX = "https://api.github.com/repos/filipstrand/mflux/releases?per_page=5"
 
 
-def default_fetch(url, token=None):
-    """(status, headers lower-cased, body) of an https GET; HTTP errors give their status, connection errors raise.
-    The token goes only to huggingface.co."""
-    import previews
+def default_fetch(url):
+    """(status, headers lower-cased, body) of an https GET without a token (the lists are public); HTTP errors give
+    their status, connection errors raise."""
     if urllib.parse.urlparse(url).scheme != "https":
         raise ValueError("Not an https address: %s" % url[:100])
-    headers = {"User-Agent": "VulKara"}
-    if token and urllib.parse.urlparse(url).hostname == "huggingface.co":
-        headers["Authorization"] = "Bearer " + token
     try:
-        with urllib.request.build_opener(previews._HttpsOnly).open(
-                urllib.request.Request(url, headers=headers), timeout=20) as r:
+        with urllib.request.build_opener(net.HttpsOnlyRedirect).open(
+                urllib.request.Request(url, headers={"User-Agent": "VulKara"}), timeout=20) as r:
             return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read()
     except urllib.error.HTTPError as e:
         return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read()
@@ -203,7 +200,7 @@ def _pages(fetch, url, rows_of, next_of, created_of, since_iso, state, max_pages
     rows = []
     for _ in range(max_pages):
         try:
-            status, headers, body = fetch(url, None)
+            status, headers, body = fetch(url)
         except (OSError, http.client.HTTPException):
             state["stopped"] = "offline"
             break
@@ -233,10 +230,9 @@ def _iso(epoch):
     return datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def run(since, curated, known_enums, safe, token=None, fetch=None):
+def run(since, curated, known_enums, safe, fetch=None):
     """One radar run: {"checked_at", "entries" (classified, merged), "enums", "stopped" (None/"rate"/"offline")}.
-    known_enums: Civitai base-model names of the last run. The lists are public, so token is never sent (no
-    per-repository request exists yet; default_fetch would still keep it to huggingface.co)."""
+    known_enums: Civitai base-model names of the last run. The lists are public: no token is sent."""
     fetch = fetch or default_fetch
     since_iso, state, items = _iso(since), {"stopped": None}, []
     enums = sorted(known_enums)

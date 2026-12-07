@@ -14,6 +14,8 @@ import re
 import urllib.parse
 import urllib.request
 
+import net
+
 API = "https://civitai.com/api/v1"
 
 # civitai "baseModel" -> (our architecture or None, the family its LoRAs belong to, the sub-base). The first
@@ -111,18 +113,10 @@ def _request(url, token=None, start=0):
     return urllib.request.Request(url, headers=headers)
 
 
-class _DropAuthOnRedirect(urllib.request.HTTPRedirectHandler):
-    """Downloads redirect to a signed storage URL; sending the API key there as well makes the
-    storage answer HTTP 400 (two authentication methods). urllib keeps headers on redirects.
-    Redirects to plain http are refused."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if urllib.parse.urlparse(newurl).scheme != "https":
-            raise CivitaiError("Civitai redirected the download to an insecure address")
-        new = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if new is not None and urllib.parse.urlparse(newurl).hostname != urllib.parse.urlparse(req.full_url).hostname:
-            new.remove_header("Authorization")
-        return new
+class _DropAuthOnRedirect(net.HttpsOnlyRedirect):
+    """Downloads redirect to a signed storage URL; sending the API key there as well makes the storage answer HTTP 400
+    (two authentication methods): net.HttpsOnlyRedirect drops it on another host and refuses plain http."""
+    error = CivitaiError, "Civitai redirected the download to an insecure address"
 
 
 _opener = urllib.request.build_opener(_DropAuthOnRedirect)

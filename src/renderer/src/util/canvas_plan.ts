@@ -3,6 +3,17 @@
 // The AI Canvas: pictures as layers on an endless surface and a frame in which the model paints. What lies
 // under the frame decides what "Generate" does.
 import type { PlainKey } from '@shared/i18n'
+import type { Asset } from '@shared/types'
+import { MLX_TEXT_ONLY } from '@shared/engine_job'
+
+// model families that can fill a masked part
+const FILL_FAMILIES = ['sdxl', 'sd3', 'flux1', 'chroma', 'z_image']
+
+/** The models the canvas offers, and whether each can fill (extend, repaint). The text-only MLX packages are left
+ *  out: the canvas picks new/extend/repaint from what lies under the frame, there is no mode the user picks for text only. */
+export const canvasModels = (models: Asset[]): { asset: Asset; canFill: boolean }[] => models
+  .filter((m) => m.meta.kind === 'image' && m.meta.runtime !== 'comfyui' && !m.meta.inpaintOnly && !MLX_TEXT_ONLY.includes(m.meta.arch))
+  .map((m) => ({ asset: m, canFill: m.meta.inpaint === true || FILL_FAMILIES.includes(m.meta.family) }))
 
 export interface Rect {
   x: number

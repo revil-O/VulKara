@@ -113,12 +113,14 @@ export function nudgeCrop(c: Crop, key: string, mods: { shift: boolean; alt: boo
   const dir = ARROWS[key]
   if (!dir) return null
   const step = mods.alt ? 0.002 : 0.01
-  return dragCrop(c, mods.shift ? 'se' : 'move', dir[0] * step, dir[1] * step, ratio ?? undefined)
+  // a fixed ratio takes the width from dx only, so ↑/↓ turn into the matching width step
+  const dx = dir[0] * step || (mods.shift && ratio ? dir[1] * step * ratio : 0)
+  return dragCrop(c, mods.shift ? 'se' : 'move', dx, dir[1] * step, ratio ?? undefined)
 }
 
-/** What a key does in the list of pictures: select, remove or toggle the picture at index; null = not ours (also with ⌘ ⌃ ⌥, or a repeating remove key). inField: focus is not on the list. */
-export function listKey(key: string, mods: { meta: boolean; ctrl: boolean; alt: boolean; repeat: boolean }, index: number, count: number, inField: boolean): { select?: number; remove?: number; toggle?: number } | null {
-  if (inField || count < 1 || mods.meta || mods.ctrl || mods.alt) return null
+/** What a key does in the list of pictures: select, remove or toggle the picture at index; null = not ours (also with ⌘ ⌃ ⌥, or a repeating remove key). offList: focus is not on the list. */
+export function listKey(key: string, mods: { meta: boolean; ctrl: boolean; alt: boolean; repeat: boolean }, index: number, count: number, offList: boolean): { select?: number; remove?: number; toggle?: number } | null {
+  if (offList || count < 1 || mods.meta || mods.ctrl || mods.alt) return null
   if (key === 'ArrowUp') return { select: Math.max(0, index - 1) }
   if (key === 'ArrowDown') return { select: Math.min(count - 1, index + 1) }
   if (key === 'Home') return { select: 0 }
@@ -131,15 +133,25 @@ export function listKey(key: string, mods: { meta: boolean; ctrl: boolean; alt: 
 /** A note as a key; the template translates it. */
 export type DevelopNote = { key: string; args?: Record<string, string | number> }
 
-/** Export results sorted: saved files, failures by file name; askFirst when going on would leave some out. */
-export function exportSummary(results: { path: string; out?: string; error?: string }[]): { saved: string[]; failed: { name: string; error: string }[]; canGoOn: boolean; askFirst: boolean } {
+const fileName = (p: string): string => p.split(/[\\/]/).pop() ?? p
+
+/** Export results sorted: saved files, failures by file name, left = names of the photos a stop left without a result (of paths, the photos sent); askFirst when going on would leave some out. */
+export function exportSummary(results: { path: string; out?: string; error?: string }[], paths = results.map((r) => r.path)): { saved: string[]; failed: { name: string; error: string }[]; left: string[]; canGoOn: boolean; askFirst: boolean } {
   const saved = results.filter((r) => !r.error && r.out).map((r) => r.out as string)
-  const failed = results.filter((r) => r.error).map((r) => ({ name: r.path.split(/[\\/]/).pop() ?? r.path, error: r.error as string }))
-  return { saved, failed, canGoOn: saved.length > 0, askFirst: saved.length > 0 && failed.length > 0 }
+  const failed = results.filter((r) => r.error).map((r) => ({ name: fileName(r.path), error: r.error as string }))
+  const done = new Set(results.map((r) => r.path))
+  const left = paths.filter((p) => !done.has(p)).map(fileName)
+  return { saved, failed, left, canGoOn: saved.length > 0, askFirst: saved.length > 0 && (failed.length > 0 || left.length > 0) }
 }
 
-/** Old preview files no longer in use. */
-export const previewsToDelete = (old: string[], keep: string[]): string[] => old.filter((f) => !keep.includes(f))
+/** The last export's result after a photo is removed: an emptied list drops it, so Undo brings back the photo, never the old result. */
+export const keptExport = <T>(result: T, photosLeft: number): T | null => (photosLeft ? result : null)
+
+/** Old preview files nothing shows any more (list pictures, the open picture, "Before"). */
+export function leftOver(old: (string | undefined)[], photos: { thumbFile?: string }[], previewFile: string, beforeFile: string): string[] {
+  const keep = new Set([...photos.map((p) => p.thumbFile), previewFile, beforeFile])
+  return old.filter((f): f is string => !!f && !keep.has(f))
+}
 
 /** A frame that covers (nearly) the whole picture is no crop at all. */
 export const isFull = (c: Crop | undefined): boolean => !c || (c.x < 1e-3 && c.y < 1e-3 && c.w > 0.999 && c.h > 0.999)

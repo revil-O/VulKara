@@ -72,6 +72,7 @@ const BY_ARCH: Record<string, string> = {
   sd35_large: 'sd35_large', flux1_dev: 'flux1_dev', flux1_fill: 'flux1_dev', flux1_schnell: 'flux1_schnell', chroma: 'chroma', flux2_dev: 'flux2_dev',
   flux2_klein: 'flux2_klein4', flux3_klein: 'flux3_klein', qwen_image: 'qwen_image', qwen_image21: 'qwen_image21', krea2: 'krea2', anima: 'anima', lumina2: 'lumina2', ernie_image: 'ernie_image', auraflow: 'auraflow', auraflow_diffusers: 'auraflow',
   ideogram4: 'ideogram4', wan22_ti2v: 'wan22_5b', wan22_i2v_14b: 'wan22_14b', z_image: 'z_image_turbo',
+  flux2_klein_mlx: 'flux2_klein4', z_image_mlx: 'z_image_turbo',  // the pre-quantized MLX packages
 }
 
 // Civitai's base model of a checkpoint is more precise than the architecture: a Pony checkpoint is an SDXL

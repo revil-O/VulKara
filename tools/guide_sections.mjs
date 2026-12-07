@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 // The one place that reads the user guide (docs/USER_GUIDE.md and docs/<lang>/USER_GUIDE.md) into a list of sections:
-// the website's feature pages, the JSON-LD featureList and llms.txt use it. tools/guide_sections.py does the same for
-// the wiki builder; a test keeps the two equal.
+// the website's JSON-LD featureList, llms.txt and llms-full.txt use it.
 //
 // A section is a numbered chapter ("## 3. Text to image") or a "###" heading inside one. The unnumbered "## Contents"
 // (table of contents) is skipped: it only lists the chapters again. Headings inside code fences are ignored.

@@ -15,8 +15,8 @@ import { engineCommand, runtimePython, type RuntimeId } from './runtimes'
 import { engineEnv, getSettings, onSettingChanged } from './settings'
 import { log, logOutput } from './log'
 import type { EngineEvent } from '@shared/types'
-import { photoToolEngine } from '@shared/engine_job'
-import { DIFFUSERS_NOTE, mlxOrDiffusers } from './mlx_fallback'
+import { MLX_TEXT_ONLY, photoToolEngine } from '@shared/engine_job'
+import { DIFFUSERS_NOTE, mlxOrDiffusers, type Refusal } from './mlx_fallback'
 import { processEnv } from './env'
 import { lineSplitter } from './tool_process'
 import { getToken } from './secrets'
@@ -26,9 +26,9 @@ import { EDITION } from '@shared/edition'
 const EVENT_PREFIX = '@vk '
 
 // only the MLX runtime loads these checkpoints
-const MLX_ONLY = ['krea2', 'ideogram4', 'flux3_klein', 'ernie_image', 'fibo2_mlx', 'ltx23']
+const MLX_ONLY = ['krea2', 'ideogram4', 'flux3_klein', 'ernie_image', 'fibo2_mlx', 'ltx23', 'flux2_klein_mlx', 'z_image_mlx']
 // what MLX runs as well as Diffusers (models in repository layout, text to image)
-const MLX_ALSO = ['flux1_schnell', 'flux1_dev', 'flux2_klein', 'z_image']
+const MLX_ALSO = ['flux1_schnell', 'flux1_dev', 'flux2_klein', 'z_image', 'qwen_image21']
 
 export type EngineRequest =
   | { op: 'generate' | 'preview'; job: Record<string, unknown> }
@@ -38,10 +38,18 @@ type Listener = (event: EngineEvent | { event: 'exit'; message: string }) => voi
 
 // models the MLX engine refused for this Mac's memory: they go to Diffusers, which can stream them from the SSD
 const tooLargeForMlx = new Set<string>()
+// jobs whose LoRA MLX could not apply: only that job goes to Diffusers, the model's other jobs stay on MLX
+const loraRefused = new WeakSet<Record<string, unknown>>()
 // where a job that MLX refused went on to, so that Stop reaches it
 let redirected: RuntimeId | undefined
 // Stop was pressed for the job being dispatched: a job MLX refuses then ends instead of going on with Diffusers
 let stopRequested = false
+
+/** Notes why MLX refused a job, so that it goes on with Diffusers: for memory the model, for a LoRA only this job. */
+export function refusedByMlx(job: Record<string, unknown>, reason: Refusal): void {
+  if (reason === 'memory') tooLargeForMlx.add(String(job.model_dir ?? ''))
+  else loraRefused.add(job)
+}
 
 /** Forgets which models MLX refused (memory or runtime settings changed, a runtime was installed or removed). */
 export function forgetMlxRefusals(): void {
@@ -172,11 +180,13 @@ export function engineFor(job: Record<string, unknown>): RuntimeId {
   }
   if (m.arch && MLX_ONLY.includes(m.arch)) {
     if (!EDITION.mlx) throw new Error(t('main.engines.needsAppleChip'))  // the Intel build
+    const pictures = job.input_image || job.mask_image || job.controlnet_image || (job.reference_images as unknown[] | undefined)?.length
+    if (MLX_TEXT_ONLY.includes(m.arch) && pictures) throw new Error(t('main.engines.mlxTextOnly'))
     return 'mlx'
   }
   const preferred = getSettings().runtime
   const mlxCan = EDITION.mlx && !!m.arch && MLX_ALSO.includes(m.arch) && m.layout === 'repo' && !job.input_image && !job.controlnet_image
-  const roomy = !tooLargeForMlx.has(String(job.model_dir ?? ''))
+  const roomy = !tooLargeForMlx.has(String(job.model_dir ?? '')) && !loraRefused.has(job)
   if (mlxCan && roomy && (preferred === 'mlx' || (preferred === 'auto' && runtimePython('mlx')))) return 'mlx'
   return 'diffusers'
 }
@@ -192,15 +202,16 @@ export function dispatch(op: 'generate' | 'preview', job: Record<string, unknown
   current = id
   const shared = id === 'mlx' && MLX_ALSO.includes(String(readManifest(String(job.model_dir ?? ''))?.arch ?? ''))
   const dir = String(job.model_dir ?? '')
-  engines[id].listener = !shared ? listener : mlxOrDiffusers(listener, () => !!runtimePython('diffusers'), () => {
+  engines[id].listener = !shared ? listener : mlxOrDiffusers(listener, () => !!runtimePython('diffusers'), (reason) => {
     // MLX is done with this job: what it may still print or an exit of it must not reach the job any more
     engines.mlx.listener = () => {}
     if (stopRequested) {
       listener({ event: 'state', state: 'idle' })  // cancelled while MLX was refusing: the job ends
       return
     }
-    tooLargeForMlx.add(dir)
-    log('[mlx] too little memory for this model on this Mac: the job goes on with Diffusers (SSD streaming)')
+    refusedByMlx(job, reason)
+    log(reason === 'memory' ? '[mlx] too little memory for this model on this Mac: the job goes on with Diffusers (SSD streaming)'
+      : '[mlx] MLX cannot apply a LoRA of this job: it goes on with Diffusers')
     try {
       dispatch(op, job, listener)
       redirected = 'diffusers'

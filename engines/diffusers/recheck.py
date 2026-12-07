@@ -87,11 +87,16 @@ def _single_file_shapes(path):
 
 
 def _is_chroma_file(folder, m):
+    """Whether the file is a Chroma checkpoint; None when it can not be read (a cut-off download): checked again later."""
     path = os.path.join(folder, m["file"])
     try:
+        if os.path.isfile(path) and os.path.getsize(path) < 8:
+            return None  # empty or just-started download: no header yet
         return os.path.isfile(path) and registry.is_chroma(_single_file_shapes(path))
-    except (registry.UnsupportedModel, OSError, ValueError):
-        return False
+    except registry.UnsupportedModel:
+        return False  # read, but no model the detection knows: the same at every start, no retry
+    except (OSError, ValueError):
+        return None
 
 
 def chroma_manifest(folder, m, ram_gb=None):
@@ -182,10 +187,10 @@ def model_changes(folder, m, ram_gb=None):
     single = m.get("layout") == "single_denoiser" and m.get("file")
     # a Chroma checkpoint imported as FLUX.1, or marked as not runnable when Chroma was not supported yet; a Ming-Image
     # file imported as Z-Image
-    chroma = single and ((arch in ("flux1_schnell", "flux1_dev") and _is_chroma_file(folder, m))
-                         or (arch == "chroma" and m.get("unsupported")))
+    chroma_read = _is_chroma_file(folder, m) if single and arch in ("flux1_schnell", "flux1_dev") else False
+    chroma = bool(chroma_read or (single and arch == "chroma" and m.get("unsupported")))
     ming = bool(single and arch == "z_image") and _ming_file(folder, m)  # None: only a file that can not be read
-    if ming is None:
+    if chroma_read is None or ming is None:
         # left alone (never changed because of a read error), but the check is not done: tried again at the next start
         return {"error": "file can not be read, checked again at the next start", "retry": True}
     if chroma or ming:
@@ -276,7 +281,13 @@ def recheck(models_dir, loras_dir, apply=False, ram_gb=None):
             data = _read(path)
             if data is None:
                 continue
-            changes = check(folder, data)
+            try:
+                changes = check(folder, data)
+            except OSError as e:  # e.g. the drive goes away during the check: tried again at the next start
+                changes = {"error": "could not be checked: %s" % e, "retry": True}
+            except Exception as e:  # a broken header (KeyError, struct.error ...) must not stop the check of the others
+                # no "retry": the file is broken, waiting does not help
+                changes = {"error": "could not be checked: %s: %s" % (type(e).__name__, e)}
             if not changes:
                 continue
             item = {"type": kind, "folder": folder, "name": data.get("name") or entry}

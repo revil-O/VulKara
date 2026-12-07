@@ -54,8 +54,9 @@ function foreign(m: Raw, folder: string): ModelMeta['foreignMac'] {
 }
 
 // as engines/diffusers/merge.py mergeable(): a LoRA can only be baked into weights that are stored in full
-function bakeBlocked(m: Raw, runtime: string): string | undefined {
+export function bakeBlocked(m: Raw, runtime: string): string | undefined {
   const name = String(m.name ?? t('main.assets.thisModel'))
+  if (runtime === 'mlx') return t('main.assets.bakeMlx', { name })
   if (runtime === 'comfyui' || m.layout === 'comfy_files') return t('main.assets.bakeComfy', { name })
   if (m.user_loras === false) return t('main.assets.bakeNoLoras', { name })
   const file = String(m.file ?? '').toLowerCase()

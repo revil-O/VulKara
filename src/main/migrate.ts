@@ -49,29 +49,34 @@ export function recheckLibrary(command: { command: string; args: string[]; env?:
         return
       }
       const lines = out.split('\n').filter((l) => l.startsWith('{'))
-      let failed = false
+      let failedRead = false  // a model file that could not be read (drive away, cut-off download): not done yet
+      let failedMove = false
       for (const line of lines) {
         log(`installed LoRAs / models checked again: ${line}`)
         let item: { type?: string; folder?: string; not_lora?: boolean; trash?: string; retry?: boolean } = {}
         try { item = JSON.parse(line) } catch { /* not a report line */ }
-        if (item.retry) failed = true  // a model file that could not be read (drive away, cut-off download): not done yet
+        if (item.retry) failedRead = true
         // a re-sorted model's old base: only a folder inside the model's own folder (checked here too)
         const base = item.type === 'model' && item.trash && item.folder ? resolvePath(item.trash) : undefined
         const gone = item.type === 'lora' && item.not_lora ? item.folder
           : base && item.folder && base.startsWith(resolvePath(item.folder) + sep) ? base : undefined
         if (gone) {
           await trash(gone).catch((err) => {
-            failed = true
+            failedMove = true
             log(`moving ${gone} to the trash failed: ${String(err)}`)
           })
         }
       }
-      // a failed move or an unreadable model is tried again at the next start, RECHECK_TRIES starts at most (the count beside the flag)
+      // a failed move or an unreadable model is tried again at the next start, RECHECK_TRIES starts per kind at most
+      // (the two counts, as JSON, beside the flag)
       const tries = join(dataDir, `${RECHECK_FLAG}.tries`)
-      const count = failed ? Number(existsSync(tries) ? readFileSync(tries, 'utf8') : 0) + 1 : 0
-      if (failed && count < RECHECK_TRIES) writeFileSync(tries, String(count))
-      else {
-        if (failed) log(`a move to the trash or an unreadable model file failed ${count} times: the start check gives up`)
+      let old = { read: 0, move: 0 }
+      try { old = { ...old, ...JSON.parse(readFileSync(tries, 'utf8')) } } catch { /* none yet, or an older count */ }
+      const count = { read: failedRead ? old.read + 1 : 0, move: failedMove ? old.move + 1 : 0 }
+      if ((failedRead || failedMove) && count.read < RECHECK_TRIES && count.move < RECHECK_TRIES) {
+        writeFileSync(tries, JSON.stringify({ read: failedRead ? count.read : old.read, move: failedMove ? count.move : old.move }))
+      } else {
+        if (failedRead || failedMove) log(`a move to the trash or an unreadable model file failed ${RECHECK_TRIES} times: the start check gives up`)
         writeFileSync(flag, '')
         rmSync(tries, { force: true })
       }

@@ -315,6 +315,13 @@ def test_an_import_without_a_name_is_named_after_its_file_unless_the_file_name_s
     assert importer.default_name("file", "/x/model.safetensors") == "model"
 
 
+def test_a_folder_import_without_a_name_is_named_after_the_model_not_its_weights_or_snapshot_folder():
+    assert importer.default_name("dir", "/x/FLUX.1-dev/weights") == "FLUX.1-dev"
+    assert importer.default_name("dir", "/h/models--org--Name/snapshots/" + "a" * 40) == "Name"
+    assert importer.default_name("dir", "/h/models--org--Name/snapshots/" + "a" * 40 + "/") == "Name"
+    assert importer.default_name("dir", "/x/MyModel") == "MyModel"
+
+
 def test_a_repo_import_takes_files_another_model_already_has(tmp_path, monkeypatch):
     """The official repo after a GGUF import of the same model: its text encoder is copied, not downloaded again."""
     monkeypatch.setattr(importer, "progress", lambda *a, **k: None)
@@ -359,3 +366,126 @@ def test_an_empty_model_keeps_what_it_computes_itself():
         model = torch.nn.Sequential(torch.nn.Linear(4, 4), rope(10000, [16, 56, 56]))
     assert model[0].weight.device.type == "meta"
     assert all(f.device.type == "cpu" for f in model[1].freqs)
+
+
+# ------------------------------------------------------------ Qwen-Image 2.1 imported by the user, run with MLX
+
+def _mlx_main():
+    import importlib.util
+    import os
+    spec = importlib.util.spec_from_file_location("mlx_main", os.path.join(os.path.dirname(__file__), "..", "..", "mlx", "main.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+mlx_main = _mlx_main()
+# mflux is not in the test runtime: its configs as sentinels, each the same object on every call (as mflux's lru_cache)
+ModelConfig = types.SimpleNamespace(**{n: (lambda o=object(): o) for n in ("qwen_image_21", "qwen_image_21_turbo")})
+# the components of the user's Qwen-Image 2.1 Base import on the Mac mini (billion parameters)
+QWEN21_MANIFEST = {"arch": "qwen_image21", "name": "Qwen-Image 2.1", "layout": "repo", "denoiser": "transformer",
+                   "components": {"text_encoder": 8.77, "transformer": 7.12, "vae": 0.34}, "defaults": {"num_steps": 50}}
+
+
+class FakeQwen21:
+    made = []
+
+    def __init__(self, **kwargs):
+        FakeQwen21.made.append(kwargs)
+        self.bits = kwargs["quantize"]
+        self.text_encoder = object()
+
+
+@pytest.fixture
+def fake_mflux(monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, "mflux.models.common.config", types.SimpleNamespace(ModelConfig=ModelConfig))
+    monkeypatch.setitem(sys.modules, "mflux.models.qwen21.variants.txt2img.qwen_image_21",
+                        types.SimpleNamespace(QwenImage21=FakeQwen21))
+    FakeQwen21.made = []
+
+
+def test_qwen21_turbo_takes_the_turbo_config(fake_mflux):
+    cls, config = mlx_main.model_class_and_config({"arch": "qwen_image21", "defaults": {"num_steps": 8}})
+    assert cls is FakeQwen21 and config is ModelConfig.qwen_image_21_turbo()
+
+
+def test_qwen21_unclear_is_base(fake_mflux):
+    assert mlx_main.model_class_and_config({"arch": "qwen_image21", "defaults": {}})[1] is ModelConfig.qwen_image_21()
+    assert mlx_main.model_class_and_config({"arch": "qwen_image21", "defaults": {"num_steps": 50}})[1] is ModelConfig.qwen_image_21()
+
+
+def test_qwen21_does_not_fit_mlx_on_16gb():
+    # measured on the 16 GB Mac mini (Task 0): mx peak 29.3 GB (q4) / 32.9 GB (q8), heavy swap
+    assert not mlx_main.choose_quant(QWEN21_MANIFEST, ram_gb=16)[1]["fits"]
+
+
+def test_qwen21_mlx_plan_reproduces_the_measured_peak(monkeypatch):
+    # Task 0 (MEASUREMENTS 7dk): q4 with the text encoder kept measured 29.33 GB mx peak; the plan said 26.3 GB
+    monkeypatch.setattr(mlx_main, "STAGED_ARCHS", mlx_main.STAGED_ARCHS - {"qwen_image21"})
+    bits, plan, _ = mlx_main.choose_quant(QWEN21_MANIFEST, ram_gb=16)
+    assert bits == 4 and plan["est_peak_gb"] >= 29.3
+
+
+def test_qwen21_mlx_plan_at_24_32_and_48gb():
+    # computed with the measured surcharge, not measured on these Macs: 24 and 32 GB stay with Diffusers (even with
+    # the text encoder dropped after the prompt, encoding takes 26.5 GB over the 25.6 GB budget of 32 GB)
+    for ram in (24, 32):
+        bits, plan, quantize_te = mlx_main.choose_quant(QWEN21_MANIFEST, ram_gb=ram)
+        assert not plan["fits"] and not quantize_te
+        assert plan["est_peak_gb"] == 26.5 and plan["min_ram_gb"] == 34
+    # 36 GB (M3/M4 Max): the smallest Mac it fits, 4 bit with the text encoder dropped (26.5 GB of a 28.8 GB budget)
+    bits, plan, _ = mlx_main.choose_quant(QWEN21_MANIFEST, ram_gb=36)
+    assert plan["fits"] and bits == 4 and plan["staged_text_encoder"] and plan["est_peak_gb"] == 26.5
+    # 48 GB: fits, 16 bit with the text encoder dropped after the prompt (36.5 GB of a 38.4 GB budget)
+    bits, plan, quantize_te = mlx_main.choose_quant(QWEN21_MANIFEST, ram_gb=48)
+    assert plan["fits"] and bits is None and plan["staged_text_encoder"] and plan["est_peak_gb"] == 36.5
+    assert not quantize_te and plan["text_gb"] == 17.5  # counted in 16 bit, as mflux keeps it
+
+
+def test_qwen21_engine_passes_the_loras_to_mflux(monkeypatch, tmp_path, fake_mflux):
+    monkeypatch.setattr(mlx_main, "compute_dtype", lambda family: "bfloat16")
+    monkeypatch.setattr(mlx_main, "_set_precision", lambda dtype: None)
+    monkeypatch.setattr(mlx_main, "_patch_fp8_loading", lambda: None)
+    monkeypatch.setattr(mlx_main, "materialize", lambda *a, **k: [])
+    monkeypatch.setattr(mlx_main, "free_buffers", lambda *a: None)
+    monkeypatch.setattr(mlx_main.memory, "total_ram_gb", lambda: 36)  # q4, staged (26.5 GB of a 28.8 GB budget)
+    monkeypatch.setattr(mlx_main.protocol, "log", lambda *a: None)
+    monkeypatch.setattr(mlx_main, "low_ram", lambda *a: None)
+    monkeypatch.setattr(mlx_main.quant_cache, "_source_signature", lambda *a: "sig")
+    eng = mlx_main.MlxEngine.__new__(mlx_main.MlxEngine)
+    eng.reader, eng.model, eng.key, eng.staged, eng.encoded, eng.lazy_denoiser = None, None, None, False, set(), False
+    eng.disk_parts, eng.unload, eng._state, eng._cached_encodings = None, lambda: None, lambda s: None, lambda p: False
+    lora = tmp_path / "x.safetensors"
+    lora.write_bytes(b"")
+    m = dict(QWEN21_MANIFEST, weights_dir="weights")
+    eng._ensure(str(tmp_path), m, [{"file": str(lora), "scale": 0.8}], ("a cat", None))
+    (kwargs,) = FakeQwen21.made
+    assert kwargs["lora_paths"] == [str(lora)] and kwargs["lora_scales"] == [0.8] and kwargs["quantize"] == 4
+    assert eng.staged and eng.bit_sizes[1] == ("text_encoder", "16 bit")
+
+
+def test_qwen21_loras_that_do_not_fit_are_refused(monkeypatch, tmp_path):
+    import sys
+    down = "transformer.transformer_blocks.{block}.attn.to_q.lora_A.weight"
+    mapping = types.SimpleNamespace(get_mapping=lambda: [types.SimpleNamespace(possible_down_patterns=[down])])
+    monkeypatch.setitem(sys.modules, "mflux.models.qwen21.weights.qwen21_lora_mapping",
+                        types.SimpleNamespace(Qwen21LoRAMapping=mapping))
+    fits = _lora(tmp_path, ["transformer.transformer_blocks.%d.attn.to_q.lora_A.weight" % i for i in range(3)])
+    assert mlx_main.qwen21_lora(fits, "x") == fits
+    (tmp_path / "kohya").mkdir()
+    kohya = _lora(tmp_path / "kohya", ["lora_unet_transformer_blocks_0_attn_to_q.lora_down.weight"])
+    # the app's signal to go on with Diffusers (mlx_fallback.ts LORA_REFUSAL), not an error of the job
+    with pytest.raises(ValueError, match=r"^MLX cannot apply the LoRA k "):
+        mlx_main.qwen21_lora(kohya, "k")
+
+
+def test_the_quantized_copy_counts_16_bit_text_encoders_at_2_bytes():
+    # mflux saves the parts as loaded: Qwen-Image 2.1's text encoder (skip_quantization) and Krea 2's (unless
+    # _quantize_krea2_text_encoder) stay 16 bit in mlx_q<bits>
+    assert mlx_main.cache_need_gb(QWEN21_MANIFEST, 4, False) == pytest.approx(8.77 * 2 + (7.12 + 0.34) * 0.6)
+    krea = {"arch": "krea2", "components": {"text_encoder": 8.0, "transformer": 10.0}}
+    assert mlx_main.cache_need_gb(krea, 8, False) == pytest.approx(8.0 * 2 + 10.0 * 1.05)
+    assert mlx_main.cache_need_gb(krea, 4, True) == pytest.approx(18.0 * 0.6)
+    assert mlx_main.cache_need_gb({"arch": "z_image", "components": {"text_encoder": 4.0, "transformer": 6.0}}, 4, False) \
+        == pytest.approx(10.0 * 0.6)

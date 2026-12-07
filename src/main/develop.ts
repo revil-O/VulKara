@@ -3,33 +3,48 @@
 // Entwickeln: talks to the native develop helper (native/develop.swift, one JSON per line) and runs the export queue.
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync } from 'node:fs'
-import { basename, extname, join, sep } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, unlinkSync } from 'node:fs'
+import { readdir, stat } from 'node:fs/promises'
+import { basename, extname, isAbsolute, join, sep } from 'node:path'
 import { createInterface } from 'node:readline'
 import { DEVELOP_PHOTO, type DevelopSettings } from '../shared/develop'
+import { t } from './i18n'
 import { uniqueName } from './scans'
 
-/** Photos among these paths: files directly, folders one level deep (no dotfiles, sorted); at most `limit`, `cut` when more were there. A path that can not be read is skipped. */
-export function photosIn(paths: string[], limit = 500): { photos: string[]; folders: string[]; cut: boolean } {
+/** A photo path the pages may send: absolute, RAW or HEIC, and still there (a missing file says so, not "choose a photo"). */
+export function photoPath(path: unknown): string {
+  if (typeof path !== 'string' || !isAbsolute(path) || !DEVELOP_PHOTO.test(path)) throw new Error(t('main.develop.choosePhoto'))
+  if (!existsSync(path)) throw new Error(t('main.develop.notFound'))
+  return path
+}
+
+const isFileAt = async (p: string): Promise<boolean> => (await stat(p).catch(() => undefined))?.isFile() ?? false
+
+/** Photos among these paths: files directly, folders one level deep (no dotfiles); sorted by name like the page (IMG_2 before IMG_10), at most `limit`, `cut` when more were there. A path that can not be read is skipped. Async: a slow network folder must not freeze the app. */
+export async function photosIn(paths: string[], limit = 500): Promise<{ photos: string[]; folders: string[]; cut: boolean }> {
   const all = new Set<string>()
   const folders: string[] = []
   for (const p of paths) {
     try {
-      const st = statSync(p, { throwIfNoEntry: false })
+      const st = await stat(p).catch(() => undefined)
       if (st?.isDirectory()) {
-        const found = readdirSync(p).filter((f) => DEVELOP_PHOTO.test(f) && !f.startsWith('.') && statSync(join(p, f), { throwIfNoEntry: false })?.isFile()).sort()
+        // the entry's type comes with readdir; only a symlink needs its own stat
+        for (const d of await readdir(p, { withFileTypes: true })) {
+          if (!DEVELOP_PHOTO.test(d.name) || d.name.startsWith('.')) continue
+          const f = join(p, d.name)
+          if (d.isFile() || (d.isSymbolicLink() && await isFileAt(f))) all.add(f)
+        }
         folders.push(p)
-        for (const f of found) all.add(join(p, f))
       } else if (st?.isFile() && DEVELOP_PHOTO.test(p)) all.add(p)
     } catch { /* unreadable (no permission): counts as no photos */ }
   }
-  const photos = [...all]
+  const photos = [...all].sort((a, b) => basename(a).localeCompare(basename(b), undefined, { numeric: true }))
   return { photos: photos.slice(0, limit), folders, cut: photos.length > limit }
 }
 
 /** photosIn, then granting the photo files only (one write); never a folder. */
-export function grantPhotos(paths: string[], access: { grantFiles(p: string[]): void }): ReturnType<typeof photosIn> {
-  const r = photosIn(paths)
+export async function grantPhotos(paths: string[], access: { grantFiles(p: string[]): void }): ReturnType<typeof photosIn> {
+  const r = await photosIn(paths)
   access.grantFiles(r.photos)
   return r
 }
@@ -141,6 +156,7 @@ export class DevelopHelper {
   forget(paths: string[]): number {
     let n = 0
     for (const p of paths) {
+      if (!isAbsolute(p)) continue
       try {
         const dir = realpathSync(this.previewDir)
         const real = realpathSync(p)
@@ -173,7 +189,7 @@ export class DevelopHelper {
     c?.kill()
     for (const [id, p] of this.pending) {
       clearTimeout(p.timer)
-      p.reject(new Error('The develop helper was stopped'))
+      p.reject(new Error(t('main.develop.stopped')))
       this.pending.delete(id)
     }
   }
@@ -201,6 +217,12 @@ export async function exportPhotos(
   const ext = o.format === 'jpeg' ? 'jpg' : 'tif'
   mkdirSync(o.dir, { recursive: true })
   for (const it of items) {
+    // a photo gone or not granted: one failed result at once, the rest goes on (no wait for the queue)
+    if (it.error) {
+      results.push({ path: it.path, error: it.error })
+      o.onProgress(results.length, items.length, false)
+      continue
+    }
     // pictures being generated need the machine more than we do
     while (o.busy() && !o.stopped()) {
       o.onProgress(results.length, items.length, true)
@@ -210,7 +232,6 @@ export async function exportPhotos(
     const stem = basename(it.path, extname(it.path))
     let out = ''
     try {
-      if (it.error) throw new Error(it.error) // a photo gone or not granted: one failed result, the rest goes on
       out = uniqueName(o.dir, stem, ext)
       try {
         await helper.render(it.path, it.settings, out, o.format)
@@ -224,6 +245,8 @@ export async function exportPhotos(
     } catch (e) {
       // a helper stopped mid-write leaves its <out>.part: ours, since uniqueName chose a name without one and only one export runs
       if (out) rmSync(`${out}.part`, { force: true })
+      // a user stop is no failure: the photo stays without a result, like the ones after it
+      if (o.stopped()) break
       results.push({ path: it.path, error: (e as Error).message })
     }
     o.onProgress(results.length, items.length, false)

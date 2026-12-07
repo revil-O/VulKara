@@ -26,6 +26,13 @@ describe('which LoRAs fit which model', () => {
     expect(modelVariant(flux2dev.meta)).toBe('dev')
   })
 
+  it('the klein MLX package takes klein 4B LoRAs only', () => {
+    const pkg = asset('model', { arch: 'flux2_klein_mlx', family: 'flux2' })
+    expect(modelVariant(pkg.meta)).toBe('klein4b')
+    expect(loraFits(lora4, pkg)).toBe(true)
+    expect(loraFits(lora9, pkg)).toBe(false)
+  })
+
   it('ming takes no LoRA', () => {
     const ming = asset('model', { arch: 'ming_image', family: 'ming_image', noLoras: true })
     expect(loraFits(asset('lora', { family: 'ming_image' }), ming)).toBe(false)

@@ -4,7 +4,7 @@
 
 import { controlTypesFor } from '@shared/controlnet'
 import { EDITION } from '@shared/edition'
-import { MAX_REFERENCES } from '@shared/engine_job'
+import { MAX_REFERENCES, MLX_TEXT_ONLY } from '@shared/engine_job'
 import { familyTitle, loraFits, modelVariant } from '@shared/lora_fit'
 import { SIGMA_SCHEDULES, samplersFor } from '@shared/samplers'
 import type { AiLabel, Asset, Job } from '@shared/types'
@@ -143,11 +143,16 @@ export function modelsFor(mode: Mode, models: Asset[]): Asset[] {
   })
 }
 
+/** The models the photo restoration's AI steps edit with: FLUX.2 (a picture as reference), not the text-only MLX package.
+ *  A restore job always goes to Diffusers (engines.ts), past the text-only check. */
+export const restoreModels = (models: Asset[]): Asset[] =>
+  models.filter((m) => m.meta.family === 'flux2' && m.meta.kind === 'image' && !MLX_TEXT_ONLY.includes(m.meta.arch))
+
 /** The LoRAs that fit a model: made for its family, and for its size where a family has several (FLUX.2 [klein] 4B / 9B). */
 export const lorasFor = (model: Asset | undefined, loras: Asset[]): Asset[] =>
   model ? loras.filter((l) => loraFits(l, model)) : []
 
-/** The family name to put in "… takes no LoRAs yet" when the model refuses LoRAs (Ming-Image), else ''. */
+/** The family name to put in "… takes no LoRAs" when the model refuses LoRAs (Ming-Image), else ''. */
 export const noLorasFamily = (model: Asset | undefined): string =>
   model?.meta.noLoras ? familyTitle(model.meta.family, modelVariant(model.meta)) : ''
 

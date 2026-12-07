@@ -64,7 +64,7 @@ async function setRemote<K extends 'remoteAccess' | 'remotePort' | 'remoteHttps'
 }
 
 async function renewToken(): Promise<void> {
-  if (!confirm(t('settings.remote.renewHint'))) return
+  if (!(await window.vk.dialog.ask(t('settings.remote.renewHint'), t('settings.remote.renew'), t('common.cancel')))) return
   await settings.set('remoteToken', '')
   remote.value = await window.vk.remote.info()
 }
@@ -129,8 +129,8 @@ function updateTitle(rt: RuntimeInfo): string {
   return next ? t('settings.runtimes.updateTo', { next }) : t('settings.runtimes.installAgain')
 }
 
-function remove(rt: RuntimeInfo): void {
-  if (confirm(t('settings.runtimes.confirmRemove', { name: rt.name, size: rt.sizeGb }))) void runtimes.remove(rt.id)
+async function remove(rt: RuntimeInfo): Promise<void> {
+  if (await window.vk.dialog.ask(t('settings.runtimes.confirmRemove', { name: rt.name, size: rt.sizeGb }), t('common.remove'), t('common.cancel'))) void runtimes.remove(rt.id)
 }
 
 const THEMES: { id: 'system' | 'light' | 'dark'; title: PlainKey; icon: typeof Monitor }[] = [

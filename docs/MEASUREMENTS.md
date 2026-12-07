@@ -3726,3 +3726,171 @@ Rectify (Scans, photographed pictures), aspect ratio from the quadrilateral:
 
 Finding on LaMa: the fill is good on sky, but milky on buildings at the picture's edge. Therefore the default of
 *Edges* is Crop (user decision, 2026-12-04). Test photos: Wikimedia Commons (CC BY / BY-SA), only used for testing.
+
+## 7dk. MLX 4-bit packages (FLUX.2 [klein] 4B, Z-Image Turbo) and Qwen-Image 2.1 over MLX (0.11.9, 2026-12-05/06, Mac mini M4 16 GB)
+
+Question: What do the ready-made 4-bit packages for the MLX runtime cost to install and to run, how do they compare with
+the same models quantized at runtime (7bs, 7bt), and does Qwen-Image 2.1 run over MLX on a 16 GB Mac?
+
+Setup: Mac mini M4, 16 GB, no okAI job running, under the shared test queue lock. Prompt "a lighthouse on a rocky coast
+at sunset, photo", 1024×1024, seed 42, the maker's steps and guidance. Two runs:
+
+- Spike, 2026-12-05 14:26: mflux 0.24.0 called directly (own scripts, no app, no download); one Python process per
+  model; peak = MLX's own peak (`mx`), RSS from `time -l`.
+- App test, 2026-12-06 10:58-11:22: test DMG of osc/release-next 2aae2bc (version still shown as 0.11.8), installed
+  from the catalog, then two pictures per package (the second one warm). Peak = footprint of the engine process.
+
+Install: with hf-xet 1.6.0 the `snapshot_download` of `mflux-community/z-image-turbo-mflux-q4` stayed at 0-byte
+`.incomplete` files for 26 min (2026-12-05, outside the app). With `HF_HUB_DISABLE_XET=1` both packages (klein 4.3 GB and
+Z-Image 5.5 GB on disk) downloaded in 2:14 min. In the app (without Xet; the session log has no line with "xet"):
+
+| Package | Install | On disk |
+| --- | --- | --- |
+| FLUX.2 [klein] 4B MLX q4 | about 50 s | 4.3 GiB |
+| Z-Image Turbo MLX q4 | about 55 s | 5.5 GiB |
+
+(The two ran partly in parallel, 11:00:11-11:01:50.) Precision in the engine: transformer 4 bit, text encoder 4 bit.
+
+Pictures in the app (4 steps, guidance 1.0 for klein; 8 steps, guidance 0 for Z-Image):
+
+| Run | Load | Picture | Job | s/step | Plan | Footprint peak | Read |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| klein 4B q4, first | 9 s | 49.3 s | 62.3 s | 11.09 | 7.7 GB | 6.96 GB | 4.38 GB |
+| klein 4B q4, second | - | 49.7 s | 49.8 s | 11.16 | 7.7 GB | 6.96 GB | 0 |
+| Z-Image q4, first | about 11 s | 144.5 s | 155.2 s | 17.40 | 7.9 GB | 8.34 GB | 5.59 GB |
+| Z-Image q4, second | - | 144.5 s | 144.6 s | 17.39 | 7.9 GB | 8.34 GB | 0 |
+
+The swap did not change during these runs. Both pictures of a package are bit-identical (same seed). Engine log, klein:
+4.6 GB in use after loading, peak 6.1 GB after the picture; Z-Image: 5.9 GB after loading, peak 7.3 GB. Z-Image's
+footprint (8.34 GB) was about 6 % over its plan (7.9 GB), klein's is under it; fixed in 2416845 (`activations_gb` 2.25,
+plan now about 9.1 GB; the plan columns here show the plan at the time of the test). The pictures were looked at in full size:
+a sound lighthouse, rocks and sky, no glitches (no people or hands in the motif).
+
+Against runtime quantization (the same Mac, one picture each, same conditions in the app):
+
+| Model | Source | s/step | First picture | Later pictures | Peak | Plan |
+| --- | --- | --- | --- | --- | --- | --- |
+| klein 4B | 16-bit repo, quantized to 4 bit at runtime (7bs) | 11.13 | 76 s | 50 s | 6.85 GB | 9.9 GB |
+| klein 4B | saved `mlx_q4` of the app (7bt, 2nd pass) | - | 62 s | 51 s | 6.91 GB | - |
+| klein 4B | ready-made package (7dk) | 11.09 | 49.3 s (job 62.3 s with the load) | 49.7 s | 6.96 GB | 7.7 GB |
+| Z-Image Turbo | 16-bit repo, 8 bit at runtime (7bs) | 17.49 | 214 s | 162 s | 12.03 / 8.87 GB | 11.9 GB |
+| Z-Image Turbo | saved `mlx_q8` (7bt) | - | 188 s | 165 s | 11.69 / 8.89 GB | - |
+| Z-Image Turbo | ready-made package, 4 bit (7dk) | 17.40 | 144.5 s | 144.5 s | 8.34 GB | 7.9 GB |
+
+The speed per step does not change (klein 11.1, Z-Image 17.4-17.5 s): the package saves the first start, not the
+steps. Z-Image's first picture is 70 s shorter than the one from the 16-bit repo (214 s, which read 30.5 GB, 7bt) and 44 s
+shorter than the saved 8-bit copy (188 s, 10.1 GB read); the package reads 5.59 GB. The Z-Image package also needs less
+memory than 8 bit (peak 8.34 against 11.69 GB at the first picture), because the text encoder is 4 bit too (8 bit
+before). The 8 bit in 7bs is not the same precision, so the picture differs.
+
+Not working as meant: the AI canvas offered both packages, although they make pictures from text only (the Z-Image
+package even as one that can fill; its family is in `FILL_FAMILIES`, `CanvasPage.vue`); fixed before the release
+(dc400d3, checked on the Mac mini with the next test build). The Image to image page did
+not offer them. An API job with an input picture on the Z-Image package failed at once (1 ms) with the message that the
+package only makes pictures from text; the engine was usable afterwards (a 512² picture in 34.4 s, 3.96 s/step).
+
+Qwen-Image 2.1 straight over mflux 0.24.0 (spike, the weights of the self-import folder, 8 steps, no staging, mflux's
+lazy loading, text encoder in 16 bit):
+
+| Quantization | Load | Generation | s/step | mx peak | Max RSS | Swap before → after |
+| --- | --- | --- | --- | --- | --- | --- |
+| q4 | 2.3 s | 217.5 s | 27.19 | 29.33 GB | 5.96 GB | 2.24 → 18.41 GB |
+| q8 | 2.4 s | 218.9 s | 27.36 | 32.88 GB | 6.61 GB | 1.80 → 21.49 GB |
+
+Loading is lazy: the weights are read in the first step (q8: 62 s for it). Both ran to the end, with up to 22.5 GB of
+swap in use; the pictures were sound (q4: a pier in the picture, less sunset colour). Peaks of 29-33 GB on a 16 GB Mac
+are a swap battle, not usable.
+
+Qwen-Image 2.1 in the app (the self-imported folder, 768², 8 steps, guidance 1.0): the MLX engine refused ("needs about
+30 GB RAM") and the job went on with Diffusers, streamed from the SSD, with a note in the history ("Made with Diffusers
+instead of MLX"). 6:41 min (400.5 s) in total: load and prompt 4:50 min (one-time quantization of text encoder 32.3 s
+and transformer about 2 min, the q8 copy stays in the profile), 8 steps 1:37 min (12.09 s/step), decode and save 14 s.
+Plan 10.68 GB, footprint peak 12.3 GB (+15 %), 24.11 GB read, swap 1447 → 2142 MB, 2 GB read back from the swap during 2
+steps. Precision: transformer 8 bit, text encoder 8 bit.
+
+**Computed, not measured:** Qwen-Image 2.1 over MLX on larger Macs. The user decided on 2026-12-06 not to measure 24 GB
+on another Mac; no 32 GB Mac is available. mflux never quantizes the Qwen3-VL text encoder of Qwen-Image 2.1 (about
+17.5 GB in 16 bit). From the app's memory plan (the budget is the RAM minus the larger of 4 GB and 20 %):
+
+| Mac | Budget | Smallest plan | Result (computed) |
+| --- | --- | --- | --- |
+| 16 GB | 12.0 GB | 26.5 GB (4 bit, text encoder freed after the prompt) | does not fit; Diffusers (measured above: peak 12.3 GB) |
+| 24 GB | 19.2 GB | 26.5 GB (4 bit, text encoder freed after the prompt) | does not fit; Diffusers |
+| 32 GB | 25.6 GB | 26.5 GB (4 bit, text encoder freed after the prompt) | does not fit; Diffusers |
+| 36 GB | 28.8 GB | 26.5 GB (4 bit, text encoder freed after the prompt) | fits, 2.3 GB of room |
+| 48 GB | 38.4 GB | 36.5 GB chosen (16 bit, text encoder freed after the prompt) | fits, 1.9 GB of room |
+
+The spike's 29.33 GB peak (q4, text encoder not freed) is 3.04 GB above what the plan said for that case (26.29 GB:
+text encoder 17.54 + transformer 4.27 + VAE 0.68 + runtime 1.0 + activations 2.8 GB); why is open (not measured; mflux
+reads all parts in the first step). By the user's decision of 2026-12-06 the MLX plan carries that margin: it adds
+3.05 GB for Qwen-Image 2.1 (`PLAN_EXTRA_GB`, `engines/mlx/main.py`) to the activations and to the step that encodes the
+prompt with the text encoder freed afterwards, and then gives 29.3 GB for the spike's case. The table above includes
+it: the encoding step is 26.5 GB (17.54 + 4.27 + 0.68 + 1.0 + 3.05), denoising about 11.8 GB; whether encoding really
+needs the 3 GB too is not measured, it is counted to be safe. Before the margin the plan said 23.5 GB and 32 GB fitted
+with 2.1 GB of room; under-planned, a 32 GB Mac would have swapped instead of going to Diffusers (the fallback only
+follows a plan that does not fit).
+
+What follows for the app: the packages are worth offering on 16 GB (a first start in under a minute, 4.3 and 5.5 GB on
+disk, the same speed per step as the runtime-quantized models), as pictures from text only. They must not appear on the
+AI canvas. The install must not use Xet (`HF_HUB_DISABLE_XET=1`): with hf-xet 1.6.0 a download stood still for 26 min where
+the other path needed 2:14 min for both. Qwen-Image 2.1 stays on Diffusers on 16, 24 and 32 GB; over MLX it runs from 36 GB, as
+computed with the measured margin. Open: the Qwen plan measured on a Mac with 36 GB or more. (The Z-Image footprint 6 %
+over its plan is fixed in 2416845, plan now about 9.1 GB.)
+
+## 7dl. Large downloads without Xet and the stall watchdog (0.11.9, Mac mini M4 16 GB)
+
+Question: Does a 12.8 GB download without Xet run at the line speed with the 0.11.9 stall watchdog active, what does the
+SHA-256 check of such a file cost, and how does the watchdog behave when a download stops? Qwen-Image 2.1 on Diffusers
+at 16 GB: where does the peak of 12.3 GB (7dk) come from?
+
+Setup (2026-12-06, 16:20-16:25): Mac mini M4, 16 GB, wired network, outside the shared queue lock (network and disk
+only; no okAI job running on either Mac, `pgrep okAI-helper` empty). The app's own code path
+(`importer._comfy_base_files`, so `_watched`, the 1 MiB chunk size and the watchdog as in the app) in the Diffusers runtime
+of the Mac (huggingface_hub 1.33.0, `HF_HUB_DISABLE_XET=1`), one file into a scratch folder on the external disk; sampled
+every 20 s, with a guard (no growth for 300 s kills the process; it did not trigger). The file was deleted afterwards.
+
+| File | Size | Time | Average | Peak RSS | CPU while loading | Watchdog |
+| --- | --- | --- | --- | --- | --- | --- |
+| `Comfy-Org/Ming-Image`, `text_encoders/ming_image_0.2_ling_mini_2.0_w4a8.safetensors` | 12.81 GB (12,813,574,339 bytes) | 209.2 s (run without the app's IPv4-first setting, see below) | 61.2 MB/s | 101.6 MB | 11-15 % | did not fire |
+| Z-Image Turbo q4 package, for comparison (7dk, outside the app) | 9.8 GB (with klein, two packages) | 2:14 min | about 73 MB/s | - | - | - |
+
+About 85 s of the 209 s passed before the first byte: the Python process sat in `SYN_SENT` on an IPv6 address of the
+Hub's CDN (`lsof`) until it went on over IPv4 (`curl` from the same Mac answered in 0.4 s). That is an artifact of the
+measurement script: it called the importer directly, without `net.install()`, which the Diffusers engine runs at its start
+(`main.py`) and which puts IPv4 first for all lookups (7dh); in the app every import runs through that engine. The transfer
+itself ran at 100-107 MB/s in every 20 s sample (the wired line), 12.8 GB in about 122 s; the slowest full 20 s window was
+100.7 MB/s (progress log of this run), far above the stall threshold. Expected in the app: about 122 s of download plus about 19 s of SHA-256 (derived
+from this run, not measured separately). The 85 s without a byte were below the 180 s of the watchdog (it did not fire).
+
+SHA-256 over the finished file (`importer._sha256`, 16 MiB blocks, as the app verifies a base file that another model
+already has): 19.0 s, 676 MB/s, CPU 40 %, RSS 99 MB. For the second Ming model that is the whole cost of taking the
+12.8 GB over instead of downloading them (209 s here).
+
+Facts of the watchdog (from the code and its tests, Mac mini, not repeated here):
+
+- It counts the bytes in the model folder every second and gives up after 180 s without a new byte. The hub writes in
+  chunks; the app sets them to 1 MiB, so a running download looks stalled only below about 5.8 kB/s (1 MiB / 180 s);
+  with the hub's own 10 MiB chunks it would have been about 58 kB/s.
+- A silent socket (the server keeps the connection open and sends nothing) ends earlier on its own: the hub's read
+  timeout gives up on its own; expected from the hub code (5 retries x 10 s read timeout + 1 s, about 66 s), not
+  measured; the app counts that like a stall. A stall is tried once more, then the job
+  fails with `DownloadStalled` (on imports a message in the app's language; base parts, ControlNets and the helpers for
+  control pictures end the job with the engine's English message, as every engine error).
+- huggingface_hub 1.33 (the Apple runtimes) deletes the partial file after an error, so the second try starts that file
+  from zero (files of the same snapshot that are complete stay); huggingface_hub 0.36 (Intel) keeps it and resumes.
+  A restart after a stall late in a 12.8 GB file therefore costs up to the whole download (about 2 min at this line,
+  more on a slower one).
+- Not measured on the real network: a stall mid-transfer (only against a local test server) and the multi-file
+  `snapshot_download` of the Z-Image package.
+
+Qwen-Image 2.1 on Diffusers at 16 GB (app test 0.11.9, 7dk: plan 10.68 GB, footprint peak 12.3 GB, 768², 8 steps): the
+peak is not the picture. It happens while a new prompt is encoded, when the 8 bit text encoder is loaded: the same
+12.2-12.4 GB were measured in 7bd and 7z (1024², "loading the 8 bit text encoder"), so the peak does not depend on the
+picture size. The plan figure 10.68 GB is the denoising phase at 768². Computed from the app's memory plan (analysis in
+`plans/fehler_0119/befund_C.md`, not measured): text encoder 9.21 GB in 8 bit, with VAE and runtime about 10.9 GB in
+the plan; loading it from the quantized cache costs about 1.3-1.5 GB more than the weights. The one-time quantization of
+the 16 bit weights runs in a separate throw-away process that loads them whole; during it the app test saw peaks of 6.4 and
+6.9 GB and, over the whole job, the swap going from 1447 to 2142 MB (up by about 0.7 GB). The peak is 0.3 GB above the 12.0 GB
+budget of a 16 GB Mac; macOS absorbed it (no crash in any run). Decision of 2026-12-06: documented only, the plan is not
+changed (counting the encoding extra in the plan would force the 4 bit text encoder on 16 and 24 GB, which costs quality
+and rebuilds the caches; computed in `befund_C.md`).

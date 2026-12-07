@@ -322,6 +322,53 @@ def test_recheck_makes_a_marked_chroma_checkpoint_runnable(tmp_path, monkeypatch
     assert importer.ensure_base(str(m), data) is False
 
 
+def _flux1_model(root, name, header_bytes):
+    m = root / "models" / name
+    m.mkdir(parents=True)
+    (m / "m.safetensors").write_bytes(header_bytes)
+    (m / "model.json").write_text(json.dumps({"name": name, "arch": "flux1_schnell", "layout": "single_denoiser",
+                                              "file": "m.safetensors"}))
+    return m
+
+
+def test_recheck_retries_an_unreadable_flux1_file(tmp_path):
+    import struct
+    # a header that claims 100 bytes but is cut off: the JSON can not be read
+    m = _flux1_model(tmp_path, "cut", struct.pack("<Q", 100) + b"{\"a\"")
+    changes = recheck.model_changes(str(m), json.loads((m / "model.json").read_text()))
+    assert changes.get("retry") is True and "error" in changes
+    report = recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"))
+    assert len(report) == 1 and report[0]["retry"] is True
+
+
+def test_recheck_retries_a_flux1_file_under_8_bytes(tmp_path):
+    for name, content in (("empty", b""), ("four", b"abcd")):  # a just-started or empty download
+        m = _flux1_model(tmp_path, name, content)
+        changes = recheck.model_changes(str(m), json.loads((m / "model.json").read_text()))
+        assert changes.get("retry") is True and "error" in changes
+
+
+def test_recheck_retries_when_the_drive_goes_away_during_a_check(tmp_path, monkeypatch):
+    _flux1_model(tmp_path, "gone", b"")
+
+    def boom(folder, m, ram_gb=None):
+        raise OSError("drive gone")
+    monkeypatch.setattr(recheck, "model_changes", boom)
+    report = recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"))
+    assert len(report) == 1 and report[0]["retry"] is True and "error" in report[0]
+
+
+def test_recheck_goes_on_after_a_broken_header(tmp_path):
+    import struct
+    head = json.dumps({"w": {"dtype": "F16"}}).encode()  # no "shape": KeyError in the header reader
+    _flux1_model(tmp_path, "a_broken", struct.pack("<Q", len(head)) + head)
+    m = _marked_model(tmp_path)
+    report = recheck.recheck(str(tmp_path / "models"), str(tmp_path / "loras"), ram_gb=24)
+    broken = [r for r in report if r["name"] == "a_broken"]
+    assert len(broken) == 1 and "error" in broken[0] and not broken[0].get("retry")
+    assert any(r["folder"] == str(m) and "changes" in r for r in report)
+
+
 def test_an_interrupted_takeover_goes_on(tmp_path):
     base = tmp_path / "base"
     _flux1_base(base)

@@ -8,8 +8,9 @@ type Event = Parameters<EngineListener>[0]
 function setup(diffusers = true) {
   const seen: Event[] = []
   let handedOver = 0
-  const wrapped = mlxOrDiffusers((e) => seen.push(e), () => diffusers, () => { handedOver++ })
-  return { wrapped, seen, handedOver: () => handedOver }
+  const reasons: string[] = []
+  const wrapped = mlxOrDiffusers((e) => seen.push(e), () => diffusers, (reason) => { handedOver++; reasons.push(reason) })
+  return { wrapped, seen, handedOver: () => handedOver, reasons }
 }
 
 describe('MLX hands over to Diffusers', () => {
@@ -51,5 +52,21 @@ describe('MLX hands over to Diffusers', () => {
     b.wrapped({ event: 'state', state: 'idle' })
     expect(b.seen.map((e) => e.event)).toEqual(['error', 'state'])
     expect(b.handedOver()).toBe(0)
+  })
+
+  it('hands a job over whose LoRA MLX cannot apply, as a LoRA refusal (not a memory one)', () => {
+    const { wrapped, seen, reasons } = setup()
+    wrapped({ event: 'error', message: 'MLX cannot apply the LoRA k (only 0% of its layers found their place)' })
+    expect(seen.some((e) => e.event === 'error')).toBe(false)
+    expect(seen.some((e) => e.event === 'status')).toBe(true)
+    wrapped({ event: 'state', state: 'idle' })
+    expect(reasons).toEqual(['lora'])
+  })
+
+  it('names a memory refusal as such', () => {
+    const { wrapped, reasons } = setup()
+    wrapped({ event: 'error', message: 'Qwen-Image 2.1 needs about 30 GB RAM' })
+    wrapped({ event: 'state', state: 'idle' })
+    expect(reasons).toEqual(['memory'])
   })
 })

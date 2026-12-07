@@ -50,14 +50,15 @@ The app and its user guide in **English** · [Deutsch](docs/de/USER_GUIDE.md) ·
 > picks the right one. Signed, notarized and self-updating like the Apple silicon version. [What it can do](#requirements)
 
 > [!NOTE]
+> **<img src="docs/icons/download.svg" width="16" height="16" alt=""> New in 0.11.9: MLX packages.** FLUX.2 [klein] 4B and Z-Image Turbo come
+> as ready-made 4-bit packages for MLX: 4.6 and 5.9 GB to download instead of the full models, installed in under a
+> minute and made for 16 GB Macs, for pictures from text. A self-imported Qwen-Image 2.1 runs over MLX from 36 GB (computed,
+> not measured) and is marked *Research only* by its licence. [Models](#models) · [Changelog](CHANGELOG.md)
+>
 > **<img src="docs/icons/radar.svg" width="16" height="16" alt=""> New in 0.11.6: Ming-Image and the model radar.** Ming-Image 0.2 Design draws clean
 > text into pictures and runs on ComfyUI, even on a 16 GB Mac. Models has a radar (off until you switch it on) that
 > lists new picture models once a week, one entry per model, with what VulKara can do with each, and an updater that
 > reports new versions of installed models. [Models](#models) · [Changelog](CHANGELOG.md)
->
-> **<img src="docs/icons/aperture.svg" width="16" height="16" alt=""> New in 0.11.5: Develop.** RAW photos from your camera and HEIC from your
-> phone, developed with Apple's Core Image: light, colour, noise, sharpness, lens correction, crop and presets, the
-> originals untouched, exported as JPEG or 16-bit TIFF or straight on to Restore or Enhance. [Develop](#restore-old-photos) · [Changelog](CHANGELOG.md)
 
 ## <img src="docs/icons/sparkles.svg" width="22" height="22" alt=""> Coming next: your own characters
 

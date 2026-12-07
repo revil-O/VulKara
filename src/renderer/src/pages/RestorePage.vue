@@ -26,6 +26,7 @@ import { cleanError } from '../stores/runtimes'
 import { useSettingsStore } from '../stores/settings'
 import { num, t, type PlainKey } from '../i18n'
 import { isMonochrome } from '../util/monochrome'
+import { restoreModels } from '../util/job_form'
 import { kleinTints, takesConsistency } from '@shared/hints'
 import { EDITION } from '@shared/edition'
 import type { QueuedJob } from '@shared/api'
@@ -94,7 +95,7 @@ const template = ref('')
 const templateName = ref('')
 
 // the AI edits the photo: only FLUX.2 models take a picture as a reference for editing
-const models = computed(() => assets.models.filter((m) => m.meta.family === 'flux2' && m.meta.kind === 'image'))
+const models = computed(() => restoreModels(assets.models))
 const model = computed(() => models.value.find((m) => m.id === modelId.value))
 // the first FLUX.2 model is chosen until the user picks another one
 watch(models, (list) => { if (!list.some((m) => m.id === modelId.value)) modelId.value = list[0]?.id ?? '' }, { immediate: true })

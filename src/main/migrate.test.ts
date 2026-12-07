@@ -83,6 +83,15 @@ describe('the one-time check of the installed LoRAs and models', () => {
     expect(trash).not.toHaveBeenCalled()
   })
 
+  it('counts unreadable files and failed trash moves apart', async () => {
+    const data = mkdtempSync(join(tmpdir(), 'vk-recheck-'))
+    const retry = JSON.stringify(JSON.stringify({ type: 'model', folder: '/m/Ming', error: 'unreadable', retry: true }))
+    const move = JSON.stringify(JSON.stringify({ type: 'lora', folder: '/readonly/x', not_lora: true }))
+    for (let i = 0; i < RECHECK_TRIES - 1; i++) await recheckLibrary(node(`console.log(${retry})`), {}, data, () => {}, noTrash)
+    await recheckLibrary(node(`console.log(${move})`), {}, data, () => {}, noTrash)
+    expect(existsSync(join(data, RECHECK_FLAG))).toBe(false)  // each kind has failed fewer than RECHECK_TRIES times
+  })
+
   it('gives a move that keeps failing up after a few starts', async () => {
     const data = mkdtempSync(join(tmpdir(), 'vk-recheck-'))
     const line = JSON.stringify(JSON.stringify({ type: 'lora', folder: '/readonly/x', not_lora: true }))

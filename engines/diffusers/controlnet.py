@@ -164,16 +164,16 @@ def ensure_downloaded(spec, report=None, token=None):
     """Downloads the ControlNet once at its pinned commit and checks it (pinned.py; a copy from before the pins is
     checked once); report(stage, pct) shows progress."""
     import pinned
-    from importer import _ProgressWatcher
+    from importer import _watched
     d = local_dir(spec)
     remote = spec.get("remote_files") or {f: f for f in spec["files"]}
     if pinned.ready(spec["repo"], str(d), rename=remote):
         return d
     d.mkdir(parents=True, exist_ok=True)
     stage = "Downloading ControlNet (%.1f GB, one-time)" % spec["size_gb"]
-    with _ProgressWatcher(str(d), int(spec["size_gb"] * 1024 ** 3), stage, report=report):
-        pinned.fetch_pinned(spec["repo"], str(d), rename=remote, token=token or os.environ.get("HF_TOKEN"),
-                            report=(lambda m: report(m, -1)) if report else None)
+    _watched(lambda: pinned.fetch_pinned(spec["repo"], str(d), rename=remote, token=token or os.environ.get("HF_TOKEN"),
+                                         report=(lambda m: report(m, -1)) if report else None),
+             str(d), int(spec["size_gb"] * 1024 ** 3), stage, report=report)
     if not is_downloaded(spec):
         raise RuntimeError("ControlNet download incomplete: %s" % spec["repo"])
     return d

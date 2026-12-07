@@ -11,10 +11,14 @@ const LINES = [
   'Model larger than memory: streaming it from the SSD (slow)', 'Preparing canny control image', 'Encoding prompt',
   'Generating', 'Decoding', 'Restoring face 2 of 3', 'LaMa not available (no module), filling simply',
   'Downloading ControlNet (2.5 GB, one-time) 12%', 'Downloading depth preprocessor (0.40 GB, one-time)',
-  'Downloading RealESRGAN (64 MB)', 'Downloading model.safetensors', 'Checking unet.bin (one-time)', 'Copying',
+  'Downloading RealESRGAN (64 MB)', 'Downloading model.safetensors', 'Downloading 42%', 'Reading the .ckpt file', 'Checking unet.bin (one-time)', 'Copying',
   'Copying a.bin', 'Reading LoRA Tattoo', 'Taking vae.safetensors from FLUX.1-dev', 'Version v2 · newest', 'Verifying 55%',
   'Encoding 1 picture', 'Encoding 12 pictures', 'Base model in 4 bit, 12 pictures', 'Loading SDXL and encoding the pictures',
   'Starting ComfyUI', 'Converting FP8 to GGUF 3%', 'Converting the model file to a folder (one-time)', 'Loading the model',
+  'Saving the model in 16 bit (one-time)', 'Downloading base parts 40%',
+  'Downloading model file 37%', 'Downloading Qwen3-VL 2B (2135 MB, one-time)', 'Looking for straight lines',
+  'Writing the full caption (prompt upsampler)', 'Reading the UNet 10%', 'Reading the VAE', 'Reading the text encoders',
+  'Writing the file 80%',
   'Extended with FLUX.2 [klein] 4B and its outpaint LoRA',
   'ObjectClear kept the object: filled again without it',
   'Downloading SeedVR2 (7.3 GB, one-time) 40%', 'Downloading the Z-Image Turbo training adapter (0.3 GB, one-time) 12%', 'Upscaling (SeedVR2)', 'Decoding (SeedVR2)',
@@ -49,6 +53,21 @@ describe('engine status lines in German', () => {
   it('are translated with the decimal mark of the language', () => {
     expect(engineText('de', 'Downloading ControlNet (2.5 GB, one-time) 12%')).toMatch(/2,5 GB.* 12%$/)
     expect(engineText('de', 'Decoding')).not.toBe('Decoding')
+    // the importer's bare stage while a repository downloads (0.11.9: it stayed English)
+    expect(engineText('de', 'Downloading')).toBe('Wird heruntergeladen')
+    expect(engineText('de', 'Downloading 42%')).toBe('Wird heruntergeladen 42%')
+    // importer stages that stayed English (F8 app test 0.11.9)
+    expect(engineText('de', 'Saving the model in 16 bit (one-time)')).toBe('Das Modell wird in 16 Bit gespeichert (einmalig)')
+    expect(engineText('de', 'Downloading base parts 40%')).toBe('Basisteile werden heruntergeladen 40%')
+    // stages that fell into the generic "Downloading {name}" or stayed English (final review 0.11.9)
+    expect(engineText('de', 'Downloading model file 37%')).toBe('Modelldatei wird heruntergeladen 37%')
+    expect(engineText('de', 'Downloading Qwen3-VL 2B (2135 MB, one-time)')).toBe('Qwen3-VL 2B wird heruntergeladen (2135 MB, einmalig)')
+    expect(engineText('de', 'Looking for straight lines')).toBe('Gerade Linien werden gesucht')
+    expect(engineText('de', 'Writing the full caption (prompt upsampler)')).toBe('Die ausführliche Beschreibung wird geschrieben (Prompt-Upsampler)')
+    expect(engineText('de', 'Reading the UNet 10%')).toBe('Das UNet wird gelesen 10%')
+    expect(engineText('de', 'Reading the VAE')).toBe('Das VAE wird gelesen')
+    expect(engineText('de', 'Reading the text encoders')).toBe('Die Textencoder werden gelesen')
+    expect(engineText('de', 'Writing the file 80%')).toBe('Die Datei wird geschrieben 80%')
     expect(engineText('de', 'This Mac has less memory than the text encoder needs: reading the prompt may use the swap and take longer, the picture itself runs as usual')).toMatch(/^Dieser Mac/)
   })
 })

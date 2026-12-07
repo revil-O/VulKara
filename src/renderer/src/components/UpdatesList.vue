@@ -67,7 +67,7 @@ onActivated(() => { shown = true; takeRemovals() })
 async function offerRemoval(folder: string): Promise<void> {
   await assets.refresh()
   const old = assets.all.find((a) => a.folder === folder)
-  if (!old || !confirm(t('models.updates.removeOld', { name: old.title }))) return
+  if (!old || !(await window.vk.dialog.ask(t('models.updates.removeOld', { name: old.title }), t('common.remove'), t('common.cancel')))) return
   await run(folder, async () => { await window.vk.assets.remove(old.id); await assets.refresh() })
 }
 </script>

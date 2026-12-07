@@ -35,6 +35,8 @@ export interface CuratedModel {
   nsfw: boolean
   tested: string
   default?: boolean
+  /** a pre-quantized MLX package: runs with the MLX runtime only, text to picture */
+  mlx?: boolean
 }
 
 const ALL = list as CuratedModel[]
@@ -44,6 +46,7 @@ export const offers = (e: Edition, m: CuratedModel): boolean => (!e.commercialMo
   && (e.explicitContent === 'choice' || !m.nsfw)
   && (e.comfyui || !COMFY_ONLY.includes(m.family))
   && (e.arch === 'arm64' || INTEL_FAMILIES.includes(m.family))
+  && (e.mlx || !m.mlx)
 
 /** The recommended models this edition offers. */
 export const CURATED = ALL.filter((m) => offers(EDITION, m))

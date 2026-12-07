@@ -58,6 +58,8 @@ def mergeable(m, folder):
         return "This kind of model is not known to the app."
     if m.get("unsupported"):
         return m["unsupported"]
+    if spec.get("runtime") == "mlx" or m.get("runtime") == "mlx":
+        return "%s models run with MLX only; LoRAs can not be baked into them here." % spec["label"]
     if spec.get("runtime") == "comfyui" or m.get("layout") == "comfy_files":
         return "%s models run in ComfyUI; LoRAs can not be baked into them here." % spec["label"]
     if spec.get("user_loras") is False or m.get("user_loras") is False:

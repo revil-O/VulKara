@@ -14,6 +14,7 @@
 // embedding (no second pass), so their families are left out of the "twice" rule.
 
 import type { ModelMeta } from '@shared/types'
+import { TERMS, baseLicence, licenceNoteKey } from '@shared/licence_terms'
 import { t } from '../i18n'
 
 export interface FitHint {
@@ -27,6 +28,8 @@ const DISTILLED_STEPS = 12
 /** guidance at or below this is off */
 const OFF = 1
 const EMBEDDED_GUIDANCE = ['flux1', 'flux2']
+// the pre-quantized MLX packages are klein 4B and Z-Image Turbo (engines/mlx/main.py SAVED_ARCHS)
+const SAVED_ARCHS: Record<string, string> = { flux2_klein_mlx: 'flux2_klein', z_image_mlx: 'z_image' }
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
@@ -44,9 +47,10 @@ export function guidanceHint(meta: ModelMeta | undefined, guidance: number, step
   if (!meta || made === undefined || madeSteps === undefined || !(guidance > OFF)) return null
   const fix = { label: t('generate.fit.useGuidance', { n: made }), value: made }
   const distilled = made <= OFF && madeSteps <= DISTILLED_STEPS
+  const arch = SAVED_ARCHS[meta.arch] ?? meta.arch
   const ignored = meta.arch === 'flux1_schnell'
-    || (meta.arch === 'flux2_klein' && distilled && (meta.runtime !== 'mlx' || steps <= 8))
-    || (meta.arch === 'z_image' && distilled && meta.runtime === 'mlx')
+    || (arch === 'flux2_klein' && distilled && (meta.runtime !== 'mlx' || steps <= 8))
+    || (arch === 'z_image' && distilled && meta.runtime === 'mlx')
     // FLUX 3 Image Klein distilled: 16 steps, no guidance (flux3-mlx samples it without)
     || (meta.arch === 'flux3_klein' && made <= OFF)
   if (ignored) {
@@ -57,4 +61,13 @@ export function guidanceHint(meta: ModelMeta | undefined, guidance: number, step
     return { text: t('generate.fit.withoutGuidance', { off: OFF }), fix }
   }
   return null
+}
+
+/** The licence of a model for research and evaluation only (Qwen-Image 2.1), for the (!) at the import check and on
+ *  the model card, else ''. The import check knows the arch only: for Qwen-Image 2.1 arch and family are one name. */
+export function researchOnlyHint(family?: string, arch = ''): string {
+  const terms = family ? baseLicence(family, arch)?.terms : undefined
+  if (!terms || terms !== TERMS['qwen-research']) return ''
+  const key = licenceNoteKey(terms.note)
+  return `${terms.name}: ${key ? t(key) : terms.note}`
 }

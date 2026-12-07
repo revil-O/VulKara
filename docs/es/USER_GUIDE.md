@@ -748,12 +748,12 @@ interfaz web remota.
 Arrastra fotos a la página, o elige archivos o una carpeta entera con **Cargar fotos …** (después **Añadir fotos**).
 Elige una foto de la lista y cámbiala con los controles; la vista previa responde en una fracción de segundo.
 
-**Carpetas y teclas.** Una carpeta arrastrada o elegida aporta sus fotos, no las de sus subcarpetas; una sin fotos lo
-indica. VulKara solo recibe acceso a los archivos de las fotos, nunca a la carpeta. Con la lista enfocada, **↑** y **↓**
+**Carpetas y teclas.** Una carpeta arrastrada o elegida aporta sus fotos, ordenadas por nombre con números (IMG_2 antes
+de IMG_10), no las de sus subcarpetas; una sin fotos lo indica. VulKara solo recibe acceso a los archivos de las fotos, nunca a la carpeta. Con la lista enfocada, **↑** y **↓**
 eligen la foto anterior o siguiente (**Inicio** y **Fin** la primera y la última), **Supr** quita la elegida de la lista
-(nunca del disco) y la **barra espaciadora** la marca o desmarca; mientras escribes en un campo, como el nombre de un
+(nunca del disco; **Deshacer** en el aviso la devuelve a su sitio, con su marca y sus ajustes) y la **barra espaciadora** la marca o desmarca; mientras escribes en un campo, como el nombre de un
 preajuste, las flechas se quedan en el campo. Un marco de recorte en el que has hecho clic se mueve con las flechas un
-1 % de la foto (con **⌥** un 0,2 %); con **⇧** las flechas cambian su tamaño.
+1 % de la foto (con **⌥** un 0,2 %); con **⇧** las flechas cambian su tamaño, también con una proporción fija.
 
 - **Auto** deja que macOS sugiera valores; se convierten en valores normales de los controles que puedes cambiar.
   **Restablecer** vuelve a los valores de la cámara, incluidos el recorte y el giro.
@@ -774,11 +774,13 @@ preajuste, las flechas se quedan en el campo. Un marco de recorte en el que has 
 (Ajustes → Carpetas → *Carpeta de exportación*, la misma que usa Escaneos). Nunca se sobrescribe un archivo: el nuevo
 recibe (2), (3) … Toda la información de la cámara, incluida la ubicación GPS, se conserva en las fotos exportadas.
 Mientras se generan imágenes, la exportación espera (*Esperando a que
-terminen las imágenes …*) y después arranca; **Detener** la termina.
+terminen las imágenes …*) y después arranca; **Detener** la termina. Una foto cuyo archivo se movió o se renombró, o cuyo disco no está
+conectado, se indica enseguida como *no encontrada*.
 
 Si algunas fotos no se pueden exportar (archivo dañado, carpeta llena o protegida), las demás se guardan igualmente; la
 página indica *n guardadas, m con error* con una lista de los archivos y los motivos, y la mantiene hasta la siguiente
-exportación. **Seguir con Restore** y **Seguir con Enhance** preguntan entonces si seguir solo con las guardadas.
+exportación. **Seguir con Restore** y **Seguir con Enhance** preguntan entonces si seguir solo con las guardadas. Tras **Detener**, la página indica *n guardadas, m sin exportar* y
+enumera las fotos sin exportar; detener no cuenta como error, y los dos botones también preguntan antes.
 
 **Seguir con Restore** y **Seguir con Enhance** exportan primero y abren exactamente esos archivos allí como lote.
 Restore también escribe sus resultados en la carpeta de exportación (como Escaneos); los resultados de Enhance van al
@@ -967,7 +969,9 @@ modelo que solo cabe mediante streaming desde el SSD muestra *streaming desde el
 La página Modelos tiene cinco pestañas: **Instalados**, **Recomendados**, **Añadir**, **Radar** y **Actualizaciones**. Las descargas e importaciones se
 ejecutan una tras otra y se muestran arriba de la página con su progreso. Los modelos y LoRAs solo se instalan mientras
 el disco de modelos tenga al menos 50 GB libres; con menos, la importación se rechaza e indica cuánto queda libre (los
-buscadores marcan esas tarjetas y no las instalan).
+buscadores marcan esas tarjetas y no las instalan). Una descarga que no recibe datos durante 3 minutos se detiene y se
+intenta una vez más; si vuelve a atascarse, la importación termina con un aviso para comprobar la conexión a internet
+(los archivos ya completos se conservan). Una descarga lenta sigue mientras lleguen datos.
 
 ### Instalados
 
@@ -992,10 +996,11 @@ de Mejorar. El recuento indica cuántos de ellos hay en este Mac.
 
 **Instalados** enumera todo lo que hay en este Mac, agrupado por tipo: **Modelos de imagen**, **Modelos de vídeo** y
 **LoRAs**, cada grupo con su propio tono y su recuento. *Todo / Modelos / LoRAs* y la búsqueda acotan la lista. La
-tarjeta de un modelo muestra su arquitectura y la memoria que necesita; la de una LoRA, la familia (y la subbase) para la
+tarjeta de un modelo muestra su arquitectura y la memoria que necesita, *necesita unos … GB de RAM (calculado)*: el (i)
+de al lado explica que se calcula a partir del modelo con su compresión, más una reserva para macOS y otras apps; la de una LoRA, la familia (y la subbase) para la
 que es y sus palabras clave, y una etiqueta *ComfyUI* o *Vídeo* cuando corresponde. Los botones de una tarjeta:
 
-- **LoRAs** (solo modelos): LoRAs para este modelo en Civitai o Hugging Face; consulta [LoRAs para un modelo](#loras-para-un-modelo).
+- <img src="../icons/layers.svg" width="14" height="14" alt="LoRAs"> (solo modelos): LoRAs para este modelo en Civitai o Hugging Face; consulta [LoRAs para un modelo](#loras-para-un-modelo).
 - la flecha abre su página de origen en Hugging Face o Civitai;
 - el lápiz le da un nombre propio dentro de la app; consulta [Nombres en la app](#nombres-en-la-app);
 - **Mostrar en el Finder** muestra su carpeta, y **Trasladar a la Papelera** lo elimina (se puede recuperar desde la
@@ -1029,10 +1034,10 @@ se identifican por la memoria para la que se hizo su plan.
 | Stable Diffusion 3.5 Medium / Large | Diffusers | | con condiciones (menos de 1 millón de USD de ingresos) |
 | FLUX.1 [schnell] / [dev] | Diffusers o MLX | también archivos GGUF | schnell sí / sí; dev no / sí |
 | Chroma (Chroma1-HD, -Base, -Flash, fine-tunes) | Diffusers | guidance real con prompt negativo (dos pasadas por paso, así que más lento que FLUX.1; Chroma1-Flash necesita 12 pasos y nada de guidance: unos 7 minutos por imagen a 1024 px en un M2 con 24 GB en lugar de unos 52); se calcula en float16 en M1/M2, aprox. un 40 % más rápido que bfloat16; safetensors y GGUF; los archivos únicos toman el T5 y el VAE de FLUX.1 | sí / sí (Apache 2.0) |
-| FLUX.2 [klein] 4B / 9B, FLUX.2 [dev] | Diffusers; [klein] también MLX | imagen a imagen toma la imagen como referencia; LoRAs separadas por tamaño | 4B sí / sí; 9B y [dev] no / sí |
+| FLUX.2 [klein] 4B / 9B, FLUX.2 [dev] | Diffusers; [klein] también MLX; [klein] 4B también como paquete MLX listo en 4 bits (texto a imagen) | imagen a imagen toma la imagen como referencia; LoRAs separadas por tamaño | 4B sí / sí; 9B y [dev] no / sí |
 | Qwen-Image (y su actualización 2512) | Diffusers | archivos GGUF o el repositorio; guidance real | sí / sí (Apache 2.0) |
-| Qwen-Image 2.1 | Diffusers (diffusers 0.41, Ajustes → Runtimes → Actualizar) | archivos GGUF o el repositorio; genera y edita | no / no (Qwen Research License) |
-| Z-Image (Z-Image-Turbo, Z-Image Base, fine-tunes) | Diffusers; el repositorio también MLX (texto a imagen) | Turbo: 9 pasos sin guidance; Base: unos 30 pasos con guidance 3–5 y un prompt negativo (lo indica el nombre o el modelo base de Civitai; una guidance de hasta 1 equivale a desactivada); safetensors (también FP8) y GGUF, los archivos únicos reciben el codificador de texto Qwen3 y el VAE del repositorio Turbo o Base; imagen a imagen e inpainting con Diffusers. Probado en un M2 con 24 GB: Turbo unos 5½ minutos por imagen a 1024 px con MLX (8 bits), 6½ con Diffusers; Base unos 33 minutos con 30 pasos y guidance (MLX); LoRAs con nombres de kohya y ComfyUI en ambos runtimes | sí / sí (Apache 2.0) |
+| Qwen-Image 2.1 | Diffusers (diffusers 0.41, Ajustes → Runtimes → Actualizar); una importación propia también MLX desde 36 GB (texto a imagen; calculado, no medido) | archivos GGUF o el repositorio; genera y edita | no / no (Qwen Research License) |
+| Z-Image (Z-Image-Turbo, Z-Image Base, fine-tunes) | Diffusers; el repositorio también MLX (texto a imagen); Z-Image Turbo también como paquete MLX listo en 4 bits (texto a imagen) | Turbo: 9 pasos sin guidance; Base: unos 30 pasos con guidance 3–5 y un prompt negativo (lo indica el nombre o el modelo base de Civitai; una guidance de hasta 1 equivale a desactivada); safetensors (también FP8) y GGUF, los archivos únicos reciben el codificador de texto Qwen3 y el VAE del repositorio Turbo o Base; imagen a imagen e inpainting con Diffusers. Probado en un M2 con 24 GB: Turbo unos 5½ minutos por imagen a 1024 px con MLX (8 bits), 6½ con Diffusers; Base unos 33 minutos con 30 pasos y guidance (MLX); LoRAs con nombres de kohya y ComfyUI en ambos runtimes | sí / sí (Apache 2.0) |
 | Krea 2 | MLX | | con condiciones (menos de 1 millón de USD de ingresos, filtro de contenido obligatorio) |
 | FLUX 3 Image Klein (destilado, Base) | MLX (flux3-mlx) | el repositorio de Black Forest Labs (18,9 GB de descarga, unos 19 GB de RAM) o los repositorios MLX de VisualInference en 6 bits (8,4 GB, funciona en Macs de 16 GB) y 8 bits (9,6 GB); destilado: 16 pasos sin guía, Base: 50 pasos con guía 3,5; imagen a imagen toma la imagen como referencia; LoRAs con los nombres de Black Forest Labs, diffusers y kohya; unos 6 minutos por imagen a 1024 px en un M2 con 24 GB | no / con condiciones (menos de 5 millones de USD de ingresos, filtro de contenido e indicación de IA) |
 | Ideogram 4 | MLX | rechaza los desnudos por sí mismo | no / no |
@@ -1063,7 +1068,7 @@ volver a instalar la app.
 
 ![LoRAs para un modelo](../screenshots/es/lora_finder.jpg)
 
-**LoRAs** en la tarjeta de un modelo enumera las LoRAs hechas para ese modelo en Civitai o Hugging Face, las más
+<img src="../icons/layers.svg" width="14" height="14" alt="LoRAs"> en la tarjeta de un modelo enumera las LoRAs hechas para ese modelo en Civitai o Hugging Face, las más
 descargadas primero. **Buscar LoRAs**, encima de las tarjetas, hace lo mismo sin elegir antes un modelo. La lista sigue
 la base del modelo: un checkpoint Pony o Illustrious recibe LoRAs de Pony o Illustrious (según lo que Civitai dice del
 checkpoint, o según su nombre), un modelo FLUX.1 [dev] recibe LoRAs de FLUX.1 [dev], un modelo FLUX.2 [klein] 9B recibe
@@ -1105,17 +1110,28 @@ LoRAs.
 
 ![Modelos recomendados](../screenshots/es/models_recommended.jpg)
 
-**Recomendados** enumera modelos probados, con la memoria que necesitan comparada con la memoria de este Mac y su tamaño
-de descarga. Un modelo que necesita más memoria de la que tiene el Mac se marca así:
+**Recomendados** enumera modelos probados, con el Mac más pequeño en el que caben (*Mac desde … GB de RAM*; en algunos paquetes, el más pequeño en el que se probaron)
+comparado con la memoria de este Mac, y su tamaño de descarga. Un modelo que necesita más memoria de la que tiene el Mac se marca así:
 
 | Grupo | Modelos |
 | --- | --- |
-| **Modelos base** | Stable Diffusion 1.5 (+ Inpainting), SD 2.1, SDXL 1.0 (+ Inpainting), SDXL Turbo, SD 3.5 Medium / Large, FLUX.1 schnell (4/8 bits), Chroma1-Flash (rápido), Z-Image-Turbo, ERNIE-Image-Turbo, MOSS-Image, Ming-Image 0.2 Design, Fibo 2.0 Edit Turbo, FLUX.2 [klein] 4B / 9B, LTX-2.3 (vídeo) |
+| **Modelos base** | Stable Diffusion 1.5 (+ Inpainting), SD 2.1, SDXL 1.0 (+ Inpainting), SDXL Turbo, SD 3.5 Medium / Large, FLUX.1 schnell (4/8 bits), Chroma1-Flash (rápido), Z-Image-Turbo, ERNIE-Image-Turbo, MOSS-Image, Ming-Image 0.2 Design, Fibo 2.0 Edit Turbo, FLUX.2 [klein] 4B / 9B, FLUX.2 [klein] 4B (MLX, 4 bit), Z-Image Turbo (MLX, 4 bit), LTX-2.3 (vídeo) |
 | **Modelos de la comunidad** | GonzaLomo Chroma, DreamShaper 8, Realistic Vision 5.1, Counterfeit, DreamShaper XL Turbo, Juggernaut XL v9, RealVisXL V5.0, Animagine XL 4.0, NoobAI-XL 1.1, JANKU Illustrious XL, Anima Turbo, NetaYume Lumina v4, MOSS-Image 8-step (DMD) … |
 | **Modelos explícitos** | solo aparecen cuando los desnudos están permitidos en Ajustes |
 
 Algunos modelos necesitan un token de acceso (Ajustes → Tokens de acceso) o una licencia aceptada en su página de Hugging
 Face. La fila lo indica y enlaza a la página. Aceptar la licencia depende de ti; la app nunca lo hace por ti.
+
+**Paquetes MLX en 4 bits**: *FLUX.2 [klein] 4B (MLX, 4 bit)* y *Z-Image Turbo (MLX, 4 bit)* son paquetes listos en 4
+bits de mflux-community (Apache 2.0) para el runtime MLX. Descargan 4,6 y 5,9 GB en lugar de los modelos completos, en
+el Mac no se convierte nada y caben en un Mac de 16 GB. Solo crean imágenes a partir de texto, como dicen la etiqueta
+*Solo texto a imagen (MLX)* y su **ⓘ** en la tarjeta: Imagen a imagen, Inpainting y el Lienzo IA no los ofrecen, y un
+trabajo con una imagen de partida, una máscara, referencias o una imagen de control se detiene con un aviso. Para eso,
+instala el modelo completo junto al paquete. Los Mac con Intel no los muestran. En un Mac mini M4 con 16 GB
+(MEASUREMENTS 7dk), klein 4B se instaló en unos 50 s y creó una imagen de 1024 px en 49 s (la primera 62 s, con la
+carga), con 7,0 GB como máximo; Z-Image Turbo se instaló en unos 55 s y necesitó 145 s por imagen (la primera 155 s),
+8,3 GB como máximo. Por paso son tan rápidos como los modelos completos con MLX; lo que ahorran es el primer inicio:
+la primera imagen de Z-Image Turbo llegó 70 s antes que desde el repositorio completo de 16 bits.
 
 ### Añadir
 
@@ -1137,6 +1153,12 @@ cuantizaciones GGUF) responde con la lista de sus archivos de modelo y sus tama�
 **Descargar** (Hugging Face, Civitai) o **Importar** (archivo, carpeta) lo inicia después; el campo de nombre y el menú
 de compresión de al lado son opcionales.
 
+Qwen-Image 2.1 aparece marcado como *Solo investigación* al comprobarlo y en su tarjeta; el **!** de al lado dice que
+su licencia (Qwen Research License) solo permite investigación y evaluación: ni el modelo ni sus imágenes pueden
+usarse con fines comerciales. Las descargas de Hugging Face no usan Xet, la transferencia más nueva de Hugging Face:
+con ella una descarga se quedó parada 26 minutos en el Mac mini; sin ella los dos paquetes MLX (9,8 GB) llegaron en
+2:14 min (MEASUREMENTS 7dk).
+
 Con un enlace de Civitai, la comprobación también muestra las versiones del modelo: el menú comprueba otra, y las versiones que este Mac no puede ejecutar aparecen en gris con el motivo.
 
 **Desde una página de Hugging Face**: un enlace `vulkara://import/hf?repo=propietario/nombre` (desde 0.11.0, p. ej.
@@ -1152,7 +1174,7 @@ Qué ocurre al importar:
 - **Archivos que ya están**: los codificadores de texto, los VAE y otras partes que ya tiene otro modelo instalado (el
   mismo archivo, el mismo tamaño) se enlazan o se copian desde allí en lugar de volver a descargarse. Un checkpoint de
   Chroma de un solo archivo, por ejemplo, toma el codificador de texto T5 y el VAE de FLUX.1.
-- **Planificación de memoria**: el importador calcula cuánta memoria necesita el modelo como máximo (*GB de RAM* en su
+- **Planificación de memoria**: el importador calcula cuánta memoria necesita el modelo como máximo (*necesita unos … GB de RAM* en su
   tarjeta) y la compara con la memoria de este Mac menos la reserva (Ajustes → *Memoria reservada para otras apps*).
   Cuando no cabe, la **compresión** guarda las partes grandes en 8 o 4 bits; cuando ni siquiera eso basta y el modelo lo
   permite, el modelo se marca para streaming desde el SSD (ver abajo). Un modelo que sigue sin caber se marca con
@@ -1173,8 +1195,8 @@ Qué ocurre al importar:
   modelo, en la carpeta del modelo o en la carpeta fijada en Ajustes), y mientras se crea una imagen cada bloque se carga
   justo antes de ejecutarse. Es lento, porque cada paso lee todo el denoiser desde el SSD, pero funciona donde no cabe
   nada más. Un SSD interno rápido es mucho más rápido que un disco externo. Cuando el codificador de texto por sí solo no
-  deja sitio (Qwen-Image 2.1 en un Mac con 16 GB), se comprime una vez a 4 bits y se guarda en caché; por eso la primera
-  imagen tarda varios minutos más. Lo que el codificador de texto saca de un prompt se guarda en el disco (`prompt_cache` en la carpeta de datos de VulKara, hasta 2 GB, los menos usados se borran primero): el mismo prompt, también tras reiniciar, ya no necesita el codificador de texto. Los archivos GGUF (y los FP8, que se convierten en GGUF al importarlos) también se
+  deja sitio (Qwen-Image 2.1 en un Mac con 16 GB), se comprime una vez (a 8 bits; a 4 bits solo donde ni eso cabe) y se guarda en caché; por eso la primera
+  imagen tarda varios minutos más. En un Mac de 16 GB el pico de memoria de Qwen-Image 2.1 (medido: unos 12,3 GB a 768²) se da al codificar un prompt nuevo, cuando se carga el codificador de texto de 8 bits, no al generar la imagen (unos 10,7 GB); la compresión única carga los pesos de 16 bits en un proceso aparte y puede usar el swap durante un rato. Lo que el codificador de texto saca de un prompt se guarda en el disco (`prompt_cache` en la carpeta de datos de VulKara, hasta 2 GB, los menos usados se borran primero): el mismo prompt, también tras reiniciar, ya no necesita el codificador de texto. Los archivos GGUF (y los FP8, que se convierten en GGUF al importarlos) también se
   transmiten: la primera vez, el archivo se desempaqueta en la caché de streaming, lo que tarda unos minutos y ocupa
   tanto espacio en disco como el modelo de 16 bits.
 - **MLX cede el paso a Diffusers**: el runtime MLX no puede hacer streaming. Cuando tiene muy poca memoria para un modelo
@@ -1187,6 +1209,13 @@ Qué ocurre al importar:
   espacio en el disco. Z-Image, ERNIE-Image y FLUX.2 [klein] con MLX se guardan igual en su primer inicio (`mlx_q8` o
   `mlx_q4`; Z-Image Turbo de 8 bits unos 10 GB, klein 4B 4,3 GB): los inicios siguientes solo leen eso (Z-Image Turbo
   en un Mac mini M4: 10 en lugar de 30 GB, la primera imagen 188 en lugar de 214 segundos).
+  Un Qwen-Image 2.1 importado por ti funciona con MLX solo donde cabe: desde 36 GB, en 4 bits, liberando su
+  codificador de texto después del prompt (unos 26,5 GB como máximo con los 3 GB que necesita de forma medible por
+  encima del plan; calculado, no medido). Con 16, 24 y 32 GB sigue con
+  Diffusers como hasta ahora, y el trabajo dice *Demasiado grande para MLX en este Mac: se continúa con Diffusers*; en
+  un Mac mini M4 con 16 GB una imagen de 768 px con 8 pasos tardó allí 6:41 min (MEASUREMENTS 7dk). Con MLX crea
+  imágenes a partir de texto; las ediciones con una imagen siguen con Diffusers. Un LoRA que MLX no puede aplicar
+  también envía el trabajo a Diffusers (*MLX no puede aplicar este LoRA: se continúa con Diffusers*).
 
   ![Nota en el historial: creada con Diffusers en lugar de MLX](../screenshots/es/history_note.jpg)
 
@@ -1366,7 +1395,7 @@ lugar de en un espacio de pantalla completa propio sin barra de título), así q
 | Runtime | Tamaño | Ejecuta |
 | --- | --- | --- |
 | **Diffusers (Apple GPU)** | ~0,9 GB | SD 1.x/2.x, SDXL, SD 3.5, FLUX.1, Chroma, FLUX.2, Qwen-Image y Qwen-Image 2.1, Z-Image, archivos GGUF y FP8, LoRAs, ControlNet; además el importador, la detección de poses, la restauración de fotos y el filtro de contenido. Qwen-Image 2.1 necesita diffusers 0.41: un runtime instalado antes lo indica y lo obtiene con **Actualizar** |
-| **MLX** | ~1 GB | Modelos FLUX y Z-Image (como repositorio, texto a imagen), normalmente más rápido y ligero; Krea 2, Ideogram 4, FLUX 3 Image Klein y Fibo 2.0 para Macs con 16 GB |
+| **MLX** | ~1 GB | Modelos FLUX y Z-Image (como repositorio, texto a imagen), normalmente más rápido y ligero; Krea 2, Ideogram 4, FLUX 3 Image Klein y Fibo 2.0 para Macs con 16 GB; paquetes listos en 4 bits de FLUX.2 [klein] 4B y Z-Image Turbo (solo texto a imagen); un Qwen-Image 2.1 importado por ti desde 36 GB (calculado, no medido) |
 | **ComfyUI** | ~1,5 GB | opcional: Anima, Lumina 2, Pony V7, MOSS-Image, Ming-Image, Fibo 2.0, vídeo Wan, ampliación |
 
 Cada runtime es un entorno de Python independiente en la carpeta de los runtimes. **Actualizar** lo vuelve a instalar

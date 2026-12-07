@@ -26,9 +26,10 @@ function step(by: number): void {
 const close = (): void => { if (props.inline) emit('close'); else window.close() }
 
 function key(event: KeyboardEvent): void {
+  if (!['Escape', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
+  event.preventDefault() // marks the key as taken, so page handlers behind the overlay skip it whatever their order
   if (event.key === 'Escape') close()
-  else if (event.key === 'ArrowLeft') step(-1)
-  else if (event.key === 'ArrowRight') step(1)
+  else step(event.key === 'ArrowLeft' ? -1 : 1)
 }
 
 onMounted(async () => {

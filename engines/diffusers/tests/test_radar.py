@@ -4,7 +4,9 @@
 import json
 import os
 
+import net
 import previews
+import pytest
 import radar
 import urllib.request
 
@@ -151,9 +153,9 @@ HF_URL = "https://huggingface.co/api/models"
 def _fake(handler):
     calls = []
 
-    def fetch(url, token):
-        calls.append((url, token))
-        return handler(url, token)
+    def fetch(url):
+        calls.append(url)
+        return handler(url)
     fetch.calls = calls
     return fetch
 
@@ -162,7 +164,7 @@ def _body(obj):
     return json.dumps(obj).encode()
 
 
-def _std(url, token, hf_rows=None, civ=None, headers=None):
+def _std(url, hf_rows=None, civ=None, headers=None):
     h = headers or {}
     if "api/models?author=Comfy-Org" in url:
         return 200, h, _body(load("comfy_org.json"))
@@ -185,20 +187,20 @@ def test_paging_stops_at_since():
     old = {"id": "a/old-model", "library_name": "diffusers", "tags": [], "createdAt": "2020-01-01T00:00:00.000Z"}
     new = dict(old, id="a/new-model", createdAt="2099-01-01T00:00:00.000Z")
     link = {"link": '<https://huggingface.co/api/models?cursor=2>; rel="next"'}
-    fetch = _fake(lambda u, t: _std(u, t, hf_rows=[new, old], headers=link))
+    fetch = _fake(lambda u: _std(u, hf_rows=[new, old], headers=link))
     _run(fetch)
-    assert sum("cursor=2" in u for u, _ in fetch.calls) == 0  # page 1 had an older entry
-    fetch = _fake(lambda u, t: _std(u, t, hf_rows=[new], headers=link))
+    assert sum("cursor=2" in u for u in fetch.calls) == 0  # page 1 had an older entry
+    fetch = _fake(lambda u: _std(u, hf_rows=[new], headers=link))
     _run(fetch)
-    assert sum("cursor=2" in u for u, _ in fetch.calls) >= 1
+    assert sum("cursor=2" in u for u in fetch.calls) >= 1
 
 
 def test_the_new_list_reads_ten_pages_the_others_five():
     new = {"id": "a/new-model", "library_name": "diffusers", "tags": [], "createdAt": "2099-01-01T00:00:00.000Z"}
-    fetch = _fake(lambda u, t: _std(u, t, hf_rows=[new], headers={"link": '<%s&cursor=2>; rel="next"' % u}))
+    fetch = _fake(lambda u: _std(u, hf_rows=[new], headers={"link": '<%s&cursor=2>; rel="next"' % u}))
     _run(fetch)
     per_list = {}
-    for u, _ in fetch.calls:
+    for u in fetch.calls:
         if "huggingface.co" in u:
             key = ("comfy" if "Comfy-Org" in u else "trending" if "trendingScore" in u else "gguf" if "filter=gguf" in u
                    else "new")
@@ -209,23 +211,23 @@ def test_the_new_list_reads_ten_pages_the_others_five():
 
 def test_a_model_in_the_new_and_the_gguf_list_shows_once():
     row = {"id": "a/Flora-GGUF", "library_name": "gguf", "tags": ["gguf"], "createdAt": "2099-01-01T00:00:00.000Z"}
-    out = _run(_fake(lambda u, t: _std(u, t, hf_rows=[row])))
+    out = _run(_fake(lambda u: _std(u, hf_rows=[row])))
     assert [e["ref"] for e in out["entries"]].count("a/Flora-GGUF") == 1
 
 
 def test_rate_limit_stops_with_partial():
     state = {"n": 0}
 
-    def handler(u, t):
+    def handler(u):
         state["n"] += 1
-        return _std(u, t, headers={"ratelimit": '"api";r=40;t=60'})
+        return _std(u, headers={"ratelimit": '"api";r=40;t=60'})
     fetch = _fake(handler)
     out = _run(fetch)
     assert out["stopped"] == "rate" and len(fetch.calls) == 1 and out["entries"]
 
 
 def test_offline_returns_stopped_offline():
-    def boom(u, t):
+    def boom(u):
         raise urllib.error.URLError("no network")
     out = _run(_fake(boom))
     assert out["stopped"] == "offline" and out["entries"] == []
@@ -235,27 +237,21 @@ def test_safe_mode_sends_nsfw_false():
     for safe in (True, False):
         fetch = _fake(_std)
         _run(fetch, safe=safe)
-        civ = [u for u, _ in fetch.calls if "civitai.com/api/v1/models" in u]
+        civ = [u for u in fetch.calls if "civitai.com/api/v1/models" in u]
         assert civ and all(("nsfw=false" in u) == safe for u in civ)
-
-
-def test_token_never_sent_for_lists():
-    fetch = _fake(_std)
-    radar.run(NOW - 3600, {}, {"x"}, False, token="hf_secret", fetch=fetch)
-    assert all(t is None for _, t in fetch.calls)
 
 
 def test_enums_only_when_old_or_empty():
     fetch = _fake(_std)
     out = _run(fetch, since=NOW - 3600, known={"SDXL 1.0"})
-    assert not any(u.endswith("/enums") for u, _ in fetch.calls) and out["enums"] == ["SDXL 1.0"]
+    assert not any(u.endswith("/enums") for u in fetch.calls) and out["enums"] == ["SDXL 1.0"]
     fetch = _fake(_std)
     out = _run(fetch, since=NOW - 30 * 86400)
-    assert any(u.endswith("/enums") for u, _ in fetch.calls)
+    assert any(u.endswith("/enums") for u in fetch.calls)
     assert out["enums"] == load("civitai_enums.json")["BaseModel"]
     fetch = _fake(_std)
     _run(fetch, known=set())
-    assert any(u.endswith("/enums") for u, _ in fetch.calls)
+    assert any(u.endswith("/enums") for u in fetch.calls)
 
 
 def test_first_run_does_not_list_known_civitai_bases():
@@ -292,29 +288,29 @@ def test_cli_prints_one_radar_line(capsys, tmp_path):
 
 
 def test_html_answer_skips_list_without_crash():
-    out = _run(_fake(lambda u, t: (200, {}, b"<html>") if "huggingface" in u else _std(u, t)))
+    out = _run(_fake(lambda u: (200, {}, b"<html>") if "huggingface" in u else _std(u)))
     assert out["stopped"] is None and out["entries"]  # mflux/Civitai still delivered
 
 
 def test_wrong_shape_skips_list():
-    out = _run(_fake(lambda u, t: (200, {}, b'{"a": 1}') if "huggingface" in u else _std(u, t)))
+    out = _run(_fake(lambda u: (200, {}, b'{"a": 1}') if "huggingface" in u else _std(u)))
     assert out["stopped"] is None
 
 
 def test_incomplete_read_is_offline_with_partial():
     import http.client
 
-    def handler(u, t):
+    def handler(u):
         if "huggingface" in u:
             raise http.client.IncompleteRead(b"x")
-        return _std(u, t)
+        return _std(u)
     out = _run(_fake(handler))
     assert out["stopped"] == "offline" and out["entries"] == []
 
 
 def test_429_stops_rate_and_other_status_skips_list():
-    assert _run(_fake(lambda u, t: (429, {}, b"")))["stopped"] == "rate"
-    out = _run(_fake(lambda u, t: (500, {}, b"") if "huggingface" in u else _std(u, t)))
+    assert _run(_fake(lambda u: (429, {}, b"")))["stopped"] == "rate"
+    out = _run(_fake(lambda u: (500, {}, b"") if "huggingface" in u else _std(u)))
     assert out["stopped"] is None and out["entries"]
 
 
@@ -361,20 +357,27 @@ def test_default_fetch_returns_http_error_status(monkeypatch):
     assert radar.default_fetch("https://civitai.com/api/v1/enums") == (404, {"link": "l"}, b"gone")
 
 
-def test_default_fetch_token_only_to_huggingface(monkeypatch):
+def test_default_fetch_sends_no_token(monkeypatch):
+    """The lists are public: the radar has no token to send (Download-Restpunkte 0.11.6: the unused parameter)."""
     op = _patch_opener(monkeypatch, _Resp())
-    assert radar.default_fetch("https://huggingface.co/api/models", "tok")[:2] == (200, {"ratelimit": "x"})
-    assert op.req.get_header("Authorization") == "Bearer tok" and op.timeout == 20
+    assert radar.default_fetch("https://huggingface.co/api/models")[:2] == (200, {"ratelimit": "x"})
+    assert op.req.get_header("Authorization") is None and op.timeout == 20
     assert op.req.get_header("User-agent") == "VulKara"
-    for url in ("https://civitai.com/api/v1/enums", "https://huggingface.co.evil.test/x"):
-        radar.default_fetch(url, "tok")
-        assert op.req.get_header("Authorization") is None
 
 
 def test_a_redirect_to_another_host_drops_the_token():
     req = urllib.request.Request("https://huggingface.co/api/models/a/b", headers={"Authorization": "Bearer tok"})
-    h = previews._HttpsOnly()
+    h = net.HttpsOnlyRedirect()
     same = h.redirect_request(req, None, 307, "", {}, "https://huggingface.co/api/models/c/d")
     assert same.get_header("Authorization") == "Bearer tok"
     other = h.redirect_request(req, None, 302, "", {}, "https://cdn.example.test/x")
     assert other.get_header("Authorization") is None
+    with pytest.raises(ValueError, match="plain http"):
+        h.redirect_request(req, None, 302, "", {}, "http://cdn.example.test/x")
+
+
+def test_one_redirect_rule_for_previews_radar_and_civitai():
+    """Download-Restpunkte 0.11.6: the https-only redirect lives once, in net.py; Civitai's only names its error."""
+    import civitai
+    assert issubclass(civitai._DropAuthOnRedirect, net.HttpsOnlyRedirect)
+    assert "redirect_request" not in vars(civitai._DropAuthOnRedirect) and not hasattr(previews, "_HttpsOnly")

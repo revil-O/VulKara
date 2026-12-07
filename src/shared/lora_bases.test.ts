@@ -34,6 +34,9 @@ describe('the bases LoRAs are made for', () => {
     expect(baseOfModel({ arch: 'wan22_ti2v', family: 'wan' })?.id).toBe('wan22_5b')
     expect(baseOfModel({ arch: 'chroma', family: 'chroma' })?.civitai).toEqual(['Chroma'])
     expect(baseOfModel({ arch: 'z_image', family: 'z_image' })?.civitai).toEqual(['ZImageTurbo'])
+    // the pre-quantized MLX packages: klein 4B and Z-Image Turbo
+    expect(baseOfModel({ arch: 'flux2_klein_mlx', family: 'flux2' })?.id).toBe('flux2_klein4')
+    expect(baseOfModel({ arch: 'z_image_mlx', family: 'z_image' }, { names: ['mflux-community/z-image-turbo-mflux-q4'] })?.id).toBe('z_image_turbo')
     // an unknown architecture of a known family: the family's first base
     expect(baseOfModel({ arch: 'something_new', family: 'flux1' })?.id).toBe('flux1_dev')
     expect(baseOfModel({ arch: 'x', family: 'unknown' })).toBeUndefined()

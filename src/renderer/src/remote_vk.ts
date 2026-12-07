@@ -98,5 +98,8 @@ export function installRemoteVk(token: string, unauthorized: () => void): void {
   api.viewer.open = (items, index) => { showViewer(items, index); return Promise.resolve() }
   // a model's or licence's page opens in this browser, not on the Mac (links.ts lets only https:// through)
   api.app.openExternal = (link) => { window.open(link, '_blank', 'noopener'); return Promise.resolve() }
+  // the question is asked in this browser: dialog:ask would put the sheet on the Mac's window (and is not a remote channel);
+  // shortcut: the browser's own buttons (OK/Cancel) instead of yes/no, until the web UI gets a dialog of its own
+  api.dialog.ask = (message, _yes, _no, detail) => Promise.resolve(window.confirm(detail ? `${message}\n\n${detail}` : message))
   ;(window as { vk?: VulkaraApi }).vk = api
 }

@@ -46,7 +46,7 @@ class StopRequested(Exception):
 
 def model_class_and_config(m):
     from mflux.models.common.config import ModelConfig
-    arch = m["arch"]
+    arch = arch_of(m)
     if arch in ("flux1_schnell", "flux1_dev"):
         from mflux.models.flux.variants.txt2img.flux import Flux1
         return Flux1, (ModelConfig.schnell() if arch == "flux1_schnell" else ModelConfig.dev())
@@ -68,12 +68,28 @@ def model_class_and_config(m):
     if arch == "ernie_image":
         from mflux.models.ernie_image import ErnieImage
         return ErnieImage, (ModelConfig.ernie_image() if ernie_guided(m) else ModelConfig.ernie_image_turbo())
+    if arch == "qwen_image21":
+        from mflux.models.qwen21.variants.txt2img.qwen_image_21 import QwenImage21
+        return QwenImage21, (ModelConfig.qwen_image_21_turbo() if qwen21_turbo(m) else ModelConfig.qwen_image_21())
     raise ValueError("The MLX runtime does not support %s models" % m.get("label", arch))
 
 
 FAMILIES = {"flux1_schnell": "flux1", "flux1_dev": "flux1", "flux2_klein": "flux2", "krea2": "krea2",
             "ideogram4": "ideogram4", "z_image": "z_image", "flux3_klein": "flux3", "ernie_image": "ernie",
-            "fibo2_mlx": "fibo2"}
+            "fibo2_mlx": "fibo2", "qwen_image21": "qwen_image21"}
+# mflux's saved 4 bit packages run as their base model; the bits are stored in the weights (loaded with quantize=None)
+SAVED_ARCHS = {"flux2_klein_mlx": "flux2_klein", "z_image_mlx": "z_image"}
+
+
+def arch_of(m):
+    """The arch a model runs as in this engine: a saved package as its base model, any other as its own."""
+    return SAVED_ARCHS.get(m.get("arch"), m.get("arch"))
+
+
+def qwen21_turbo(m):
+    """Qwen-Image 2.1 Turbo (8 steps, no guidance) or Base: the step count the import chose tells which."""
+    steps = (m.get("defaults") or {}).get("num_steps")
+    return steps is not None and int(steps) <= 8
 
 
 def ernie_guided(m):
@@ -118,6 +134,20 @@ def lora_coverage(keys, mapping):
     return sum(1 for k in downs if any(p.match(k) for p in patterns)), len(downs)
 
 
+def require_fit(keys, mapping, name, model, diffusers_can=False):
+    """Refuses a LoRA of which fewer than MIN_APPLIED of its layers find their place in mflux's mapping. diffusers_can:
+    the model runs with Diffusers as well, and the app takes "MLX cannot apply the LoRA" as the signal to go on there
+    (mlx_fallback.ts)."""
+    placed, total = lora_coverage(keys, mapping)
+    if not total or placed < total * MIN_APPLIED:
+        share = (int(100 * placed / max(1, total)), placed, total)
+        if diffusers_can:
+            raise ValueError("MLX cannot apply the LoRA %s (only %d%% of its layers, %d of %d, found their place in "
+                             "mflux's %s mapping)" % ((name,) + share + (model,)))
+        raise ValueError("The LoRA %s does not fit this %s model: only %d%% of its layers (%d of %d) found their "
+                         "place" % ((name, model) + share))
+
+
 def fibo2_lora(path, name):
     """A Fibo 2.0 LoRA as mflux takes it: ComfyUI's fused layout split once into diffusers' (lora_convert
     .fibo2_to_diffusers) into a cached copy; a LoRA whose layers mostly have no place is refused. Returns the file."""
@@ -139,10 +169,7 @@ def fibo2_lora(path, name):
         path = out
         keys = list(registry.read_safetensors_header(path))
     from mflux.models.fibo2.weights.fibo2_lora_mapping import Fibo2LoRAMapping
-    placed, total = lora_coverage(keys, Fibo2LoRAMapping.get_mapping())
-    if not total or placed < total * MIN_APPLIED:
-        raise ValueError("The LoRA %s does not fit this Fibo 2.0 model: only %d%% of its layers (%d of %d) found their "
-                         "place" % (name, int(100 * placed / max(1, total)), placed, total))
+    require_fit(keys, Fibo2LoRAMapping.get_mapping(), name, "Fibo 2.0")
     return path
 
 
@@ -168,18 +195,26 @@ def z_image_lora(path, name):
         path = out
         keys = list(registry.read_safetensors_header(path))
     from mflux.models.z_image.weights.z_image_lora_mapping import ZImageLoRAMapping
-    placed, total = lora_coverage(keys, ZImageLoRAMapping.get_mapping())
-    if not total or placed < total * MIN_APPLIED:
-        raise ValueError("The LoRA %s does not fit this Z-Image model: only %d%% of its layers (%d of %d) found their "
-                         "place" % (name, int(100 * placed / max(1, total)), placed, total))
+    require_fit(keys, ZImageLoRAMapping.get_mapping(), name, "Z-Image")
+    return path
+
+
+def qwen21_lora(path, name):
+    """A Qwen-Image 2.1 LoRA as mflux takes it (diffusers' or ComfyUI's names, Qwen21LoRAMapping); one whose layers
+    mostly have no place goes to Diffusers (kohya's names, keys without a prefix). Returns the file."""
+    import registry
+    from mflux.models.qwen21.weights.qwen21_lora_mapping import Qwen21LoRAMapping
+    require_fit(list(registry.read_safetensors_header(path)), Qwen21LoRAMapping.get_mapping(), name, "Qwen-Image 2.1",
+                diffusers_can=True)
     return path
 
 
 # models whose checkpoint mflux reads in its own (FP8) format from base/, next to the base components
 NATIVE_ARCHS = {"krea2", "ideogram4"}
 # may drop the text encoder after encoding a prompt (a new prompt reloads the model): Ideogram 4, Krea 2 and Z-Image on
-# small Macs, where the transformer(s) and the Qwen text encoder do not fit next to each other
-STAGED_ARCHS = {"ideogram4", "krea2", "z_image"}
+# small Macs, where the transformer(s) and the Qwen text encoder do not fit next to each other; Qwen-Image 2.1 (its
+# 16 bit Qwen3-VL encoder, 17.5 GB): mflux's prompt encoder answers a cached prompt before it touches the encoder
+STAGED_ARCHS = {"ideogram4", "krea2", "z_image", "qwen_image21"}
 # Macs this small decode in tiles (low_ram)
 LOW_RAM_GB = 16
 # what decoding the picture in one piece adds to the plan at 1024 px (footprints measured on an M2 24 GB, MEASUREMENTS 7m);
@@ -191,29 +226,55 @@ CACHE_LIMIT_BYTES = 1000 ** 3
 # instead of decoding and quantizing the FP8 checkpoints again (Ideogram 4: 27 GB FP8 -> 14 GB; Krea 2, whose text
 # encoder is freed after each prompt on a 16 GB Mac, then reloads quickly for a new prompt); Z-Image, ERNIE and
 # FLUX.2 [klein] read their 16 bit repository at every load otherwise (Z-Image Turbo 30 GB, 46 s, MEASUREMENTS 7bs)
-CACHED_ARCHS = {"ideogram4", "krea2", "z_image", "ernie_image", "flux2_klein"}
+CACHED_ARCHS = {"ideogram4", "krea2", "z_image", "ernie_image", "flux2_klein", "qwen_image21"}
 CACHE_MIN_FREE_GB = 5.0
+
+
+def cache_need_gb(m, bits, quantize_te):
+    """The size of the quantized copy: mflux saves the parts as loaded, text encoders it keeps in 16 bit in 16 bit
+    (Qwen-Image 2.1's always, Krea 2's unless it was quantized to fit)."""
+    keep_te = m["arch"] in TEXT_ENCODER_16BIT and not quantize_te
+    level = "q8" if bits == 8 else "q4"
+    return sum(p * memory.BYTES_PER_PARAM["none" if keep_te and c.startswith("text_encoder") else level]
+               for c, p in m.get("components", {}).items())
 # mflux samplers of Ideogram 4 by step count (steps + guidance schedule + noise schedule)
 IDEOGRAM_PRESETS = {12: "V4_TURBO_12", 20: "V4_DEFAULT_20", 48: "V4_QUALITY_48"}
-# mflux leaves these text encoders in 16 bit ("quantizing the TE degrades conditioning")
-TEXT_ENCODER_16BIT = {"krea2"}
+# mflux leaves these text encoders in 16 bit ("quantizing the TE degrades conditioning"); only Krea 2's is quantized
+# when nothing else fits (_quantize_krea2_text_encoder), Qwen-Image 2.1's never
+TEXT_ENCODER_16BIT = {"krea2", "qwen_image21"}
+# measured above the plan, also while a prompt is encoded in stages: Qwen-Image 2.1 q4 with its text encoder kept took
+# 29.33 GB mx peak where the plan said 26.3 (MEASUREMENTS 7dk, Task 0 on the 16 GB Mac mini)
+PLAN_EXTRA_GB = {"qwen_image21": 3.05}
 
 
 def choose_quant(m, ram_gb=None):
     """mflux quantizes all weights alike: pick the least quantization whose plan fits.
 
     Returns (bits, plan, quantize_text_encoder)."""
-    family = FAMILIES[m["arch"]]
+    family = FAMILIES[arch_of(m)]
     ram = ram_gb or memory.total_ram_gb()
     comps = m["components"]
+    if m["arch"] in SAVED_ARCHS:
+        # already quantized: the weights as on disk, planned as the import does (importer.plan, plan_on_disk)
+        import registry
+        return None, memory.plan(comps, m["denoiser"], family, ram, quant="none", allow_staging=True,
+                                 staging_frees_denoiser=True,
+                                 activations_gb=registry.ARCHS[m["arch"]]["activations_gb"]), False
     if m["arch"] in TEXT_ENCODER_16BIT:
-        # first try with the text encoder in 16 bit as mflux keeps it: count it at 16 bit size
+        # first try with the text encoder in 16 bit as mflux keeps it: count it at 16 bit size; one that stays in
+        # 16 bit for good may be dropped after the prompt instead
+        only_16bit = m["arch"] != "krea2"
         for bits, level in MLX_QUANT:
             scaled = {c: (p * memory.BYTES_PER_PARAM["none"] / memory.BYTES_PER_PARAM[level]
                           if c.startswith("text_encoder") else p) for c, p in comps.items()}
-            p = memory.plan(scaled, m["denoiser"], family, ram, quant=level, allow_staging=False)
+            extra = PLAN_EXTRA_GB.get(m["arch"], 0.0)
+            p = memory.plan(scaled, m["denoiser"], family, ram, quant=level,
+                            allow_staging=only_16bit and m["arch"] in STAGED_ARCHS, encode_extra_gb=extra,
+                            activations_gb=memory.ACTIVATIONS_GB[family] + extra if extra else None)
             if p["fits"]:
                 return bits, p, False
+        if only_16bit:
+            return 4, p, False
     for bits, level in MLX_QUANT:
         # mflux keeps text encoders loaded, so nothing is staged (except for STAGED_ARCHS)
         p = memory.plan(comps, m["denoiser"], family, ram, quant=level, allow_staging=m["arch"] in STAGED_ARCHS)
@@ -585,14 +646,16 @@ class MlxEngine:
 
     def _ensure(self, model_dir, m, loras, prompt=None):
         native = m.get("layout") == "single_denoiser" and m.get("arch") in NATIVE_ARCHS
-        if m.get("layout") != "repo" and not native:
+        saved = m.get("arch") in SAVED_ARCHS  # downloaded ("repo") or imported from a folder ("folder")
+        arch = arch_of(m)
+        if m.get("layout") != "repo" and not native and not saved:
             raise ValueError("The MLX runtime needs models in diffusers folder layout")
         key = (model_dir, tuple((l["file"], l["scale"]) for l in loras))
         if key == self.key and (not self.staged or getattr(self.model, "text_encoder", None) is not None
                                 or prompt in self.encoded or self._cached_encodings(prompt)):
             return
         self.unload()
-        dtype = compute_dtype(FAMILIES.get(m["arch"]))
+        dtype = compute_dtype(FAMILIES.get(arch))
         _set_precision(dtype)  # before the model class reads it
         if "float16" in str(dtype) and "bfloat16" not in str(dtype):
             protocol.log("[mlx] computing in float16 (no bfloat16 hardware on this GPU), text encoder in bfloat16")
@@ -626,8 +689,8 @@ class MlxEngine:
                          lora_paths=[l["file"] for l in loras] or None,
                          lora_scales=[float(l["scale"]) for l in loras] or None,
                          bake_lora=not loras)
-        self.staged = bool(plan.get("staged_text_encoder")) and m["arch"] in STAGED_ARCHS
-        if self.staged and m["arch"] == "z_image":
+        self.staged = bool(plan.get("staged_text_encoder")) and arch in STAGED_ARCHS
+        if self.staged and arch == "z_image":
             cache_prompt_encodings(self.model)
         # the text encoder's files, its bit size and the LoRAs: what the encodings on disk depend on
         te = os.path.join(source, "text_encoder")
@@ -642,17 +705,20 @@ class MlxEngine:
         skip_te = not save and self._cached_encodings(prompt)
         if skip_te:
             self.model.text_encoder = None
-        materialize(self.model, text_encoders=not skip_te)  # before saving the cache, which would evaluate all at once
+        # a package's plan frees the denoiser while encoding (staging_frees_denoiser): read it in DropTextEncoder
+        self.lazy_denoiser = self.staged and saved
+        materialize(self.model, text_encoders=not skip_te, denoiser=not self.lazy_denoiser)  # before saving the cache
         if save:
-            self._save_cache(m, cache)
+            self._save_cache(m, cache, bits, quantize_te)
         free_buffers("loaded")
         # mflux quantizes every part alike, except text encoders it keeps in 16 bit
-        own = "%d bit" % bits if bits else "16 bit"
-        self.bit_sizes = [(m["denoiser"], own), ("text_encoder", own if quantize_te or m["arch"] not in TEXT_ENCODER_16BIT
+        stored = bits or getattr(self.model, "bits", None)  # a package's bits as mflux read them from its weights
+        own = "%d bit" % stored if stored else "16 bit"
+        self.bit_sizes = [(m["denoiser"], own), ("text_encoder", own if quantize_te or arch not in TEXT_ENCODER_16BIT
                                                    or not bits else "16 bit")]
         self.key = key
         if memory.total_ram_gb() <= LOW_RAM_GB:
-            low_ram(self.model, m["arch"])
+            low_ram(self.model, arch)
         protocol.log("[mlx] loaded %s, quantize=%s%s" % (m["name"], bits, ", text encoder not read (prompt encoded before)"
                                                           if skip_te else ", text encoder only for new prompts"
                                                           if self.staged else ""))
@@ -687,10 +753,10 @@ class MlxEngine:
         prompt_cache.save_mlx(self._disk_key(self.encode_key),
                               {k: v for k, v in cache.items() if k not in self.cache_before})
 
-    def _save_cache(self, m, cache):
+    def _save_cache(self, m, cache, bits, quantize_te):
         """Writes the freshly quantized model in mflux's format (once, if the disk has room)."""
         import shutil
-        need_gb = sum(m.get("components", {}).values()) * memory.BYTES_PER_PARAM["q4"]
+        need_gb = cache_need_gb(m, bits, quantize_te)
         free_gb = shutil.disk_usage(os.path.dirname(cache)).free / 1024 ** 3
         if free_gb - need_gb < CACHE_MIN_FREE_GB:
             protocol.log("[mlx] not caching the quantized model: %.0f GB free" % free_gb)
@@ -725,8 +791,10 @@ class MlxEngine:
             file = os.path.normpath(os.path.join(folder, lm["file"]))
             if os.path.dirname(file) != folder:
                 raise ValueError("The LoRA %s names a file outside its folder" % lm.get("name", "?"))
-            if m.get("arch") == "z_image":
+            if arch_of(m) == "z_image":
                 file = z_image_lora(file, lm.get("name") or "?")
+            if m.get("arch") == "qwen_image21":
+                file = qwen21_lora(file, lm.get("name") or "?")
             if m.get("arch") == "fibo2_mlx":
                 file = fibo2_lora(file, lm.get("name") or "?")
             out.append({"file": file, "scale": e.get("scale", 1.0), "name": lm.get("name") or os.path.basename(folder),
@@ -839,18 +907,21 @@ class MlxEngine:
             return self._generate_fibo2(d, m, model_dir, prompt, width, height, loras)
         steps = int(d.get("num_steps") or defaults.get("num_steps", 4))
         guidance = float(d["guidance_scale"]) if d.get("guidance_scale") is not None else defaults.get("guidance_scale", 1.0)
-        if m["arch"] == "flux2_klein" and steps <= 8:
+        if arch_of(m) == "flux2_klein" and steps <= 8:
             guidance = 1.0  # distilled klein models run without guidance
         if m["arch"] == "ernie_image" and not ernie_guided(m):
             guidance = 1.0
+        if m["arch"] == "qwen_image21" and qwen21_turbo(m):
+            guidance = 1.0  # mflux refuses any other guidance for Turbo
         # what the encodings in mflux's prompt caches go by: Z-Image the negative prompt with guidance, Krea 2 negative
         # prompt and guidance, Ideogram 4 the size
         neg = d.get("negative_prompt") or None
         encode_key = {"z_image": (prompt, neg if guidance > 1.0 else None), "krea2": (prompt, neg, guidance),
-                      "ideogram4": (prompt, width, height)}.get(m["arch"], (prompt,))
+                      "qwen_image21": (prompt, neg if guidance > 1.0 else None),
+                      "ideogram4": (prompt, width, height)}.get(arch_of(m), (prompt,))
         self._ensure(model_dir, m, loras, encode_key)
         protocol.precision(self.bit_sizes)
-        self._plan_job(FAMILIES[m["arch"]], width, height)
+        self._plan_job(FAMILIES[arch_of(m)], width, height)
         model_prompt = prompt
         if m["arch"] == "ideogram4" and not prompt.strip().startswith("{"):
             model_prompt = ideogram_caption(prompt)  # JSON captions are passed on as they are
@@ -871,7 +942,7 @@ class MlxEngine:
             args = {"num_inference_steps": steps, "guidance": guidance, "warn_on_caption_issues": False}
         else:
             args = {"num_inference_steps": steps, "guidance": guidance}
-            if m["arch"] == "z_image":
+            if arch_of(m) == "z_image":
                 import mlx_schedulers
                 args["scheduler"] = mlx_schedulers.static_shift(z_image_shift(m, model_dir))
             if d.get("negative_prompt") and "negative_prompt" in inspect.signature(self.model.generate_image).parameters:

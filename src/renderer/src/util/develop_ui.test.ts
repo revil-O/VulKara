@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { controlsFor, cropForRatio, dragCrop, exportSummary, listKey, nudgeCrop, previewsToDelete, shown, type Can } from './develop_ui'
+import { controlsFor, cropForRatio, dragCrop, exportSummary, keptExport, leftOver, listKey, nudgeCrop, shown, type Can } from './develop_ui'
 
 const none: Can = { noise: false, sharpness: false, detail: false, moire: false, lensCorrection: false, highlightRecovery: false, localToneMap: false }
 const all: Can = { noise: true, sharpness: true, detail: true, moire: true, lensCorrection: true, highlightRecovery: true, localToneMap: true }
@@ -90,7 +90,7 @@ describe('listKey', () => {
     expect(listKey('Delete', { ...m, repeat: true }, 1, 3, false)).toBeNull()
     expect(listKey('ArrowDown', { ...m, repeat: true }, 1, 3, false)).toEqual({ select: 2 })
   })
-  it('ignores keys while another control has focus (inField)', () => {
+  it('ignores keys while another control has focus (offList)', () => {
     expect(listKey('ArrowDown', m, 1, 3, true)).toBeNull()
     expect(listKey(' ', m, 1, 3, true)).toBeNull()
   })
@@ -112,6 +112,23 @@ describe('nudgeCrop', () => {
   it('resizes with Shift', () => {
     expect(nudgeCrop(c, 'ArrowRight', { ...m, shift: true }, null)!.w).toBeCloseTo(0.51)
   })
+  it('shrinks with Shift+ArrowLeft', () => {
+    const r = nudgeCrop(c, 'ArrowLeft', { ...m, shift: true }, null)!
+    expect(r.w).toBeCloseTo(0.49)
+    expect(r.x).toBe(0.2)
+  })
+  it('keeps the ratio with Shift, also with ArrowUp', () => {
+    const r = 2 / 3
+    const fixed = { x: 0.2, y: 0.2, w: 0.4, h: 0.6 }
+    const wider = nudgeCrop(fixed, 'ArrowRight', { ...m, shift: true }, r)!
+    const lower = nudgeCrop(fixed, 'ArrowUp', { ...m, shift: true }, r)!
+    expect(wider.w / wider.h).toBeCloseTo(r)
+    expect(lower.w / lower.h).toBeCloseTo(r)
+    expect(lower.h).toBeCloseTo(0.59)
+  })
+  it('stops at the minimum size', () => {
+    expect(nudgeCrop({ x: 0.2, y: 0.2, w: 0.05, h: 0.05 }, 'ArrowLeft', { ...m, shift: true }, null)!.w).toBeCloseTo(0.05)
+  })
   it('ignores other keys', () => expect(nudgeCrop(c, 'a', m, null)).toBeNull())
 })
 
@@ -121,8 +138,25 @@ describe('exportSummary', () => {
     expect(exportSummary([{ path: '/a/x.jpg', out: '/o/x.jpg' }, { path: '/a/y.jpg', error: 'bad' }])).toMatchObject({ failed: [{ name: 'y.jpg', error: 'bad' }], canGoOn: true, askFirst: true })
     expect(exportSummary([{ path: '/a/y.jpg', error: 'bad' }])).toMatchObject({ saved: [], canGoOn: false, askFirst: false })
   })
+  it('asks first when a stop left photos out and names every one of them', () => {
+    // a stop: x saved, y was being developed (no result, not a failure), z never started
+    expect(exportSummary([{ path: '/a/x.jpg', out: '/o/x.jpg' }], ['/a/x.jpg', '/a/y.cr3', '/b/z.nef']))
+      .toMatchObject({ canGoOn: true, askFirst: true, failed: [], left: ['y.cr3', 'z.nef'] })
+    expect(exportSummary([{ path: '/a/x.jpg', out: '/o/x.jpg' }], ['/a/x.jpg'])).toMatchObject({ askFirst: false, left: [] })
+  })
 })
 
-describe('previewsToDelete', () => {
-  it('keeps the files still in use', () => expect(previewsToDelete(['a', 'b', 'c'], ['b'])).toEqual(['a', 'c']))
+describe('keptExport', () => {
+  it('drops the last export result once the list is empty, so Undo cannot bring it back', () => {
+    const r = { saved: 4, failed: [{ name: 'a.cr3', error: 'bad' }] }
+    expect(keptExport(r, 2)).toBe(r)
+    expect(keptExport(r, 0)).toBeNull()
+  })
+})
+
+describe('leftOver', () => {
+  it('keeps list pictures, the open picture and Before', () => {
+    expect(leftOver(['a', 'b', 'c', 'd', 'e', undefined], [{ thumbFile: 'a' }, {}], 'b', 'c')).toEqual(['d', 'e'])
+    expect(leftOver(['a'], [], '', '')).toEqual(['a'])
+  })
 })

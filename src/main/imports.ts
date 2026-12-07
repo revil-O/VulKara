@@ -25,6 +25,7 @@ const REASONS: Record<string, PlainKey> = {
   RepositoryNotFoundError: 'main.imports.repoNotFound',
   GatedRepoError: 'main.imports.gated',
   TokenRejected: 'main.imports.tokenRejected',
+  DownloadStalled: 'main.imports.downloadStalled',
   EntryNotFoundError: 'main.imports.noSuchFile',
   LocalEntryNotFoundError: 'main.imports.hfUnreachable',
   ConnectionError: 'main.imports.serverUnreachable',
@@ -125,6 +126,7 @@ export function toInfo(summary: Record<string, unknown>): ImportInfo {
   return {
     kind: summary.type === 'lora' ? 'lora' : 'model',
     label: String(summary.label ?? summary.arch ?? ''),
+    arch: typeof summary.arch === 'string' ? summary.arch : undefined,
     downloadGb: num(summary.download_gb) ?? 0,
     gated: summary.gated === true,
     fits: typeof plan.fits === 'boolean' ? plan.fits : undefined,

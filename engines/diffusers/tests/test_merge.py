@@ -112,6 +112,9 @@ def test_compressed_or_comfyui_models_are_refused_with_the_reason(tmp_path):
     comfy = {"arch": "anima", "layout": "comfy_files", "name": "Anima"}
     assert "ComfyUI" in merge.mergeable(comfy, str(tmp_path))
     assert merge.mergeable({"arch": "sdxl", "layout": "single_full", "file": "model.safetensors"}, str(tmp_path)) is None
+    # the MLX packages (4 bit, mflux's format) and the models only MLX runs: Diffusers can not load them to bake into
+    for arch in ("flux2_klein_mlx", "z_image_mlx", "krea2"):
+        assert "MLX" in merge.mergeable({"arch": arch, "layout": "repo", "runtime": "mlx", "name": arch}, str(tmp_path))
     with pytest.raises(ValueError, match="at least one LoRA"):
         base = tmp_path / "m"
         base.mkdir()

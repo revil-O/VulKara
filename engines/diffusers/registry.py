@@ -465,6 +465,32 @@ ARCHS = {
         "resolutions": _res(512, 1536),
         "fallback_params": {"transformer": 4.3, "text_encoder": 2.3, "vae": 0.08},
     },
+    # The two pre-quantized MLX packages mflux saved (4 bit, no mflux_model.json; found by README + index, see
+    # detect_mflux_saved). Weights as on disk; activations = measured mx peak minus the package (Mac mini M4 16 GB,
+    # mflux 0.24, 1024²: 5.39 GB for 4.3 GB klein, 6.55 GB for 5.5 GB Z-Image)
+    "flux2_klein_mlx": {
+        "family": "flux2", "label": "FLUX.2 [klein] 4B (MLX 4 bit)",
+        "pipeline": None, "img2img_pipeline": None, "img2img": False, "inpaint": False,
+        "denoiser": "transformer", "denoiser_class": None,
+        "base_repo": "mflux-community/flux2-klein-4b-mflux-q4", "runtime": "mlx",
+        "plan_on_disk": True, "activations_gb": 1.1, "license": "Apache-2.0",
+        "torch_dtype": "bfloat16", "negative_prompt": False, "size_multiple": 16,
+        "defaults": {"num_steps": 4, "guidance_scale": 1.0, "width": 1024, "height": 1024},
+        "resolutions": _res(512, 1536),
+        "fallback_params": {"transformer": 1.09, "text_encoder": 1.13, "vae": 0.08},
+    },
+    "z_image_mlx": {
+        "family": "z_image", "label": "Z-Image Turbo (MLX 4 bit)",
+        "pipeline": None, "img2img_pipeline": None, "img2img": False, "inpaint": False,
+        "denoiser": "transformer", "denoiser_class": None,
+        "base_repo": "mflux-community/z-image-turbo-mflux-q4", "runtime": "mlx",
+        # footprint peak 8.34 GB at 1024² (Mini M4 16 GB, 2026-12-06, MEASUREMENTS 7dk): plan ~9.1 GB, klein's margin
+        "plan_on_disk": True, "activations_gb": 2.25, "license": "Apache-2.0",
+        "torch_dtype": "bfloat16", "negative_prompt": False, "size_multiple": 16, "guidance_off_at": 1.0,
+        "defaults": {"num_steps": 8, "guidance_scale": 0.0, "width": 1024, "height": 1024},
+        "resolutions": _res(512, 2048),
+        "fallback_params": {"transformer": 1.74, "text_encoder": 1.14, "vae": 0.09},
+    },
     # AuraFlow (fal) and Pony V7 (PurpleSmartAI), its best known fine-tune: a 6.8B MMDiT with Pile-T5-XL as its text
     # encoder and the SDXL VAE. Runs on the ComfyUI runtime; the transformer as GGUF (Pony's own Q8_0 / Q4_0, what its
     # workflow loads) or in ComfyUI's names. Prompts are padded to 768 tokens as in Pony's workflow (T5TokenizerOptions)
@@ -678,6 +704,15 @@ def detect_mflux(meta):
     if not name.startswith("fibo-2.0"):
         return None
     return "fibo2_mlx", ({"num_steps": 50, "guidance_scale": 5.0} if name == "fibo-2.0-dev" else {})
+
+
+MFLUX_SAVED_BASES = {"black-forest-labs/flux.2-klein-4b": "flux2_klein_mlx", "tongyi-mai/z-image-turbo": "z_image_mlx"}
+
+
+def detect_mflux_saved(base_model):
+    """(arch, default overrides) for an mflux package without mflux_model.json, from its README's base_model, else None."""
+    arch = MFLUX_SAVED_BASES.get(str(base_model or "").strip().lower())
+    return (arch, {}) if arch else None
 
 
 def detect_from_model_index(model_index, denoiser_config=None, ref="", scheduler_config=None):
@@ -1373,6 +1408,8 @@ def model_variant(m):
     arch = m.get("arch")
     if arch == "flux2_dev":
         return "dev"
+    if arch == "flux2_klein_mlx":
+        return "klein4b"  # the only klein package (its components are 4 bit sizes, not params)
     if arch == "flux2_klein":
         p = (m.get("components") or {}).get("transformer")
         if p:

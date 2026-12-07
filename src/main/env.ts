@@ -20,9 +20,12 @@ export const PRIVACY_ENV: Record<string, string> = {
   ORT_DISABLE_TELEMETRY: '1',
 }
 
+/** no Xet downloads: hf-xet 1.6 stalled at 0 bytes on the Mac mini, plain HTTP loaded 9.8 GB in 2:14 min */
+export const DOWNLOAD_ENV: Record<string, string> = { HF_HUB_DISABLE_XET: '1' }
+
 /** The base environment of a Python process. */
 export function processEnv(from: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [k, v] of Object.entries(from)) if (v !== undefined && !DROPPED.includes(k)) env[k] = v
-  return { ...env, ...PRIVACY_ENV }
+  return { ...env, ...PRIVACY_ENV, ...DOWNLOAD_ENV }
 }

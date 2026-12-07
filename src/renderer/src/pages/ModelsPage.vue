@@ -10,6 +10,7 @@ import LoraFinder from '../components/LoraFinder.vue'
 import RadarList from '../components/RadarList.vue'
 import UpdatesList from '../components/UpdatesList.vue'
 import HintBadge from '../components/HintBadge.vue'
+import { researchOnlyHint } from '../util/model_fit'
 import PageFrame from '../components/PageFrame.vue'
 import { useAssetsStore } from '../stores/assets'
 import { useImportsStore } from '../stores/imports'
@@ -198,7 +199,7 @@ async function installHelper(c: HelperCard): Promise<void> {
 }
 
 async function removeHelper(c: HelperCard): Promise<void> {
-  if (!confirm(t('models.helpers.confirmRemove', { name: c.name }))) return
+  if (!(await window.vk.dialog.ask(t('models.helpers.confirmRemove', { name: c.name }), t('models.installed.moveToTrash'), t('common.cancel')))) return
   removeError.value = ''
   try {
     await c.remove()
@@ -209,7 +210,7 @@ async function removeHelper(c: HelperCard): Promise<void> {
 }
 
 async function remove(a: Asset): Promise<void> {
-  if (!confirm(t(a.type === 'model' ? 'models.installed.confirmRemoveModel' : 'models.installed.confirmRemoveLora', { name: a.title }))) return
+  if (!(await window.vk.dialog.ask(t(a.type === 'model' ? 'models.installed.confirmRemoveModel' : 'models.installed.confirmRemoveLora', { name: a.title }), t('models.installed.moveToTrash'), t('common.cancel')))) return
   removeError.value = ''
   try {
     await window.vk.assets.remove(a.id)
@@ -228,7 +229,7 @@ function foreignText(a: Asset): string {
 }
 const reimportingId = ref('')
 async function reimport(a: Asset): Promise<void> {
-  if (!confirm(t('models.installed.confirmReimport', { name: a.title }))) return
+  if (!(await window.vk.dialog.ask(t('models.installed.confirmReimport', { name: a.title }), t('models.installed.importAgain'), t('common.cancel')))) return
   removeError.value = ''
   reimportingId.value = a.id
   try {
@@ -486,7 +487,15 @@ async function startImport(force = false): Promise<void> {
                 <strong v-else class="selectable">{{ a.title }}</strong>
                 <p v-if="a.title !== a.name && renamingId !== a.id" class="dim selectable">{{ t('models.installed.folder', { name: a.name }) }}</p>
                 <p class="dim">
-                  {{ a.type === 'lora' ? t('models.installed.loraFor', { family: familyTitle(a.meta.family, a.meta.variant) }) : a.meta.label }}<template v-if="a.type === 'model' && a.meta.minRamGb"> · {{ t('models.installed.ram', { gb: a.meta.minRamGb }) }}</template>
+                  {{ a.type === 'lora' ? t('models.installed.loraFor', { family: familyTitle(a.meta.family, a.meta.variant) }) : a.meta.label }}<template v-if="a.type === 'model' && a.meta.minRamGb"> · {{ t('models.installed.ram', { gb: a.meta.minRamGb }) }} <HintBadge start :text="t('models.installed.ramHint')" /></template>
+                </p>
+                <!-- the tags stay out of the button row: six buttons fill a card's width alone -->
+                <p v-if="a.meta.kind === 'video' || a.meta.runtime === 'comfyui'" class="intro-line">
+                  <span v-if="a.meta.kind === 'video'" class="tag">{{ t('models.installed.video') }}</span>
+                  <span v-if="a.meta.runtime === 'comfyui'" class="tag">ComfyUI</span>
+                </p>
+                <p v-if="a.type === 'model' && researchOnlyHint(a.meta.family, a.meta.arch)" class="intro-line">
+                  <span class="tag warn">{{ t('models.researchOnly') }}</span><HintBadge notice start :text="researchOnlyHint(a.meta.family, a.meta.arch)" />
                 </p>
                 <p v-if="a.meta.unsupported" class="dim">{{ a.meta.unsupported }}</p>
                 <p v-if="a.meta.foreignMac" class="intro-line">
@@ -497,8 +506,6 @@ async function startImport(force = false): Promise<void> {
                 <p v-if="exporting?.id === a.id" class="dim">{{ exporting.stage }}<template v-if="exporting.percent >= 0"> · {{ exporting.percent }} %</template></p>
                 <p v-else-if="exported?.id === a.id" :class="exported.error ? 'error selectable' : 'dim selectable'">{{ exported.text }}</p>
                 <div class="row">
-                  <span v-if="a.meta.kind === 'video'" class="tag">{{ t('models.installed.video') }}</span>
-                  <span v-if="a.meta.runtime === 'comfyui'" class="tag">ComfyUI</span>
                   <span class="spacer" />
                   <template v-if="a.meta.foreignMac && !remote">
                     <button v-if="a.meta.foreignMac.canReimport" class="btn small" :disabled="reimportingId === a.id" @click="reimport(a)">
@@ -508,8 +515,8 @@ async function startImport(force = false): Promise<void> {
                   </template>
                   <!-- a model of another Mac gets only its two ways out: the rest does not fit the card and does not help -->
                   <template v-else>
-                    <button v-if="a.type === 'model' && baseOfAsset(a)" class="btn small ghost" :title="t('models.installed.lorasHint')" @click="findLoras(a)">
-                      <Layers :size="12" /> {{ t('models.installed.lorasButton') }}
+                    <button v-if="a.type === 'model' && baseOfAsset(a)" class="btn small ghost" :title="t('models.installed.lorasHint')" :aria-label="t('models.installed.lorasHint')" @click="findLoras(a)">
+                      <Layers :size="12" />
                     </button>
                     <button v-if="sourcePage(a)" class="btn small ghost" :title="t('models.installed.sourceHint')" @click="openLink(sourcePage(a))"><ExternalLink :size="12" /></button>
                     <template v-if="!remote">
@@ -578,6 +585,7 @@ async function startImport(force = false): Promise<void> {
                 <div class="name">
                   <strong>{{ m.title }}</strong>
                   <span class="tag">{{ m.family }}</span>
+                  <template v-if="m.mlx"><span class="tag">{{ t('models.mlxTextOnly') }}</span><HintBadge start :text="t('models.mlxTextOnlyHint')" /></template>
                   <span v-if="memoryFit(m, ramGb) === 'streamed'" class="tag">{{ t('models.recommended.streamedTag', { gb: m.min_ram_gb_streamed ?? '' }) }}</span>
                   <HintBadge v-if="memoryFit(m, ramGb) === 'streamed'" notice start :text="t('models.recommended.streamedHint')" />
                   <span v-else class="tag" :class="{ warn: memoryFit(m, ramGb) === 'none' }">{{ t('models.recommended.ramTag', { gb: m.min_ram_gb }) }}</span>
@@ -663,6 +671,9 @@ async function startImport(force = false): Promise<void> {
               <HintBadge v-if="info.inPlace" start :text="t('models.add.inPlaceHint')" />
               <span v-if="info.gated" class="tag warn">{{ t('models.add.gated') }}</span>
               <HintBadge v-if="info.gated" start :text="t('models.add.gatedHint')" />
+              <template v-if="info.kind === 'model' && researchOnlyHint(info.arch, info.arch)">
+                <span class="tag warn">{{ t('models.researchOnly') }}</span><HintBadge notice start :text="researchOnlyHint(info.arch, info.arch)" />
+              </template>
             </p>
             <label v-if="info.civitai && info.civitai.versions.length > 1" class="version">
               <span class="dim">{{ t('lora.finder.version', { n: info.civitai.versions.length }) }}</span>
@@ -754,9 +765,10 @@ a {
 }
 
 /* the kind tabs, Find LoRAs and the search stay at the top while the cards scroll under them (-24px: the work
-   area's own padding, so that nothing shows above the bar) */
+   area's own padding, so that nothing shows above the bar); a narrow window shrinks the search first, then wraps */
 .filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   position: sticky;
@@ -767,8 +779,14 @@ a {
   background: var(--bg);
 }
 
+.search {
+  flex: 0 1 240px;
+  min-width: 160px;
+}
+
 .search input {
-  width: 200px;
+  width: 100%;
+  min-width: 0;
 }
 
 /* cards of one fixed size (230px, the smallest they had): a wider window shows more of them side by side, never
@@ -865,12 +883,17 @@ a {
   word-break: break-word;
 }
 
+/* six buttons (LoRAs, source, export, rename, Finder, trash) fit one row of a 230px card: 6 × 26 + 5 × 2 px */
 .row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   margin-top: auto;
   padding-top: 4px;
+}
+
+.row .btn.small {
+  padding: 0 6px;
 }
 
 .spacer {
@@ -959,12 +982,8 @@ select {
   gap: 6px;
 }
 
-/* a phone (remote web UI): the filter bar wraps, two cards fill a row */
+/* a phone (remote web UI): two cards fill a row */
 @media (max-width: 860px) {
-  .filters {
-    flex-wrap: wrap;
-  }
-
   .cards {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }

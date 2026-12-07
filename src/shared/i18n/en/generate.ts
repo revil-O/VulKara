@@ -154,7 +154,7 @@ export default {
     loras: 'LoRAs',
     remove: 'Remove',
     addLora: 'Add a LoRA',
-    noLoras: '{family} takes no LoRAs yet.',
+    noLoras: '{family} takes no LoRAs.',
     negative: 'Not in the picture',
     negativePlaceholder: 'What the picture should not show',
   },

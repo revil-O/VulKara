@@ -287,6 +287,28 @@
    "note": "Model and pictures for non-commercial use only; commercial use needs an agreement with Bria AI. Saved in 8 bit for mflux by mflux-community."
   },
   {
+   "group": "Recommended: FLUX.2",
+   "id": "FLUX.2-klein-4B-MLX-q4",
+   "title": "FLUX.2 [klein] 4B (MLX, 4 bit)",
+   "source": "https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4",
+   "license": "Apache License 2.0",
+   "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+   "model": "yes",
+   "outputs": "yes",
+   "note": ""
+  },
+  {
+   "group": "Recommended: Z-Image",
+   "id": "Z-Image-Turbo-MLX-q4",
+   "title": "Z-Image Turbo (MLX, 4 bit)",
+   "source": "https://huggingface.co/mflux-community/z-image-turbo-mflux-q4",
+   "license": "Apache License 2.0",
+   "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+   "model": "yes",
+   "outputs": "yes",
+   "note": ""
+  },
+  {
    "group": "Recommended: SD 3.5",
    "id": "SD3.5-Medium",
    "title": "Stable Diffusion 3.5 Medium",

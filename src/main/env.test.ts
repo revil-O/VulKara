@@ -13,4 +13,6 @@ describe('environment of the Python processes', () => {
     expect(env.HF_TOKEN).toBeUndefined()
     expect(env).toMatchObject({ HF_HUB_DISABLE_TELEMETRY: '1', DO_NOT_TRACK: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1', ORT_DISABLE_TELEMETRY: '1' })
   })
+  it('turns Xet off for every engine and import', () => expect(processEnv({}).HF_HUB_DISABLE_XET).toBe('1'))
+  it('keeps Xet off even if the environment turns it on', () => expect(processEnv({ HF_HUB_DISABLE_XET: '0' }).HF_HUB_DISABLE_XET).toBe('1'))
 })

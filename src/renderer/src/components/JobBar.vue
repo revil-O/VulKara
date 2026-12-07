@@ -11,6 +11,7 @@ import LevelMeter from './LevelMeter.vue'
 import { gb, useSystemStore } from '../stores/system'
 import { jobFacts, jobProgress, pageName } from '../util/format'
 import { t } from '../i18n'
+import { viewerOverlay } from '../viewer_overlay'
 
 const queue = useQueueStore()
 // what the Mac is doing, like a resource monitor: memory of VulKara and its engines, CPU, the streaming caches
@@ -19,7 +20,7 @@ const router = useRouter()
 onMounted(() => void system.start())
 const open = ref(false)
 // Esc closes the list of jobs
-const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') open.value = false }
+const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.defaultPrevented && !viewerOverlay.value) open.value = false }
 onMounted(() => window.addEventListener('keydown', key))
 onBeforeUnmount(() => window.removeEventListener('keydown', key))
 const listed = computed(() => [...queue.open, ...[...queue.finished].reverse().slice(0, 30)])

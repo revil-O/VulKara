@@ -102,11 +102,13 @@ export default {
   engines: {
     needsComfy: 'This model runs with the ComfyUI runtime: install it in Settings → Runtimes',
     needsAppleChip: 'This model runs with MLX, which exists for Macs with an Apple chip only',
+    mlxTextOnly: 'This MLX package makes pictures from text only (text to picture): for a picture to start from, a mask, references or a control picture choose the full model',
     needsAppleChipComfy: 'This model runs with ComfyUI, which VulKara offers for Macs with an Apple chip only',
     notInstalled: 'The {id} runtime is not installed: install it in Settings → Runtimes',
     stopped: 'The {id} engine stopped: {reason}',
     modelGone: 'The model of this job is not installed any more.',
     tooLargeForMlx: 'Too large for MLX on this Mac: continuing with Diffusers',
+    loraNotForMlx: 'MLX cannot apply this LoRA: continuing with Diffusers',
   },
   guard: {
     needsDiffusers: 'the Diffusers runtime is needed for the content filter: install it in Settings → Runtimes',
@@ -119,6 +121,7 @@ export default {
     manifestUnreadable: 'The description file of this model can not be read.',
     modelJsonUnreadable: 'The model.json of this model can not be read.',
     thisModel: 'This model',
+    bakeMlx: '{name} runs with MLX only; LoRAs can not be baked into it here.',
     bakeComfy: '{name} runs in ComfyUI; LoRAs can not be baked into it here.',
     bakeNoLoras: '{name} takes no LoRAs.',
     bakeCompressed: '{name} is stored compressed: baking a LoRA in needs the full weights. Import the model unquantized and bake into that.',
@@ -154,6 +157,7 @@ export default {
     repoNotFound: 'This repository does not exist on Hugging Face, or it is private and needs an access token.',
     gated: 'This model is gated: accept its licence on its Hugging Face page and store an access token in Settings.',
     tokenRejected: 'Hugging Face refused the stored access token for this model: accept its licence on its page with the same account, and check that the token may read gated repositories (a "Read" token can).',
+    downloadStalled: 'The download stopped receiving data, also on a second try. Check the internet connection and start the import again; files already downloaded are kept.',
     noSuchFile: 'The repository has no such file.',
     hfUnreachable: 'Hugging Face could not be reached. Check the internet connection.',
     serverUnreachable: 'The server could not be reached. Check the internet connection.',
@@ -237,6 +241,8 @@ export default {
   },
   develop: {
     choosePhoto: 'Choose a RAW or HEIC photo.',
+    notFound: 'The photo file was not found: it was moved or renamed, or its disk is not connected.',
+    stopped: 'Developing was stopped.',
     presetName: 'Give the preset a name.',
     busy: 'Photos are already being developed.',
   },

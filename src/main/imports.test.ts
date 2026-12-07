@@ -67,12 +67,13 @@ describe('imports', () => {
     expect(reason('ValueError', 'Could not recognize the model architecture (Request ID: x)\nmore')).toBe('Could not recognize the model architecture')
     expect(reason('X', '')).toBe('The import failed.')
     expect(reason('TokenRejected', '401 Client Error.')).toMatch(/refused the stored access token/)
+    expect(reason('DownloadStalled', 'No data arrived while downloading model file, also on a second try')).toMatch(/^The download stopped receiving data, also on a second try/)
     expect(reason('NotEnoughSpace', 'Only 31 GB free on the models disk: models are installed with 50 GB free or more')).toMatch(/^Only 31 GB are free/)
   })
 
   it('translates the dry run of the importer', async () => {
     expect(toInfo({ arch: 'sdxl', label: 'SDXL', download_gb: 6.9, gated: false, plan: { fits: true, min_ram_gb: 12, quant: { unet: 'none' } } }))
-      .toEqual({ kind: 'model', label: 'SDXL', downloadGb: 6.9, gated: false, fits: true, minRamGb: 12, streamed: false, textMaySwap: false, quant: undefined, inPlace: false, note: undefined, triggerWords: undefined })
+      .toEqual({ kind: 'model', label: 'SDXL', arch: 'sdxl', downloadGb: 6.9, gated: false, fits: true, minRamGb: 12, streamed: false, textMaySwap: false, quant: undefined, inPlace: false, note: undefined, triggerWords: undefined })
     expect(toInfo({ type: 'lora', label: 'Style (SDXL)', download_gb: 0.2, trigger_words: ['styl3'], plan: { quant: { transformer: 'q8' } } }))
       .toMatchObject({ kind: 'lora', triggerWords: ['styl3'], quant: 'q8' })
     expect(toInfo({ label: 'FLUX.1', plan: { fits: true, streamed: true, min_ram_gb: 14 } })).toMatchObject({ streamed: true, minRamGb: 14 })

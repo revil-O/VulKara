@@ -85,4 +85,16 @@ describe('recommended models', () => {
     expect(new Set(intel.map((m) => m.family))).toEqual(new Set(['SD 1.x', 'SD 2.x', 'SDXL']))
     expect(CURATED.every((m) => offers(editionFor('arm64'), m))).toBe(true)
   })
+
+  it('offers the pre-quantized MLX packages on Apple chips only', () => {
+    for (const id of ['FLUX.2-klein-4B-MLX-q4', 'Z-Image-Turbo-MLX-q4']) {
+      const m = CURATED.find((c) => c.id === id)!
+      expect(m.mlx).toBe(true)
+      expect(offers(editionFor('arm64'), m)).toBe(true)
+      expect(offers(editionFor('x64'), m)).toBe(false)
+      // hidden by the mlx flag itself, even in a family the Intel build offers
+      expect(offers(editionFor('x64'), { ...m, family: 'SDXL' })).toBe(false)
+    }
+    expect(CURATED.find((c) => c.id === 'Z-Image-Turbo-MLX-q4')!.ref).toBe('mflux-community/z-image-turbo-mflux-q4')
+  })
 })

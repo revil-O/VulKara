@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { coverage, fitView, frameFor, planFor, resizeFrame } from './canvas_plan'
+import { canvasModels, coverage, fitView, frameFor, planFor, resizeFrame } from './canvas_plan'
+import type { Asset } from '@shared/types'
 
 const FRAME = { x: 0, y: 0, w: 1024, h: 1024 }
 
@@ -43,5 +44,20 @@ describe('canvas', () => {
     const v = fitView([FRAME, { x: 1024, y: 0, w: 1024, h: 1024 }], 1000, 600)
     expect(v.scale).toBeCloseTo(0.439, 2)
     expect(v.ox).toBeCloseTo(50, 0)
+  })
+
+  it('offers no text-only MLX package and lets only fill-capable models fill', () => {
+    const m = (id: string, meta: Record<string, unknown>): Asset => ({ id, meta: { kind: 'image', family: 'sdxl', ...meta } }) as unknown as Asset
+    const list = canvasModels([
+      m('sdxl', {}),
+      m('zit', { family: 'z_image', arch: 'z_image' }),
+      m('lumina', { family: 'lumina2', img2img: false }),
+      m('zitPkg', { family: 'z_image', arch: 'z_image_mlx', runtime: 'mlx', img2img: false, inpaint: false }),
+      m('kleinPkg', { family: 'flux2', arch: 'flux2_klein_mlx', runtime: 'mlx', img2img: false, inpaint: false }),
+      m('comfy', { runtime: 'comfyui' }),
+      m('fillOnly', { inpaintOnly: true }),
+      m('video', { kind: 'video' }),
+    ])
+    expect(list.map((x) => [x.asset.id, x.canFill])).toEqual([['sdxl', true], ['zit', true], ['lumina', false]])
   })
 })

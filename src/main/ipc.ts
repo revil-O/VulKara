@@ -35,7 +35,7 @@ import { loraDetails, setCategory, setTriggerWords } from './loras'
 import { previewPicture, searchLoras, type FetchLike } from './lora_search'
 import { captionImage, detect, detectPose, findFaces } from './pose'
 import { HeicRenders, checkPhotos, exportCopy } from './scans'
-import { DevelopHelper, exportPhotos, grantPhotos, onlyDropped, rememberDropped } from './develop'
+import { DevelopHelper, exportPhotos, grantPhotos, onlyDropped, photoPath, rememberDropped } from './develop'
 import { loadPresets, loadSettings, removePreset, savePreset, saveSettings } from './develop_store'
 import { DEFAULT_SETTINGS, DEVELOP_EXT, DEVELOP_PHOTO, cleanSettings } from '../shared/develop'
 import { Trainer, folderImages } from './training'
@@ -1290,9 +1290,9 @@ export function registerIpc(): void {
 
   // Develop page: RAW/HEIC photos through the native develop helper; settings live in the data folder, never next to the photo
   const developFile = (path: unknown): string => {
-    if (typeof path !== 'string' || !isAbsolute(path) || !DEVELOP_PHOTO.test(path) || !existsSync(path)) throw new Error(t('main.develop.choosePhoto'))
-    fileAccess.check(path)
-    return path
+    const p = photoPath(path)
+    fileAccess.check(p)
+    return p
   }
   // RAW and HEIC photos or folders of them (the picture chooser leaves these out); the photo files are granted to the pages
   handle('develop:choose', async () => {
@@ -1300,12 +1300,12 @@ export function registerIpc(): void {
     const res = await dialog.showOpenDialog(win, { properties: ['openFile', 'openDirectory', 'multiSelections'],
       filters: [{ name: t('main.dialogs.photos'), extensions: DEVELOP_EXT }] })
     if (res.canceled) return { photos: [], cut: false }
-    const { photos, cut } = grantPhotos(res.filePaths, fileAccess)
+    const { photos, cut } = await grantPhotos(res.filePaths, fileAccess)
     return { photos, cut }
   })
   // dropped files and folders, read like the dialog; only paths that were really dropped, and only the photo files are granted, never a folder
-  handleFrom('develop:expand', (_event, paths: unknown) => {
-    const { photos, cut } = grantPhotos(onlyDropped(paths, dropped), fileAccess)
+  handleFrom('develop:expand', async (_event, paths: unknown) => {
+    const { photos, cut } = await grantPhotos(onlyDropped(paths, dropped), fileAccess)
     return { photos, cut }
   })
   // finished preview files of the page; DevelopHelper.forget only deletes inside its own preview folder

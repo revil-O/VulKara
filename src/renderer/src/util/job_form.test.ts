@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { TURBO, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, emptyForm, removeHelper, removeMethods, keepsPicture, maxVideoSeconds, takesFps, takesFaceDetail, formPage, formProblem, lorasFor, noLorasFamily, modelsFor, takesTurbo, takesUpsampler, upsamplerHelper, takesSound, takesTextToVideo, requiredHelper, fixedSampling, type RemoveMethod } from './job_form'
+import { TURBO, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, emptyForm, removeHelper, removeMethods, keepsPicture, maxVideoSeconds, takesFps, takesFaceDetail, formPage, formProblem, lorasFor, noLorasFamily, modelsFor, restoreModels, takesTurbo, takesUpsampler, upsamplerHelper, takesSound, takesTextToVideo, requiredHelper, fixedSampling, type RemoveMethod } from './job_form'
 import type { Asset, ModelMeta } from '@shared/types'
 import { EDITION } from '@shared/edition'
+import { LANGS, translate } from '@shared/i18n'
 
 const model = (id: string, meta: Partial<ModelMeta> = {}): Asset => ({
   id: 'model:' + id, title: id, name: id, folder: '/models/' + id, type: 'model',
@@ -82,6 +83,12 @@ describe('generate form', () => {
     const all = [SDXL, FLUX, VIDEO]
     expect(modelsFor('text', all).map((m) => m.title)).toEqual(['xl', 'flux'])
     expect(modelsFor('inpaint', all).map((m) => m.title)).toEqual(['xl'])
+  })
+
+  it('offers the FLUX.2 models that edit a picture for the photo restoration, not the text-only MLX package', () => {
+    const klein = model('klein', { arch: 'flux2_klein', family: 'flux2' })
+    const pack = model('klein q4', { arch: 'flux2_klein_mlx', family: 'flux2', runtime: 'mlx', img2img: false, inpaint: false })
+    expect(restoreModels([SDXL, pack, klein, VIDEO]).map((m) => m.title)).toEqual(['klein'])
   })
 
   it('sends the settings of a job back to its own form page, else to Text to image', () => {
@@ -403,5 +410,13 @@ describe('the hint for a model that takes no LoRAs', () => {
     expect(noLorasFamily(MING)).toBe('Ming-Image')
     expect(noLorasFamily(SDXL)).toBe('')
     expect(noLorasFamily(undefined)).toBe('')
+  })
+  it('names Wan 14B, not the 5B model that takes LoRAs', () => {
+    expect(noLorasFamily(model('wan14', { arch: 'wan22_i2v_14b', family: 'wan', variant: '14b', noLoras: true }))).toBe('Wan 14B')
+    expect(noLorasFamily(model('wan5', { arch: 'wan22_ti2v', family: 'wan', variant: '5b' }))).toBe('')
+  })
+  it('promises nothing: no "yet" in any language', () => {
+    expect(LANGS.length).toBe(5)
+    for (const l of LANGS) expect(translate(l, 'generate.panel.noLoras', { family: 'Wan 14B' })).not.toMatch(/\b(yet|noch|todavía|ainda)\b/i)
   })
 })

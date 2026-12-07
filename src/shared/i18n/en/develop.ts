@@ -80,7 +80,10 @@ export default {
   toEnhance: 'Continue in Enhance',
   list: 'Photos',
   frameLabel: 'Crop frame (arrow keys move it, Shift resizes, ⌥ for fine steps)',
-  presetChoose: 'Choose a preset',
   exportPartial: '{saved} saved, {failed} failed',
-  confirmGoOn: '{failed} failed – continue with the {saved} saved?',
+  exportStopped: '{saved} saved, {failed} not exported',
+  stoppedPhoto: 'not exported (stopped)',
+  confirmGoOn: '{failed} not exported – continue with the {saved} saved?',
+  removed: '“{name}” removed from the list.',
+  undo: 'Undo',
 } as const

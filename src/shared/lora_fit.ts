@@ -23,7 +23,7 @@ export const familyTitle = (family: string, variant?: string): string =>
   (variant && VARIANT_TITLES[variant]) || FAMILY_TITLES[family] || family || 'Other'
 
 // the sub-base an architecture always has (FLUX.2 [klein] comes in two sizes: its manifest says which)
-const ARCH_VARIANT: Record<string, string> = { flux2_dev: 'dev', wan22_ti2v: '5b', wan22_i2v_14b: '14b' }
+const ARCH_VARIANT: Record<string, string> = { flux2_dev: 'dev', flux2_klein_mlx: 'klein4b', wan22_ti2v: '5b', wan22_i2v_14b: '14b' }
 
 /** The sub-base of an installed model its LoRAs must match, undefined when its family has none or it is not known. */
 export const modelVariant = (meta: Pick<ModelMeta, 'arch' | 'variant'>): string | undefined => meta.variant || ARCH_VARIANT[meta.arch]

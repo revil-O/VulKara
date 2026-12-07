@@ -15,6 +15,7 @@ import { cleanError } from '../stores/runtimes'
 import { durationText, pageName } from '../util/format'
 import { formPage } from '../util/job_form'
 import { dateLocale, t, type PlainKey } from '../i18n'
+import { viewerOverlay } from '../viewer_overlay'
 import { canCopyImage, canShare, copyPicture, sharePicture } from '../share'
 import { styleLabel, jobLabel } from '../util/labels'
 import type { HistoryEntry } from '@shared/types'
@@ -97,7 +98,8 @@ function pick(e: HistoryEntry, event: MouseEvent): void {
 }
 
 function key(event: KeyboardEvent): void {
-  if ((event.target as HTMLElement).tagName === 'INPUT') return
+  // the web viewer overlay owns the keys (Esc closes only it)
+  if ((event.target as HTMLElement).tagName === 'INPUT' || event.defaultPrevented || viewerOverlay.value) return
   if (event.key === 'Escape') {
     chosen.value = new Set()
   } else if (event.key === 'a' && event.metaKey) {
@@ -173,8 +175,8 @@ const facts = computed(() => {
 async function remove(trashFiles: boolean): Promise<void> {
   const ids = selection.value.map((e) => e.id)
   if (!ids.length) return
-  if (trashFiles && !confirm(t('library.confirmTrash', { n: ids.length }))) return
-  if (!trashFiles && ids.length > 1 && !confirm(t('library.confirmRemove', { n: ids.length }))) return
+  if (trashFiles && !(await window.vk.dialog.ask(t('library.confirmTrash', { n: ids.length }), t('library.moveToTrash'), t('common.cancel')))) return
+  if (!trashFiles && ids.length > 1 && !(await window.vk.dialog.ask(t('library.confirmRemove', { n: ids.length }), t('library.removeEntries'), t('common.cancel')))) return
   try {
     await window.vk.history.remove(ids, trashFiles)
   } catch (err) {

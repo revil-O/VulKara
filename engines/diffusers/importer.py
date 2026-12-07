@@ -80,6 +80,15 @@ def default_name(source, ref, file=None):
     stem = os.path.splitext(base)[0] if file or source == "file" else base
     if source == "hf" and file and stem.lower() in GENERIC_STEMS:
         return ref.rstrip("/").split("/")[-1]
+    if source == "dir":
+        # .../FLUX.1-dev/weights or a HF cache snapshot (models--org--name/snapshots/<hash>): the model's folder names it
+        folder = ref.rstrip("/")
+        while (stem.lower() in GENERIC_STEMS | {"snapshots", "checkpoints"} or re.fullmatch(r"[0-9a-f]{40}", stem)) \
+                and os.path.dirname(folder) != folder:
+            folder = os.path.dirname(folder)
+            stem = os.path.basename(folder) or stem
+        if stem.startswith("models--"):
+            stem = stem.split("--")[-1]
     return stem
 
 
@@ -423,19 +432,49 @@ def _mflux_components(sizes):
     return {"transformer": gb("transformer") or 4.3, "text_encoder": gb("text_encoder") or 2.3, "vae": gb("vae") or 0.08}
 
 
+def _front_matter(text):
+    """The flat key: value pairs of a README's YAML front matter ({} without one)."""
+    m = re.match(r"\A---\s*\n(.*?)\n---", text, re.S)
+    pairs = (ln.partition(":") for ln in (m.group(1).splitlines() if m else []))
+    return {k.strip(): v.strip().strip("'\"") for k, _, v in pairs if v.strip()}
+
+
+def _mflux_saved(source, ref, token):
+    """(arch, overrides) of a package mflux saved without mflux_model.json (README: library_name mflux, base_model; the
+    transformer's index tells the bits), else None. Bits other than 4 or 8 raise UnsupportedModel."""
+    def local_or_hub(name):
+        if source != "hf":
+            return os.path.join(ref, name)
+        from huggingface_hub import hf_hub_download
+        return hf_hub_download(ref, name, token=token)
+    try:
+        with open(local_or_hub("README.md"), encoding="utf-8") as f:
+            head = _front_matter(f.read())
+    except Exception:
+        return None
+    found = registry.detect_mflux_saved(head.get("base_model")) if head.get("library_name") == "mflux" else None
+    if not found:
+        return None
+    try:
+        bits = str((_load_json(local_or_hub("transformer/model.safetensors.index.json")).get("metadata") or {})
+                   .get("quantization_level"))
+    except Exception:
+        bits = "none"
+    if bits not in ("4", "8"):
+        raise registry.UnsupportedModel("This mflux package is quantized to %s bit; only 4 and 8 bit packages are "
+                                        "supported" % bits)
+    return found
+
+
 def inspect_mflux(source, ref, token=None):
-    """inspect() for a repo or folder mflux saved (mflux_model.json) of a model it runs for VulKara, else None."""
-    if source == "hf":
-        try:
-            meta = _hf_json(ref, "mflux_model.json", token)
-        except Exception:
-            return None
-    else:
-        path = os.path.join(ref, "mflux_model.json")
-        if not os.path.isfile(path):
-            return None
-        meta = _load_json(path)
-    found = registry.detect_mflux(meta)
+    """inspect() for a repo or folder mflux saved of a model it runs for VulKara (mflux_model.json, or README and
+    transformer index for the 4 bit packages), else None."""
+    try:
+        meta = _load_json(os.path.join(ref, "mflux_model.json")) if source != "hf" else \
+            _hf_json(ref, "mflux_model.json", token)
+    except Exception:
+        meta = None
+    found = registry.detect_mflux(meta) if meta else _mflux_saved(source, ref, token)
     if not found:
         return None
     arch, overrides = found
@@ -809,14 +848,38 @@ def _streamable(info):
 
 # ------------------------------------------------------------ download / copy
 
+class DownloadStalled(RuntimeError):
+    pass
+
+
+class _Stall(BaseException):
+    """Raised by _ProgressWatcher into the thread that downloads: a BaseException, so no `except Exception` of the
+    download code (huggingface_hub's own retries included) takes it for one of its errors."""
+
+
+def _raise_in(thread_id, exc):
+    """exc raised in that thread at its next Python instruction; None drops one not raised yet. Only that thread:
+    _thread.interrupt_main would hit the main thread, whatever it runs (the engines download in job threads too)."""
+    import ctypes
+    ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(thread_id), ctypes.py_object(exc) if exc else None)
+
+
 class _ProgressWatcher:
-    """Reports download progress by watching bytes on disk (incl. partial files)."""
+    """Reports download progress by watching bytes on disk (incl. partial files). No new byte for STALL_S seconds
+    aborts the download in the thread that entered the watcher (_Stall; _watched turns it into DownloadStalled).
+    A thread blocked in C (a socket read) gets it when that returns: huggingface_hub reads with a 10 s timeout. It
+    lands at the download's next Python instruction, like Ctrl-C would (with/finally cleanup runs)."""
+
+    STALL_S = 180  # a 1 MiB write chunk (_watched) lands within it down to ~6 kB/s
+    POLL_S = 1.0
 
     def __init__(self, folder, total, stage, report=None, count_existing=True):
         self.folder, self.total, self.stage = folder, max(total, 1), stage
         self.report = report or progress
         self.count_existing = count_existing  # False: only bytes added from now on count
         self.start = 0
+        self.stalled = False
+        self.lock = threading.Lock()
         self.done = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True)
 
@@ -831,25 +894,80 @@ class _ProgressWatcher:
         return n
 
     def _run(self):
-        while not self.done.wait(1.0):
-            self.report(self.stage, min(99, int(100 * max(0, self._size() - self.start) / self.total)))
+        last, since = None, time.monotonic()
+        while not self.done.wait(self.POLL_S):
+            size = self._size()
+            try:
+                self.report(self.stage, min(99, int(100 * max(0, size - self.start) / self.total)))
+            except Exception as e:  # a failing progress display must not end the stall check
+                print("[import] progress report failed: %r" % e, file=sys.stderr, flush=True)
+                self.report = lambda *a: None
+            if size != last:
+                last, since = size, time.monotonic()
+            elif time.monotonic() - since > self.STALL_S:
+                with self.lock:
+                    if not self.done.is_set():
+                        self.stalled = True
+                        _raise_in(self.owner, _Stall)
+                return
 
     def __enter__(self):
+        self.owner = threading.get_ident()
         if not self.count_existing:
             self.start = self._size()
         self.thread.start()
         return self
 
     def __exit__(self, *a):
-        self.done.set()
+        with self.lock:
+            self.done.set()  # from here on the watcher raises nothing
         self.thread.join()
+        if self.stalled:
+            _raise_in(self.owner, None)  # the download ended before the stall arrived: dropped
+
+
+def _is_timeout(e):
+    """The hub's last read timeout after its own retries: httpx.TimeoutException (hub 1.x), requests' Timeout (0.36 on
+    Intel), TimeoutError (urllib in pinned.py). By name: no import of either library. requests turns a read timeout in
+    the body into a ConnectionError raised while handling urllib3's ReadTimeoutError: the chain is walked (bounded)."""
+    names = ("TimeoutException", "Timeout", "TimeoutError", "ReadTimeoutError")
+    for _ in range(5):
+        if e is None:
+            return False
+        if any(c.__name__ in names for c in type(e).__mro__):
+            return True
+        e = e.__cause__ or e.__context__
+    return False
+
+
+def _watched(fn, folder, total, stage, **kw):
+    """fn() (a download) under a _ProgressWatcher. A stall (no byte for STALL_S, or the hub giving up on a silent
+    socket) is tried once more (files already complete stay; huggingface_hub 1.x starts the stalled file over, 0.36 on
+    Intel resumes it); a second one raises DownloadStalled."""
+    from huggingface_hub import constants
+    # the hub writes in 10 MiB chunks (read when it downloads, 1.x and 0.36): the watcher sees no byte in between,
+    # so below 58 kB/s a running download would look stalled; 1 MiB moves that to ~6 kB/s
+    constants.DOWNLOAD_CHUNK_SIZE = min(constants.DOWNLOAD_CHUNK_SIZE, 1024 * 1024)
+    for attempt in (1, 2):
+        try:
+            with _ProgressWatcher(folder, total, stage, **kw):
+                return fn()
+        except Exception as e:
+            if not _is_timeout(e):
+                raise
+            why = repr(e)
+        except _Stall:
+            why = "no data for %s s" % _ProgressWatcher.STALL_S
+        print("[import] %s: %s (try %d of 2)" % (stage, why, attempt), file=sys.stderr, flush=True)
+    raise DownloadStalled("No data arrived while %s, also on a second try; check the internet connection and try "
+                          "again (files already downloaded are kept)" % (stage[:1].lower() + stage[1:]))
 
 
 def _download(repo, files, local_dir, token, total_bytes, stage):
     from huggingface_hub import snapshot_download
     os.makedirs(local_dir, exist_ok=True)
-    with _ProgressWatcher(local_dir, total_bytes, stage):
-        snapshot_download(repo, local_dir=local_dir, allow_patterns=files, token=token)
+    _watched(lambda: snapshot_download(repo, local_dir=local_dir, allow_patterns=files, token=token),
+             local_dir, total_bytes, stage)
     progress(stage, 100)
 
 
@@ -1289,8 +1407,8 @@ def run_import(source, ref, name, file=None, quant="auto", dry_run=False, force=
             return summary
         work = Path(root or models_root()) / ".downloads"
         ensure_space(str(work.parent), size * 2, file)
-        with _ProgressWatcher(str(work), size, "Downloading model file"):
-            local = hf_hub_download(ref, file, local_dir=str(work / safe_name(name or file)), token=token)
+        local = _watched(lambda: hf_hub_download(ref, file, local_dir=str(work / safe_name(name or file)), token=token),
+                         str(work), size, "Downloading model file")
         try:
             meta = {"source": {"type": "hf", "ref": ref, "file": file}}
             meta.update(meta_override or {})
@@ -1347,7 +1465,9 @@ def run_import(source, ref, name, file=None, quant="auto", dry_run=False, force=
             "defaults": {**spec["defaults"], **info.get("overrides", {}),
                          **({"width": plan["default_side"], "height": plan["default_side"]} if plan.get("default_side") else {})},
             "resolutions": spec["resolutions"], "negative_prompt": spec["negative_prompt"],
-            "img2img": bool(spec.get("img2img_pipeline")) or spec["family"] == "flux2" or bool(spec.get("img2img")),
+            # FLUX.2 takes a start picture unless its arch says not (the klein MLX package)
+            "img2img": bool(spec.get("img2img_pipeline")) or (spec["family"] == "flux2" and spec.get("img2img") is not False)
+                       or bool(spec.get("img2img")),
             "runtime": spec.get("runtime") or "diffusers",
             "inpaint": bool(spec.get("inpaint_pipeline") or spec.get("inpaint")), "inpaint_only": bool(spec.get("inpaint_only")),
             "content_filtered": bool(spec.get("content_filtered")),
@@ -1491,8 +1611,8 @@ def _download_single_file(info, target, token):
     """The model file of an import from a Hugging Face repo, into <target>/file/. A GGUF file was
     recognised by its name only: its header must name the same architecture."""
     from huggingface_hub import hf_hub_download
-    with _ProgressWatcher(str(target), info.get("download_bytes", 0), "Downloading model file"):
-        path = hf_hub_download(info["ref"], info["file"], local_dir=str(target / "file"), token=token)
+    path = _watched(lambda: hf_hub_download(info["ref"], info["file"], local_dir=str(target / "file"), token=token),
+                    str(target), info.get("download_bytes", 0), "Downloading model file")
     if path.lower().endswith(".gguf"):
         arch = registry.detect_from_single_file(registry.read_gguf_header(path), info["file"])[0]
         if arch != info["arch"]:
@@ -1551,8 +1671,10 @@ def _comfy_base_files(info, target, token, report=None):
             (report or progress)(stage, -1)
             bar = _report_bar(report, stage) if report else None
             try:
-                local = hf_hub_download(repo, repo_file, local_dir=str(target / "base"), token=token,
-                                        **({"tqdm_class": bar} if bar else {}))
+                # the bar reports; the watcher only watches (a stop raised in its thread would end only that thread)
+                local = _watched(lambda: hf_hub_download(repo, repo_file, local_dir=str(target / "base"), token=token,
+                                                         **({"tqdm_class": bar} if bar else {})),
+                                 str(target / "base"), sizes.get(part) or 0, stage, report=lambda *a: None)
             except Exception:
                 if bar and bar.stop:
                     raise bar.stop from None  # stopped: not the cancelled download's own error
@@ -1690,7 +1812,7 @@ def _materialize(info, target, token):
     else:
         files = [f for f in files if not _is_replaced(f, list(native_files or [den]))]
     _download(info["base_repo"], files, str(base_dir), token, sum(sizes.get(f, 0) for f in files),
-              "Downloading base components")
+              "Downloading base parts")
     out = {"layout": info["layout"], "file": str(dst.relative_to(target)), "file_format": ext.lstrip("."), "sha256": sha,
            "base_dir": "base", "base_repo": info["base_repo"], "variant": variant}
     if native_files and linked:
@@ -1873,8 +1995,8 @@ def ensure_base(model_dir, m, token=None, report=None):
         from huggingface_hub import snapshot_download
         base.mkdir(parents=True, exist_ok=True)
         try:
-            with _ProgressWatcher(str(base), total, "Downloading base parts", report=report, count_existing=False):
-                snapshot_download(repo, local_dir=str(base), allow_patterns=missing, token=token)
+            _watched(lambda: snapshot_download(repo, local_dir=str(base), allow_patterns=missing, token=token),
+                     str(base), total, "Downloading base parts", report=report, count_existing=False)
         except Exception as e:
             raise failed(e)
     problem = base_problem(model_dir, m)

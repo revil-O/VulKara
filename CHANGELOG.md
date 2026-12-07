@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.11.9 – 2026-12-07
+
+- **FLUX.2 [klein] 4B and Z-Image Turbo as ready-made MLX packages.** Recommended has two new entries,
+  *FLUX.2 [klein] 4B (MLX, 4 bit)* and *Z-Image Turbo (MLX, 4 bit)*: 4-bit packages from mflux-community (Apache 2.0),
+  4.6 and 5.9 GB to download instead of the full models, nothing converted on the Mac, made for 16 GB Macs. They make
+  pictures from text only (the tag *Text to picture only (MLX)* says so): Image to image, Inpainting and the AI Canvas
+  do not offer them, and a job with a picture to start from, a mask, references or a control picture stops with a note;
+  for those, install the full model. Intel Macs do not list them. On a Mac mini M4 with 16 GB: installed in about 50 and
+  55 s, 49 s per picture for klein 4B and 145 s for Z-Image Turbo at 1024 px, 7.0 and 8.3 GB at most; Z-Image Turbo's
+  first picture comes 70 s sooner than from the full model (MEASUREMENTS 7dk).
+- **Qwen-Image 2.1 over MLX where it fits.** A self-imported Qwen-Image 2.1 makes pictures from text over MLX from
+  36 GB (4 bit, the text encoder freed after the prompt; computed, not measured: the plan adds the 3 GB it measurably
+  needed above it, MEASUREMENTS 7dk). On 16, 24 and 32 GB it stays on Diffusers
+  as before, with the note *Too large for MLX on this Mac: continuing with Diffusers*; a LoRA that MLX can not apply
+  sends the job to Diffusers too. Qwen-Image 2.1 stays out of the catalog.
+- **Qwen-Image 2.1: "Research only".** The import check and the model's card mark it *Research only*: the Qwen Research
+  License allows research and evaluation only, for the model and its pictures.
+- **Downloads without Xet.** Hugging Face downloads no longer use Xet: with hf-xet 1.6 a download stood at 0 bytes for
+  26 minutes on the Mac mini, without it both MLX packages (9.8 GB) came in 2:14 min (MEASUREMENTS 7dk).
+- **Krea 2: room for its MLX copy.** Before saving its 4-bit copy, Krea 2 counted its text encoder as 4 bit, although it
+  is kept in 16 bit, so a nearly full models disk could fill up; the space check now counts its real size.
+- **Bake LoRAs in: MLX-only models greyed out.** Models that run with MLX only (Krea 2, ERNIE-Image, FLUX 3 Image Klein,
+  Fibo 2.0 MLX, the MLX packages and others) can not take LoRAs baked in; the dialog now says so instead of failing late.
+- **Model cards: all buttons in one row.** A card with six buttons no longer pushes the last one out of view: *LoRAs*
+  is an icon button (its hint names it), the buttons are narrower, *Video* and *ComfyUI* tags moved into the card's
+  info line, and the header wraps and lets the search field shrink in a narrow window.
+- **Two kinds of RAM figures, told apart.** Recommended, Add and the model finder say *Mac with … GB RAM* (the
+  smallest Mac the model fits on, worked out by the memory planner; for some packages Recommended gives the smallest
+  Mac they were tested on); an installed model's card says *needs about … GB RAM (calculated)*, and its (i) explains
+  that this is worked out from the model with its compression, plus room for macOS and other apps.
+- **Import stages in your language.** *Downloading*, *Downloading model file*, *Downloading base parts*, the helper
+  model downloads and *Saving the model in 16 bit (one-time)* were shown in English (or half translated); they now
+  follow the app's language, as do *Looking for straight lines* (Lens distortion), the prompt upsampler's stage and the
+  stages of exporting a model as one checkpoint file.
+- **Folder imports get the model's name.** A folder imported without a name of its own was named after its `weights`
+  folder or the hash of a Hugging Face cache snapshot; it now takes the model's folder name (`models--org--name`
+  becomes `name`).
+- **Downloads that stop receiving data.** A model download that gets no data for 3 minutes is stopped and tried once
+  more; if it stalls again, the import ends with a note to check the internet connection (files already complete are
+  kept) instead of waiting forever. A slow download is not stopped as long as data keeps coming. This covers the base
+  parts, ControlNets and the helpers for control pictures too (MEASUREMENTS 7dl).
+- **Start check: one bad file no longer stops it.** A model file that can not be read at the start (a disk not
+  connected, an empty or very short file) is checked again at the next starts instead of being filed for good, and a
+  model with a damaged file header no longer ends the check of all the others.
+- **Develop: folders, keys and export.** A folder's photos are read without freezing the window and sorted by name
+  with numbers (IMG_2 before IMG_10, also when a large folder is cut short); ⇧ with ↑/↓ resizes the crop frame also
+  with a fixed ratio; a photo removed from the list (also with ⌫) comes back with **Undo**, at its place with its tick
+  and settings; a photo whose file was moved or whose disk is not connected is reported at once as *not found*
+  instead of waiting for the picture queue or asking for a RAW or HEIC photo; after **Stop**, the page says *n saved,
+  m not exported* and lists every photo not exported, stopping is not counted as a failure, and **Continue in …** asks
+  first; an old export result no longer comes back after **Undo**.
+- **Questions as app dialogs.** Moving models, LoRAs, helpers or history entries to the Trash, importing again,
+  removing a runtime or renewing the remote token now ask in a sheet on the window whose button names the action
+  (*Move to Trash*, *Import again* …) instead of a plain browser confirm; in the web interface the browser asks.
+- **The LoRA note** on the generate pages for models that take no LoRAs (Wan 2.2 14B, LTX-2.3, Ming-Image) reads
+  *Wan 14B takes no LoRAs* instead of *… takes no LoRAs yet*.
+- **Web interface: keys behind the picture viewer.** While a picture is open in the viewer, ⌫ no longer asks to move
+  the history entry to the Trash, Esc closes only the viewer (the selection stays, the job list stays open), and the
+  arrow keys page through the pictures instead of the list.
+- **Security update: filelock 4.3.3.** From 4.2.9 in the Diffusers, MLX and ComfyUI runtimes: 31 advisories published
+  on 2026-12-04 (one moderate, the rest low; all need a second user or process on the same Mac, some only Windows).
+  The runtimes update themselves to the new lock at the first start.
+
 ## 0.11.8 – 2026-12-04
 
 - **Enhance: Horizon.** A new built-in tool turns a tilted photo straight (horizon, shore, buildings), without a model.
