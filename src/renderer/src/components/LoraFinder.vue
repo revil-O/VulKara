@@ -448,7 +448,9 @@ header {
   border-radius: 9px;
   background: var(--surface-2);
   font-size: 11px;
-  white-space: nowrap;
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .formats {

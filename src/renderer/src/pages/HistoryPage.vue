@@ -171,6 +171,9 @@ const facts = computed(() => {
   return rows
 })
 
+/** The last failed remove or mark, cleared by the next one that works. */
+const error = ref('')
+
 /** Removes the selected entries; with trashFiles their pictures go to the Trash. */
 async function remove(trashFiles: boolean): Promise<void> {
   const ids = selection.value.map((e) => e.id)
@@ -180,9 +183,10 @@ async function remove(trashFiles: boolean): Promise<void> {
   try {
     await window.vk.history.remove(ids, trashFiles)
   } catch (err) {
-    alert(cleanError(err))
+    error.value = cleanError(err)
     return
   }
+  error.value = ''
   stale = false
   const gone = new Set(ids)
   entries.value = entries.value.filter((x) => !gone.has(x.id))
@@ -204,9 +208,10 @@ async function toggleFavorite(e: HistoryEntry, file: string): Promise<void> {
     await window.vk.history.favorite(e.id, file, on)
   } catch (err) {
     e.favorites = before
-    alert(cleanError(err))
+    error.value = cleanError(err)
     return
   }
+  error.value = ''
   stale = false
   if (props.favorites && !e.favorites.length) {
     entries.value = entries.value.filter((x) => x.id !== e.id)
@@ -261,6 +266,7 @@ async function copyImage(path: string): Promise<void> {
       </label>
     </template>
 
+    <p v-if="error" class="error selectable">{{ error }}</p>
     <p v-if="!total" class="dim">{{ empty }}</p>
     <div class="grid">
       <div v-for="e in entries" :key="e.id" class="cell">

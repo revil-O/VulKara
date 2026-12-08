@@ -17,6 +17,7 @@ import { useImportsStore } from '../stores/imports'
 import { cleanError, useRuntimesStore } from '../stores/runtimes'
 import { useSettingsStore } from '../stores/settings'
 import { CURATED, GROUPS, importRequest, installedAs, licencePage, memoryFit, textMaySwap, type CuratedModel } from '../util/curated'
+import { linkFill } from '../util/link_fill'
 import { groupUpdates } from '../util/model_radar_ui'
 import { openLink } from '../util/links'
 import { isRemote } from '../remote_vk'
@@ -355,16 +356,28 @@ async function choose(): Promise<void> {
 
 // only the answer to the latest check counts (an earlier one can arrive later)
 let checkGen = 0
-// a vulkara:// link (Hugging Face "Use this model", checked in the main process): the repository filled in and checked;
-// it is downloaded only when the user clicks Download
+// a vulkara:// link (Hugging Face "Use this model", checked in the main process): the repository is only filled in;
+// checked and downloaded on a click. Other input is replaced only after asking, a running import is left alone.
 const route = useRoute()
 const router = useRouter()
-watch(() => route.query.hf, (hf) => {
+watch(() => route.query.hf, async (hf) => {
   if (typeof hf !== 'string' || !hf || remote) return
-  Object.assign(add, { source: 'hf', ref: hf, file: '', name: '' })
-  tab.value = 'add'
   void router.replace({ query: {} })
-  void check()
+  tab.value = 'add'
+  const what = linkFill(add, hf, imports.open.length > 0)
+  if (what === 'busy') {
+    checkGen++  // a running check must not overwrite the hint
+    checking.value = false
+    addError.value = t('models.add.linkWhileImporting')
+  }
+  else if (what === 'same') return
+  else if (what === 'ask' && !(await window.vk.dialog.ask(t('models.add.replaceFromLink', { repo: hf }), t('models.add.replace'), t('common.cancel')))) return
+  else {
+    Object.assign(add, { source: 'hf', ref: hf, file: '', name: '' })
+    reset()
+    checkGen++  // a check still running belongs to the old entry: its answer is dropped
+    checking.value = false
+  }
 }, { immediate: true })
 
 // the info window asked to check a radar entry: the Radar tab runs it
@@ -912,7 +925,9 @@ a {
   border-radius: 9px;
   background: var(--surface-2);
   font-size: 11px;
-  white-space: nowrap;
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .tag.warn {

@@ -62,3 +62,23 @@ def test_the_depth_control_picture_takes_the_chosen_model(monkeypatch):
     preprocess.control_image("Depth", img, depth_model="depth_base")
     assert seen == ["depth", "depth_base"]
     assert preprocess.MODELS["depth_base"]["repo"] == "depth-anything/Depth-Anything-V2-Base-hf"
+
+
+def test_depth_keeps_one_model(monkeypatch):
+    import sys
+    import types
+    from PIL import Image
+    made = []
+
+    def fake_pipeline(task, model, device):
+        made.append(model)
+        return lambda img: {"depth": img.convert("L")}
+
+    monkeypatch.setitem(sys.modules, "transformers", types.SimpleNamespace(pipeline=fake_pipeline))
+    monkeypatch.setattr(preprocess, "ensure_model", lambda name, report=None: "/m/" + name)
+    monkeypatch.setattr(preprocess, "_depth_pipes", {})
+    img = Image.new("RGB", (8, 8))
+    preprocess.depth(img, model="depth")
+    preprocess.depth(img, model="depth_base")
+    assert list(preprocess._depth_pipes) == ["depth_base"]
+    assert made == ["/m/depth", "/m/depth_base"]

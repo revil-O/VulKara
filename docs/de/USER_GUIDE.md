@@ -1191,8 +1191,10 @@ stand ein Download auf dem Mac mini 26 Minuten still, ohne sie kamen die beiden 
 Bei einem Civitai-Link nennt die Prüfung auch die Versionen des Modells: Das Menü prüft eine andere, Versionen, die dieser Mac nicht ausführen kann, sind ausgegraut und nennen den Grund.
 
 **Von einer Hugging-Face-Seite**: Ein Link `vulkara://import/hf?repo=besitzer/name` (ab 0.11.0, z. B. „Use this
-model“ auf Hugging Face, sobald VulKara dort gelistet ist) öffnet Hinzufügen mit eingetragenem Repository und prüft
-es; heruntergeladen wird erst, wenn du auf Herunterladen klickst. Andere Links werden nicht beachtet.
+model“ auf Hugging Face, sobald VulKara dort gelistet ist) öffnet Hinzufügen mit eingetragenem Repository; geprüft
+wird erst, wenn du auf Prüfen klickst, heruntergeladen erst, wenn du auf Herunterladen klickst. Steht schon etwas
+anderes im Formular, fragt VulKara vor dem Ersetzen; während ein Import läuft, wird der Link nicht übernommen (ein
+Hinweis sagt es). Andere Links werden nicht beachtet.
 
 Was beim Import passiert:
 

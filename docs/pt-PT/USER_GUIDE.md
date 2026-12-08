@@ -1149,7 +1149,9 @@ Com uma ligação do Civitai, a verificação também lista as versões do model
 
 **A partir de uma página do Hugging Face**: uma ligação `vulkara://import/hf?repo=dono/nome` (a partir da 0.11.0,
 por ex. «Use this model» no Hugging Face quando o VulKara lá estiver listado) abre Adicionar com o repositório
-preenchido e verifica-o; a transferência só começa quando clica em Transferir. Qualquer outra ligação é ignorada.
+preenchido; só é verificado quando clica em Verificar, e a transferência só começa quando clica em Transferir. Se o
+formulário já tiver outra entrada, o VulKara pergunta antes de a substituir; durante uma importação, a ligação não é
+aplicada (um aviso indica-o). Qualquer outra ligação é ignorada.
 
 O que acontece na importação:
 

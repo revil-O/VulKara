@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { appUpdateBusy, bindWindow, fileAccess, navigate, queueStatus, registerIpc, repairRuntimes, sendToRemote, shutdown } from './ipc'
 import { remoteRunning, startRemote, stopRemote } from './remote'
 import { log, logTo } from './log'
-import { linkRoute } from './deeplink'
+import { ignoredLinkLine, linkRoute } from './deeplink'
 import { PAGE_URL, PRELOAD, RENDERER_DIR } from './pages'
 import { engineEnv, getSettings, onSettingChanged } from './settings'
 import { mainLanguage, setMainLang, t } from './i18n'
@@ -178,7 +178,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('open-url', (event, link) => {
     event.preventDefault()
     const route = linkRoute(link)
-    if (!route) return log(`[link] ignored: ${link.slice(0, 200)}`)
+    if (!route) return log(ignoredLinkLine(link))
     if (app.isReady() && main) openLink(route)
     else linked = route  // the main window takes it when it is made
   })

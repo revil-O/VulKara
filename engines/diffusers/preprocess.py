@@ -256,6 +256,9 @@ def depth(image, report=None, model="depth"):
     from PIL import Image
     if model not in _depth_pipes:
         import torch
+        _depth_pipes.clear()  # only one depth model stays loaded
+        if torch.backends.mps.is_available():
+            torch.mps.empty_cache()
         from transformers import pipeline
         d = ensure_model(model, report)
         device = "mps" if torch.backends.mps.is_available() else "cpu"

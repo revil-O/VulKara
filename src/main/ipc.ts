@@ -14,7 +14,7 @@ import { isMedia } from './protocols'
 import { REMOTE_CHANNELS, REMOTE_EVENTS } from './remote_channels'
 import { adoptFolder, listAssets, removeAsset, setDisplayName, titleOfFolder } from './assets'
 import { foreignRefusalOf, reimportRequest } from './foreign_mac'
-import { anyEngineInstalled, dispatch, forgetMlxRefusals, guard, stopEngines, stopJob, unloadEngines } from './engines'
+import { anyEngineInstalled, dispatch, readManifest, forgetMlxRefusals, guard, stopEngines, stopJob, unloadEngines } from './engines'
 import { History } from './history'
 import { FileAccess } from './file_access'
 import { unlabelledOf } from './unlabelled'
@@ -29,6 +29,7 @@ import { hiddenSummary, redact } from './log_redact'
 import { listSessions, machineContext, readSession, sessionStart, stamp } from './log_sessions'
 import { issueUrl } from '@shared/report'
 import { EDITION } from '@shared/edition'
+import { maxVideoSecondsFor, videoLimitProblem } from '@shared/video_limits'
 import { cachedLicence, fetchLicence, setOrigin } from './licence_info'
 import { cachedInfo, fetchInfo } from './lora_info'
 import { loraDetails, setCategory, setTriggerWords } from './loras'
@@ -714,6 +715,11 @@ export function registerIpc(): void {
     if (captioning) throw new Error(t('main.queue.captioning'))
     if (!job || typeof job !== 'object' || typeof job.modelDir !== 'string' || (job.prompt !== undefined && typeof job.prompt !== 'string'))
       throw new Error(t('main.queue.incomplete'))
+    // the form keeps these limits, but the remote web UI and the history send jobs around it
+    const manifest = readManifest(job.modelDir)
+    const problem = videoLimitProblem(job, manifest?.arch, Math.round(totalmem() / 1024 ** 3), job.videoSeconds !== undefined || manifest?.kind === 'video')
+    if (problem === 'tooLong') throw new Error(t('main.queue.videoTooLong', { max: maxVideoSecondsFor(manifest?.arch) }))
+    if (problem === '1080p') throw new Error(t('main.queue.video1080p'))
     if (EDITION.commercialModelsOnly && usesNonCommercialHelper(job)) throw new Error(t('main.queue.notCommercial'))
     // Auto takes ObjectClear when it is there (MEASUREMENTS 7cb); whatever the sender said, this build decides
     if (job.removeObject) job = { ...job, removeObject: { method: job.removeObject.method, objectclear: !EDITION.commercialModelsOnly } }

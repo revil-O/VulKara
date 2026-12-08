@@ -18,7 +18,7 @@ import { useQueueStore } from '../stores/queue'
 import { useImportsStore } from '../stores/imports'
 import { cleanError } from '../stores/runtimes'
 import { guidanceHint, stepsHint } from '../util/model_fit'
-import { MAX_LORAS, MODES, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, modelDefaults, emptyForm, formProblem, lorasFor, noLorasFamily, modelsFor, keepsPicture, takesFaceDetail, takesReferences, takesTurbo, takesUpsampler, takesSound, takesFps, maxVideoSeconds, fixedSampling, turboLora, upsamplerHelper, requiredHelper, removes, removeHelper, removeMethods, TURBO, type GenerateForm, type Mode } from '../util/job_form'
+import { MAX_LORAS, MODES, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, modelDefaults, emptyForm, formProblem, lorasFor, noLorasFamily, modelsFor, keepsPicture, takesFaceDetail, takesReferences, takesTurbo, takesUpsampler, takesSound, takesFps, maxVideoSeconds, fixedSampling, turboLora, upsamplerHelper, requiredHelper, removes, removeHelper, removeMethods, offersDepthBase, TURBO, type GenerateForm, type Mode } from '../util/job_form'
 import { MAX_REFERENCES } from '@shared/engine_job'
 import { DEFAULT_SIZES, RATIOS, VIDEO_1080P_MIN_RAM_GB, ratioOf, sizeForRatio } from '../util/sizes'
 import { useSystemStore } from '../stores/system'
@@ -86,10 +86,12 @@ const controlType = computed(() => controlTypes.value.find((ct) => ct.id === for
 const system = useSystemStore()
 system.loadHardware().catch(() => {})  // the remote web UI may not ask; 1080p then stays hidden
 const offers1080p = computed(() => takesFps(model.value?.meta) && (system.hardware?.ramGb ?? 0) >= VIDEO_1080P_MIN_RAM_GB)
-watch([offers1080p, () => model.value?.meta], () => {
-  if (form.videoResolution === '1080p' && !offers1080p.value) form.videoResolution = '720p'
+// immediate: a saved 1080p (or length) is checked at mount too; before the model is known nothing is changed, before the hardware is known only the length is cut
+watch([offers1080p, () => model.value?.meta, () => system.hardware], () => {
+  if (!model.value) return
+  if (system.hardware && form.videoResolution === '1080p' && !offers1080p.value) form.videoResolution = '720p'
   form.videoSeconds = Math.min(form.videoSeconds, maxVideoSeconds(model.value?.meta))
-})
+}, { immediate: true })
 const sizes = computed(() => model.value?.meta.resolutions?.length ? model.value.meta.resolutions : DEFAULT_SIZES)
 const native = computed<[number, number]>(() => {
   const d = model.value?.meta.defaults ?? {}
@@ -639,7 +641,7 @@ const labelPreview = computed(() => {
               <small class="dim">{{ t('generate.panel.controlHint', { hint: t(controlType.hint) }) }}</small>
               <ImageInput v-model="form.controlImage" class="control" />
               <label class="check"><input v-model="form.controlPreprocess" type="checkbox" /> {{ t('generate.panel.controlPhoto') }}</label>
-              <label v-if="controlType.id === 'Depth' && form.controlPreprocess" class="field sub">
+              <label v-if="controlType.id === 'Depth' && form.controlPreprocess && offersDepthBase()" class="field sub">
                 <span>{{ t('generate.panel.depthModel') }} <HintBadge :text="t('generate.panel.depthModelHint')" /></span>
                 <select v-model="form.controlDepthBase">
                   <option :value="false">{{ t('generate.panel.depthSmall') }}</option>

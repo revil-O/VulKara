@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { TURBO, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, emptyForm, removeHelper, removeMethods, keepsPicture, maxVideoSeconds, takesFps, takesFaceDetail, formPage, formProblem, lorasFor, noLorasFamily, modelsFor, restoreModels, takesTurbo, takesUpsampler, upsamplerHelper, takesSound, takesTextToVideo, requiredHelper, fixedSampling, type RemoveMethod } from './job_form'
-import type { Asset, ModelMeta } from '@shared/types'
+import { TURBO, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, emptyForm, removeHelper, removeMethods, offersDepthBase, keepsPicture, maxVideoSeconds, takesFps, takesFaceDetail, formPage, formProblem, lorasFor, noLorasFamily, modelsFor, restoreModels, takesTurbo, takesUpsampler, upsamplerHelper, takesSound, takesTextToVideo, requiredHelper, fixedSampling, type RemoveMethod } from './job_form'
+import type { Asset, Job, ModelMeta } from '@shared/types'
 import { EDITION } from '@shared/edition'
 import { LANGS, translate } from '@shared/i18n'
 
@@ -390,6 +390,23 @@ describe('removing an object on Inpainting', () => {
       EDITION.commercialModelsOnly = true
       applyJob(form, { ...job, id: '4' }, [SDXL], [])
       expect(form.removeMethod).toBe('auto')
+    } finally {
+      EDITION.commercialModelsOnly = false
+    }
+  })
+
+  it('offers the Base depth model only in the normal build (Depth Anything V2 Base is non-commercial)', () => {
+    const form = emptyForm('image')
+    const job = { id: '5', page: 'image', prompt: 'a', modelId: '', modelDir: '/models/xl', width: 512, height: 512, seed: 1,
+      controlnet: { type: 'Depth', image: '/c.png', preprocess: true, weight: 1, depthModel: 'base' } } as unknown as Job
+    expect(offersDepthBase()).toBe(true)
+    applyJob(form, job, [SDXL], [])
+    expect(form.controlDepthBase).toBe(true)
+    try {
+      EDITION.commercialModelsOnly = true
+      expect(offersDepthBase()).toBe(false)
+      applyJob(form, job, [SDXL], [])
+      expect(form.controlDepthBase).toBe(false)
     } finally {
       EDITION.commercialModelsOnly = false
     }

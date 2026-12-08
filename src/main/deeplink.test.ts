@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { linkRoute } from './deeplink'
+import { ignoredLinkLine, linkRoute } from './deeplink'
 
 describe('vulkara:// links', () => {
   it('opens Models → Add for a Hugging Face repository', () => {
@@ -18,5 +18,14 @@ describe('vulkara:// links', () => {
       'vulkara://import/civitai?repo=a/b', 'vulkara://run/hf?repo=a/b', 'https://import/hf?repo=a/b', 'file:///etc/passwd', 'not a link',
       `vulkara://import/hf?repo=a/${'b'.repeat(200)}`,
     ]) expect(linkRoute(link), link).toBeUndefined()
+  })
+})
+
+describe('ignoredLinkLine', () => {
+  it('logs a dropped link as JSON text on one line', () => {
+    const line = ignoredLinkLine('vulkara://x\n[app] fake')
+    expect(line).not.toContain('\n')
+    expect(line).toBe('[link] ignored: "vulkara://x\\n[app] fake"')
+    expect(ignoredLinkLine('x'.repeat(300))).toBe(`[link] ignored: "${'x'.repeat(200)}"`)
   })
 })

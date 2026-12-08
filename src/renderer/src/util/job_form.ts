@@ -8,6 +8,7 @@ import { MAX_REFERENCES, MLX_TEXT_ONLY } from '@shared/engine_job'
 import { familyTitle, loraFits, modelVariant } from '@shared/lora_fit'
 import { SIGMA_SCHEDULES, samplersFor } from '@shared/samplers'
 import type { AiLabel, Asset, Job } from '@shared/types'
+import { maxVideoSecondsFor } from '@shared/video_limits'
 import { DEFAULT_SIZES, sizeForRatio, videoSize, type VideoResolution } from './sizes'
 import { t, type PlainKey } from '../i18n'
 
@@ -87,6 +88,9 @@ const REMOVE_METHODS: { id: RemoveMethod; title: PlainKey }[] = [
 ]
 /** The remove methods this edition offers: ObjectClear is non-commercial (S-Lab License 1.0). */
 export const removeMethods = (): typeof REMOVE_METHODS => REMOVE_METHODS.filter((m) => m.id !== 'objectclear' || !EDITION.commercialModelsOnly)
+
+/** Depth Anything V2 Base is non-commercial (CC BY-NC 4.0): not offered in a build with commercially usable models only. */
+export const offersDepthBase = (): boolean => !EDITION.commercialModelsOnly
 
 /** The helper model a remove method needs (engines/diffusers/helpers.json), '' for LaMa and Compare (it takes what is there). */
 export const removeHelper = (method: RemoveMethod): string => (method === 'lama' || method === 'compare' ? '' : method === 'objectclear' ? 'objectclear' : 'rorem')
@@ -271,7 +275,7 @@ export const takesTextToVideo = (meta: Asset['meta'] | undefined): boolean => me
 /** Models whose steps and guidance are fixed (LTX-2.3's distilled 8 + 3 steps without guidance): no sliders. */
 export const fixedSampling = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx23'
 /** The longest video a model makes: LTX-2.3 20 s (its peak stays at 9.1 GB, the time grows, MEASUREMENTS 7cy), others 5 s. */
-export const maxVideoSeconds = (meta: Asset['meta'] | undefined): number => (meta?.arch === 'ltx23' ? 20 : 5)
+export const maxVideoSeconds = (meta: Asset['meta'] | undefined): number => maxVideoSecondsFor(meta?.arch)
 /** Models whose frame rate can be chosen (LTX-2.3: 24 or 30 fps). */
 export const takesFps = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx23'
 /** Models that make a video with sound (LTX-2.3). */
@@ -401,7 +405,7 @@ export function applyJob(form: GenerateForm, job: Job, models: Asset[], loras: A
     form.controlType = job.controlnet.type
     form.controlImage = job.controlnet.image
     form.controlPreprocess = job.controlnet.preprocess
-    form.controlDepthBase = job.controlnet.depthModel === 'base'
+    form.controlDepthBase = job.controlnet.depthModel === 'base' && offersDepthBase()
     form.controlWeight = job.controlnet.weight
   } else {
     form.controlType = ''

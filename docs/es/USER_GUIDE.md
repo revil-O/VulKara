@@ -1162,8 +1162,10 @@ con ella una descarga se quedó parada 26 minutos en el Mac mini; sin ella los d
 Con un enlace de Civitai, la comprobación también muestra las versiones del modelo: el menú comprueba otra, y las versiones que este Mac no puede ejecutar aparecen en gris con el motivo.
 
 **Desde una página de Hugging Face**: un enlace `vulkara://import/hf?repo=propietario/nombre` (desde 0.11.0, p. ej.
-«Use this model» en Hugging Face cuando VulKara aparezca allí) abre Añadir con el repositorio ya escrito y lo
-comprueba; solo se descarga cuando pulsas Descargar. Cualquier otro enlace se ignora.
+«Use this model» en Hugging Face cuando VulKara aparezca allí) abre Añadir con el repositorio ya escrito; solo se
+comprueba cuando pulsas Comprobar y solo se descarga cuando pulsas Descargar. Si el formulario ya tiene otra entrada,
+VulKara pregunta antes de sustituirla; mientras hay una importación en curso, el enlace no se aplica (un aviso lo
+indica). Cualquier otro enlace se ignora.
 
 Qué ocurre al importar:
 

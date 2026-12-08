@@ -53,3 +53,24 @@ def test_a_model_with_pndm_runs_dpm_2m_karras_by_default():
     euler = diffusers.EulerDiscreteScheduler()
     assert samplers.own_default(euler, "sdxl") is euler
     assert samplers.own_default(pndm, "unknown") is pndm
+
+
+def _dpm_cfg():
+    import diffusers
+    # a config as read from a model's scheduler_config.json: no private keys
+    cfg = {k: v for k, v in diffusers.DPMSolverMultistepScheduler().config.items() if not k.startswith("_")}
+    cfg["use_karras_sigmas"] = True
+    return diffusers.DPMSolverMultistepScheduler, cfg
+
+
+@pytest.mark.parametrize("chosen", ["exponential", "beta"])
+def test_chosen_sigmas_override_model_config(chosen):
+    cls, cfg = _dpm_cfg()
+    s = samplers._build(cls, cfg, {}, chosen)
+    for name, key in samplers.SIGMAS.items():
+        assert s.config[key] is (name == chosen), key
+
+
+def test_default_keeps_model_sigmas():
+    cls, cfg = _dpm_cfg()
+    assert samplers._build(cls, cfg, {}, "default").config["use_karras_sigmas"] is True

@@ -1134,8 +1134,10 @@ download ficou parado 26 minutos no Mac mini; sem ele os dois pacotes MLX (9,8 G
 Com um link do Civitai, a verificação também lista as versões do modelo: o menu verifica outra, e versões que este Mac não consegue executar aparecem em cinza com o motivo.
 
 **De uma página do Hugging Face**: um link `vulkara://import/hf?repo=dono/nome` (a partir da 0.11.0, por ex.
-“Use this model” no Hugging Face quando o VulKara estiver listado lá) abre Adicionar com o repositório preenchido e
-o verifica; o download só começa quando você clica em Baixar. Qualquer outro link é ignorado.
+“Use this model” no Hugging Face quando o VulKara estiver listado lá) abre Adicionar com o repositório preenchido; ele
+só é verificado quando você clica em Verificar, e o download só começa quando você clica em Baixar. Se o formulário já
+tiver outra entrada, o VulKara pergunta antes de substituí-la; durante uma importação, o link não é aplicado (um aviso
+informa). Qualquer outro link é ignorado.
 
 O que acontece na importação:
 

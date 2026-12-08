@@ -111,6 +111,21 @@ const RULES: Rule[] = [
   [/^Making the video \(LTX-2\.3, (\d+) × (\d+), (\d+) frames\)$/, 'engine.ltxMaking', ['width', 'height', 'frames']],
   [/^Decoding the video$/, 'engine.ltxDecoding'],
   [/^Decoding the video and the sound$/, 'engine.ltxDecodingSound'],
+  // notes of single jobs (photo tools, remove, restore, MLX); the caption notes carry free text and come last of them
+  [/^The picture \((\d+) × (\d+)\) was made smaller to (\d+) × (\d+) first: (.+) takes up to (\d+) pixels on the longer side\.$/, 'engine.shrunkTool', ['w', 'h', 'w2', 'h2', 'name', 'max']],
+  [/^The picture \((\d+) × (\d+)\) was made smaller to (\d+) × (\d+) first \(Upscale takes up to (\d+) pixels on the longer side\); the result is (\d+) × (\d+)\.$/, 'engine.shrunkUpscale', ['w', 'h', 'w2', 'h2', 'max', 'rw', 'rh']],
+  [/^Face detection failed: faces were not protected$/, 'engine.faceDetectFailed'],
+  [/^Person detection failed: people were not protected$/, 'engine.personDetectFailed'],
+  [/^Step caching: (\d+) of (\d+) denoising runs reused from the step before \(faster; the picture differs slightly from a full run\)$/, 'engine.stepCaching', ['reused', 'runs']],
+  [/^Prompt written by the enhancer: (.*)$/, 'engine.promptEnhancer', ['text']],
+  [/^Prompt written by the upsampler: (.*)$/, 'engine.promptUpsampler', ['text']],
+  [/^Not enough memory free to decode the picture in one piece: decoded in tiles \(no visible difference\)$/, 'engine.decodedInTiles'],
+  [/^Keep the picture uses a LoRA made for FLUX\.2 \[klein\] 4B; this model edits without it$/, 'engine.keepPictureNoLora'],
+  [/^Only LaMa to compare: the other methods are not downloaded \(Models → Helper models\)$/, 'engine.onlyLama'],
+  [/^Filled by (.+) \((\d+) % of the picture\)$/, 'engine.filledBy', ['name', 'share']],
+  [/^Picture (\d+): filled by (.+) \((\d+) % of the picture\)$/, 'engine.pictureFilledBy', ['i', 'name', 'share']],
+  [/^The consistency LoRA is made for FLUX\.2 \[klein\] 4B; this model repairs without it$/, 'engine.consistencyNoLora'],
+  [/^No face was found that is large enough to restore \(at least (\d+) pixels from the eyes to the mouth\)\.$/, 'engine.noFaceLarge', ['px']],
 ]
 
 /** The key and values of a known status line; a trailing " 42%" is kept apart. */
@@ -129,9 +144,17 @@ export function matchEngine(line: string): { key: Key; params: Record<string, st
   return undefined
 }
 
+const CAPTION_PREFIX: [string, Key][] = [
+  ['Prompt written by the enhancer: ', 'engine.promptEnhancer'],
+  ['Prompt written by the upsampler: ', 'engine.promptUpsampler'],
+]
+
 /** An engine's status line in lang. Unknown lines come back unchanged. */
 export function engineText(lang: Lang, line: string): string {
   if (lang === 'en' || !line) return line
+  // an enhancer/upsampler caption is free text, often long or in several lines: only its prefix is translated, by slice
+  const cap = CAPTION_PREFIX.find(([prefix]) => line.startsWith(prefix))
+  if (cap) return translate(lang, cap[1], { text: line.slice(cap[0].length) })
   const hit = matchEngine(line)
   if (!hit) return line
   // a size like "0.40" keeps its digits, with the language's decimal mark

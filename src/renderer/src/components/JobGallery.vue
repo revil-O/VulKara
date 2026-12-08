@@ -45,6 +45,7 @@ const details = (q: QueuedJob): string => [
 
 <template>
   <div class="gallery">
+    <p v-if="favorites.error" class="error selectable wide">{{ favorites.error }}</p>
     <template v-for="q in jobs" :key="q.job.id">
       <div
         v-for="file in queue.shown(q)" :key="file" class="tile picture" :class="{ missing: missing.has(file) }" role="button" tabindex="0"
@@ -119,6 +120,10 @@ const details = (q: QueuedJob): string => [
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 12px;
+}
+
+.wide {
+  grid-column: 1 / -1;
 }
 
 .tile {

@@ -9,6 +9,8 @@ import { cleanError } from './runtimes'
 
 export const useFavoritesStore = defineStore('favorites', () => {
   const files = ref(new Set<string>())
+  /** The last failed mark, cleared by the next one that works. */
+  const error = ref('')
 
   async function refresh(): Promise<void> {
     files.value = new Set(await window.vk.history.favorites())
@@ -33,11 +35,12 @@ export const useFavoritesStore = defineStore('favorites', () => {
     files.value = next
     try {
       await window.vk.history.favorite(id, file, on)
+      error.value = ''
     } catch (err) {
       void refresh()
-      alert(cleanError(err))
+      error.value = cleanError(err)
     }
   }
 
-  return { files, start, has, toggle }
+  return { files, error, start, has, toggle }
 })

@@ -1113,8 +1113,9 @@ still for 26 minutes on the Mac mini, without it the two MLX packages (9.8 GB) c
 For a Civitai link the check also lists the model's versions: the menu checks another one, and versions this Mac can not run are greyed out with the reason.
 
 **From a Hugging Face page**: a `vulkara://import/hf?repo=owner/name` link (from 0.11.0, e.g. "Use this model"
-on Hugging Face once VulKara is listed there) opens Add with the repository filled in and checks it; it is downloaded
-only when you click Download. Any other link is ignored.
+on Hugging Face once VulKara is listed there) opens Add with the repository filled in; it is checked only when you click Check and downloaded
+only when you click Download. If the form already holds something else, VulKara asks before replacing it; while an
+import runs, the link is not taken (a note says so). Any other link is ignored.
 
 What happens on import:
 

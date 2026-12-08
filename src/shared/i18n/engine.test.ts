@@ -33,7 +33,20 @@ const LINES = [
   'This Mac has less memory than the text encoder needs: reading the prompt may use the swap and take longer, the picture itself runs as usual',
   'Outpaint LoRA not available: extended with FLUX.2 [klein] 9B',
   'FLUX.2 [klein] 9B extends less well; without LoRAs of its own, an installed FLUX.2 [klein] 4B would extend',
+  'The picture (6000 × 4000) was made smaller to 4096 × 2731 first: SwinIR takes up to 4096 pixels on the longer side.',
+  'The picture (9000 × 6000) was made smaller to 4000 × 2667 first (Upscale takes up to 4000 pixels on the longer side); the result is 8000 × 5333.',
+  'Face detection failed: faces were not protected', 'Person detection failed: people were not protected',
+  'Step caching: 12 of 30 denoising runs reused from the step before (faster; the picture differs slightly from a full run)',
+  'Prompt written by the enhancer: A quiet harbour at dawn', 'Prompt written by the upsampler: A quiet harbour at dawn',
+  'Not enough memory free to decode the picture in one piece: decoded in tiles (no visible difference)',
+  'Keep the picture uses a LoRA made for FLUX.2 [klein] 4B; this model edits without it',
+  'Only LaMa to compare: the other methods are not downloaded (Models → Helper models)',
+  'Filled by LaMa (12 % of the picture)', 'Picture 2: filled by ObjectClear (7 % of the picture)',
+  'The consistency LoRA is made for FLUX.2 [klein] 4B; this model repairs without it',
+  'No face was found that is large enough to restore (at least 14 pixels from the eyes to the mouth).',
 ]
+
+const NEW_NOTES = 14
 
 describe('engine status lines', () => {
   it('every known line is matched and rebuilt word for word in English', () => {
@@ -68,6 +81,15 @@ describe('engine status lines in German', () => {
     expect(engineText('de', 'Reading the VAE')).toBe('Das VAE wird gelesen')
     expect(engineText('de', 'Reading the text encoders')).toBe('Die Textencoder werden gelesen')
     expect(engineText('de', 'Writing the file 80%')).toBe('Die Datei wird geschrieben 80%')
+    for (const line of LINES.slice(-NEW_NOTES)) {
+      const de = engineText('de', line)
+      expect(de, line).not.toBe(line)
+      for (const n of line.match(/\d+(?:\.\d+)?|LaMa|ObjectClear|SwinIR|A quiet harbour at dawn/g) ?? []) expect(de, line).toContain(n)
+    }
+    const long = 'a quiet harbour at dawn, '.repeat(24).slice(0, 600)
+    expect(engineText('de', 'Prompt written by the enhancer: ' + long)).toBe('Prompt vom Enhancer geschrieben: ' + long)
+    expect(engineText('de', 'Prompt written by the upsampler: first line\nsecond line')).toBe('Prompt vom Upsampler geschrieben: first line\nsecond line')
+    expect(engineText('de', 'Filled by LaMa (12 % of the picture)')).toBe('Mit LaMa gefüllt (12 % des Bildes)')
     expect(engineText('de', 'This Mac has less memory than the text encoder needs: reading the prompt may use the swap and take longer, the picture itself runs as usual')).toMatch(/^Dieser Mac/)
   })
 })

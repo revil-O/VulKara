@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.11.10 – 2026-12-08
+
+- **Sampler crash fixed (GitHub #5).** Choosing Karras, exponential or beta sigmas for a model whose scheduler already
+  brings another one stopped DPM++ with "Only one of use_beta_sigmas, use_exponential_sigmas, use_karras_sigmas can be
+  used"; the chosen schedule now switches the others off. *Default* keeps the model's own schedule.
+- **vulkara:// links only fill in.** A link from a Hugging Face page fills in Models → Add and nothing more: the
+  repository is checked (with your Hugging Face token) only when you click *Check*, downloaded only when you click
+  *Download*. Other input in the form is replaced only after asking; while an import runs, the link is not taken.
+  Ignored links are written to the log as quoted text, so a crafted link can not add lines of its own.
+- **Video limits also for the web UI and old jobs.** The length (20 s for LTX-2.3, 5 s for the others) and 1080p (LTX-2.3
+  from 24 GB only) were only checked by the Generate page; a job sent through the remote web UI got past them. The app
+  now refuses such a job with a message, also a square 1088 px video and one without a length. Switching from LTX-2.3
+  to another video model shortens the length in the web UI too.
+- **Depth model.** The build with commercially usable models only no longer offers Depth Anything V2 *Base*
+  (non-commercial licence); switching between Small and Base keeps only one of them loaded (about 0.5 GB less).
+- **More notes in your language.** About 15 notes of the engines (picture made smaller, face/person detection, prompt
+  written by the enhancer or upsampler, step caching, tiled decoding, *Keep the picture*, filled by …) are shown in the
+  app's language; for long prompts the label is translated and the prompt kept as written. Engine errors stay English.
+- **No browser pop-ups.** Errors when removing history entries or marking favourites show as a line in the app instead
+  of a browser alert.
+- **Model finder.** Long memory tags (e.g. Spanish *13 GB de RAM · streaming desde el SSD*) wrap inside the card
+  instead of being cut off.
+
 ## 0.11.9 – 2026-12-07
 
 - **FLUX.2 [klein] 4B and Z-Image Turbo as ready-made MLX packages.** Recommended has two new entries,

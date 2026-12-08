@@ -123,5 +123,7 @@ def _build(cls, base_config, overrides, sigmas):
         key = SIGMAS.get(sigmas)
         if key not in params:
             raise ValueError("The sigma schedule %s does not work with this sampler" % sigmas)
+        # the model's own sigma switch would clash with the chosen one
+        cfg.update({k: False for k in SIGMAS.values() if k in params})
         cfg[key] = True
     return cls.from_config(base_config, **cfg)
