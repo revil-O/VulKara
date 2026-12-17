@@ -17,7 +17,7 @@ import { useHandoffStore } from '../stores/handoff'
 import { viewerOverlay } from '../viewer_overlay'
 import { num, t } from '../i18n'
 import { DEFAULT_SETTINGS, DEVELOP_PHOTO, applyTo, type DevelopSettings } from '@shared/develop'
-import { FULL, RATIOS, cropForRatio, dragCrop, exportSummary, handoffFor, isFull, keptExport, leftOver, listKey, nudgeCrop, partsRatio, type Can, type Crop, type DevelopNote, type Ratio } from '../util/develop_ui'
+import { FULL, RATIOS, cropForRatio, dragCrop, exportSummary, handoffFor, isFull, keptExport, leftOver, listFocusable, listKey, listRow, rowAfterRemove, rowLabel, nudgeCrop, partsRatio, type Can, type Crop, type DevelopNote, type Ratio } from '../util/develop_ui'
 
 interface Info {
   raw: boolean
@@ -154,6 +154,7 @@ async function select(i: number): Promise<void> {
 function removePhoto(i: number): void {
   if (i === chosen.value) cropping.value = false
   flushSave()
+  const inList = document.activeElement === document.body || !!document.activeElement?.closest('.list')
   const [gone] = photos.value.splice(i, 1)
   removed.value = { photo: gone, index: i }
   exportError.value = keptExport(exportError.value, photos.value.length)
@@ -172,6 +173,9 @@ function removePhoto(i: number): void {
   if (i < chosen.value) chosen.value--
   else if (i === chosen.value) void select(Math.min(i, photos.value.length - 1))
   sweep([gone.thumbFile])
+  // the focused button is gone: focus must not fall into nothing
+  const next = rowAfterRemove(i, photos.value.length + 1)
+  if (inList && next !== null) void focusPick(next)
 }
 
 async function undoRemove(): Promise<void> {
@@ -459,16 +463,22 @@ async function goOn(page: 'restore' | 'enhance'): Promise<void> {
 
 // ---- keyboard: the list of photos (window listener while the page is shown) and the crop frame
 // the list keys count only when the list itself or nothing in particular has focus (not the preview, slider, summary, badge ...)
-const notListFocus = (el: EventTarget | null): boolean => el !== document.body && !(el as HTMLElement | null)?.classList?.contains('list')
+const notListFocus = (el: EventTarget | null): boolean => !listFocusable(el === document.body, !!(el as HTMLElement | null)?.classList?.contains('pick'))
+
+/** Put the keyboard focus on a row's select button (after the list changed). */
+const focusPick = (i: number): Promise<void> => nextTick(() => document.getElementById(`develop-photo-${i}`)?.focus())
 
 function listKeys(event: KeyboardEvent): void {
   // the remote web UI's viewer overlay lies over the page: its keys are not the list's
   if (cropping.value || event.defaultPrevented || exporting.value || viewerOverlay.value) return
-  const a = listKey(event.key, { meta: event.metaKey, ctrl: event.ctrlKey, alt: event.altKey, repeat: event.repeat }, chosen.value, photos.value.length, notListFocus(event.target))
+  const a = listKey(event.key, { meta: event.metaKey, ctrl: event.ctrlKey, alt: event.altKey, repeat: event.repeat }, listRow((event.target as HTMLElement | null)?.id, chosen.value), photos.value.length, notListFocus(event.target))
   if (!a) return
   event.preventDefault()
-  if (a.select !== undefined) void select(a.select)
-  else if (a.remove !== undefined) removePhoto(a.remove)
+  if (a.select !== undefined) {
+    void select(a.select)
+    // the focus moves with the selection when it was on a row
+    if ((event.target as HTMLElement | null)?.classList?.contains('pick')) void focusPick(a.select)
+  } else if (a.remove !== undefined) removePhoto(a.remove)
   else if (a.toggle !== undefined) photos.value[a.toggle].marked = !photos.value[a.toggle].marked
 }
 
@@ -531,21 +541,19 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else class="work" @dragover.prevent @drop.prevent="drop">
-        <ul
-          class="list card" role="listbox" tabindex="0" :aria-label="t('develop.list')"
-          :aria-activedescendant="`develop-photo-${chosen}`"
-        >
-          <li
-            v-for="(p, i) in photos" :id="`develop-photo-${i}`" :key="p.path" role="option" :aria-selected="i === chosen"
-            :class="{ on: i === chosen }" @click="select(i)"
-          >
-            <input v-model="p.marked" type="checkbox" :aria-label="t('develop.mark')" @click.stop />
-            <img v-if="p.thumb" :src="p.thumb" alt="" />
-            <span v-else class="thumb"><Aperture :size="16" /></span>
-            <span class="file">{{ name(p.path) }}</span>
-            <button class="btn small ghost" :aria-label="t('develop.remove')" :disabled="exporting" @click.stop="removePhoto(i)"><Trash2 :size="12" /></button>
+        <ul class="list card" :aria-label="t('develop.list')">
+          <li v-for="(p, i) in photos" :key="p.path" :class="{ on: i === chosen }">
+            <!-- own label first, then the file name: "Markieren IMG_1" instead of N times the same name -->
+            <input :id="`develop-mark-${i}`" v-model="p.marked" type="checkbox" :aria-label="t('develop.mark')" :aria-labelledby="rowLabel('mark', i)" />
+            <!-- aria-current: the open photo is the current one of the list, the button itself is no toggle -->
+            <button :id="`develop-photo-${i}`" class="pick" :aria-current="i === chosen ? 'true' : undefined" @click="select(i)">
+              <img v-if="p.thumb" :src="p.thumb" alt="" />
+              <span v-else class="thumb"><Aperture :size="16" /></span>
+              <span :id="`develop-file-${i}`" class="file">{{ name(p.path) }}</span>
+            </button>
+            <button :id="`develop-remove-${i}`" class="btn small ghost" :aria-label="t('develop.remove')" :aria-labelledby="rowLabel('remove', i)" :disabled="exporting" @click="removePhoto(i)"><Trash2 :size="12" /></button>
           </li>
-          <li class="more" role="presentation"><button class="btn small" @click="choose"><Plus :size="12" /> {{ t('develop.more') }}</button></li>
+          <li class="more"><button class="btn small" @click="choose"><Plus :size="12" /> {{ t('develop.more') }}</button></li>
         </ul>
 
         <div v-if="current" class="view">
@@ -718,12 +726,31 @@ onBeforeUnmount(() => {
 
 .list li {
   display: grid;
-  grid-template-columns: auto 40px 1fr auto;
+  grid-template-columns: auto 1fr auto;
   gap: 8px;
   align-items: center;
   padding: 4px;
   border-radius: var(--radius-s);
+}
+
+.list .pick {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
+}
+
+.list .pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .list li.on {
@@ -732,7 +759,6 @@ onBeforeUnmount(() => {
 
 .list li.more {
   display: block;
-  cursor: default;
 }
 
 .list img,
@@ -830,8 +856,7 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
-.frame:focus-visible,
-.list:focus-visible {
+.frame:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

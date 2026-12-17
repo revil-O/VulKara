@@ -180,3 +180,42 @@ def test_frame_counts_for_long_clips_and_30_fps():
     """LTX takes 8n + 1 frames: the counts of the measured clips (MEASUREMENTS 7cy)."""
     assert [ltx23.frames_for(s) for s in (5, 10, 20)] == [121, 241, 481]
     assert ltx23.frames_for(5, 30) == 153
+
+
+def test_streamed_forwards_keep_the_adaln_lazy_with_the_eager_block(monkeypatch):
+    """ltx-2-mlx switches the AdaLN dedupe off under block streaming (the compiled block takes no carrier), so the
+    full-size pass needed one 9 × 4096 float32 buffer per token: 15.9 GB for 1080p 20 s, over the M2's 14.3 GB.
+    The engine runs the eager block with the dedupe on instead (same latent bit for bit, MEASUREMENTS 7dp)."""
+    model = types.SimpleNamespace(_ADALN_DEDUPE=True, _ADALN_LAZY=True)
+    seen = []
+
+    class LTXModel:
+        def __call__(self, *a, **kw):
+            seen.append((model._ADALN_DEDUPE, model._ADALN_LAZY))
+            return "out"
+
+    class StreamingLTXModel:  # as the package: both flags off around the inner model
+        def __init__(self):
+            object.__setattr__(self, "_shared_block", "eager")
+            object.__setattr__(self, "_compiled_block", "compiled")
+
+        def __call__(self, *a, **kw):
+            model._ADALN_DEDUPE = model._ADALN_LAZY = False
+            try:
+                return LTXModel()(*a, **kw)
+            finally:
+                model._ADALN_DEDUPE = model._ADALN_LAZY = True
+
+    model.LTXModel = LTXModel
+    streaming = types.SimpleNamespace(StreamingLTXModel=StreamingLTXModel)
+    for name, mod in (("ltx_core_mlx", types.ModuleType("ltx_core_mlx")), ("ltx_core_mlx.loader", types.ModuleType("l")),
+                      ("ltx_core_mlx.loader.block_streaming", streaming), ("ltx_core_mlx.model", types.ModuleType("m")),
+                      ("ltx_core_mlx.model.transformer", types.ModuleType("t")),
+                      ("ltx_core_mlx.model.transformer.model", model)):
+        monkeypatch.setitem(sys.modules, name, mod)
+    ltx23.lazy_adaln()
+    ltx23.lazy_adaln()  # twice: still one patch
+    s = StreamingLTXModel()
+    assert s("x") == "out" and seen == [(True, True)]
+    assert object.__getattribute__(s, "_compiled_block") == "eager"
+    assert (model._ADALN_DEDUPE, model._ADALN_LAZY) == (True, True)

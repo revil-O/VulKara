@@ -639,6 +639,8 @@ export interface ImportInfo {
   streamed?: boolean
   /** the text encoder is larger than the free memory: reading the prompt may use the swap */
   textMaySwap?: boolean
+  /** tight on this Mac: reading a new prompt needs this many GB, above the plan's budget (MEASUREMENTS 7do) */
+  tightGb?: number
   /** how the model would be compressed to fit */
   quant?: string
   inPlace: boolean

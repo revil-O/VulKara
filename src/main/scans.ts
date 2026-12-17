@@ -65,13 +65,16 @@ export function removeStaleRenders(tmp: string, alive: (pid: number) => boolean 
 /** Phone photos (HEIC/HEIF) as JPEG the engine can read (its runtime has no HEIC reader): rendered once by the develop
  *  helper (upright, full size, sRGB) into dir/<n>/<stem>.jpg, so the cut-out photos keep the photo's name. Finding
  *  and cutting share the file while the photo is unchanged; forget (scan removed) and clear (quit) delete them. */
+// the wait for the Develop export ran out: told in its own sentence, not as an English reason in brackets
+const BUSY = new Error('Develop is still exporting')
+
 export class HeicRenders {
   private made = new Map<string, { mtime: number; folder: string; out: Promise<string> }>()
   private n = 0
 
   /** idle: resolves when the helper is free (no develop export running); a render started meanwhile would run into
-   *  the helper's time limit and end it with the export's job. */
-  constructor(private dir: string, private render: (path: string, out: string) => Promise<unknown>, private idle: () => Promise<void> = () => Promise.resolve()) {}
+   *  the helper's time limit and end it with the export's job. Waiting longer than idleLimitMs fails like a failed render. */
+  constructor(private dir: string, private render: (path: string, out: string) => Promise<unknown>, private idle: () => Promise<void> = () => Promise.resolve(), private idleLimitMs = 10 * 60_000) {}
 
   readable(path: string): Promise<string> {
     if (!/\.hei[cf]$/i.test(path)) return Promise.resolve(path)
@@ -85,14 +88,22 @@ export class HeicRenders {
     const name = basename(path)
     const entry = {
       mtime, folder,
-      out: this.idle().then(() => this.render(path, out)).then(() => out, (e: unknown) => {
-        throw new Error(t('main.scans.heicFailed', { name, reason: (e as Error)?.message ?? String(e) }))
+      out: this.waitIdle().then(() => this.render(path, out)).then(() => out, (e: unknown) => {
+        throw new Error(e === BUSY
+          ? t('main.scans.heicBusy', { name })
+          : t('main.scans.heicFailed', { name, reason: (e as Error)?.message ?? String(e) }))
       }),
     }
     this.made.set(path, entry)
     // a failed render is not kept: the next try renders again
     entry.out.catch(() => { if (this.made.get(path) === entry) this.forget(path) })
     return entry.out
+  }
+
+  private waitIdle(): Promise<void> {
+    let timer: NodeJS.Timeout
+    const limit = new Promise<never>((_, no) => { timer = setTimeout(() => no(BUSY), this.idleLimitMs) })
+    return Promise.race([this.idle(), limit]).finally(() => clearTimeout(timer))
   }
 
   /** The scan was removed: its rendered file goes (the folder is ours alone). */

@@ -181,6 +181,15 @@ describe('HeicRenders when the helper is busy or fails', () => {
     expect(await done).toMatch(/IMG_7\.jpg$/)
     expect(render).toHaveBeenCalledTimes(1)
   })
+
+  it('gives up waiting for an export that never ends: the failure text, nothing rendered, nothing kept', async () => {
+    const { dir, photo: p } = photo()
+    const render = vi.fn(async () => {})
+    const r = new HeicRenders(join(dir, 'renders'), render, () => new Promise<void>(() => {}), 30)
+    await expect(r.readable(p)).rejects.toThrow(/^IMG_7\.HEIC: The HEIC photo could not be prepared, Develop is still exporting\. Try again when it is done\.$/)
+    expect(render).not.toHaveBeenCalled()
+    await expect(r.readable(p)).rejects.toThrow() // not kept: the next try waits again
+  })
 })
 
 describe('removeStaleRenders', () => {

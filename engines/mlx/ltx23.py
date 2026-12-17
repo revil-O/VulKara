@@ -52,6 +52,37 @@ def _import_ltx():
     return DistilledPipeline
 
 
+def lazy_adaln():
+    """Streamed forwards keep ltx-2-mlx's AdaLN dedupe and lazy gather, with the eager block.
+
+    The package switches both off under block streaming because its compiled block takes no carrier; the full-size
+    pass then held 9 × 4096 float32 values per token in ONE Metal buffer (1080p 20 s: 15.9 GB, the M2 24 GB allows
+    14.3 GB). Eager block + dedupe gives the same latent bit for bit in the same time (MEASUREMENTS 7dp)."""
+    import importlib
+    bs = importlib.import_module("ltx_core_mlx.loader.block_streaming")
+    mm = importlib.import_module("ltx_core_mlx.model.transformer.model")
+    if getattr(bs.StreamingLTXModel, "_vk_lazy_adaln", False):
+        return
+    stream_call, model_call = bs.StreamingLTXModel.__call__, mm.LTXModel.__call__
+
+    def streamed(self, *args, **kwargs):
+        # shortcut: set once per call; ltx-2-mlx compiles the block again in set_compute_dtype (LTX2_COMPUTE_DTYPE,
+        # its overflow fallback) and _sync_lora_adapters (unfused LoRAs), both unused here: check at the next pin update
+        object.__setattr__(self, "_compiled_block", object.__getattribute__(self, "_shared_block"))
+        return stream_call(self, *args, **kwargs)
+
+    def forward(self, *args, **kwargs):
+        prev = mm._ADALN_DEDUPE, mm._ADALN_LAZY  # StreamingLTXModel set both off just before
+        mm._ADALN_DEDUPE = mm._ADALN_LAZY = True
+        try:
+            return model_call(self, *args, **kwargs)
+        finally:
+            mm._ADALN_DEDUPE, mm._ADALN_LAZY = prev
+
+    bs.StreamingLTXModel.__call__, mm.LTXModel.__call__ = streamed, forward
+    bs.StreamingLTXModel._vk_lazy_adaln = True
+
+
 class _Steps:
     """Stands in for tqdm in ltx-2-mlx's denoising loop: reports every step and stops between them."""
 
@@ -179,6 +210,7 @@ def run(job, model_dir, gemma_dir, images_dir, stop=None, state=None, progress=N
     progress = progress or (lambda p: None)
     log = log or (lambda s: None)
     DistilledPipeline = _import_ltx()
+    lazy_adaln()
     import ltx_pipelines_mlx.utils.media_io as media_io
     import ltx_pipelines_mlx.utils.samplers as samplers
     # the start picture's compression without the ffmpeg program (media_io's preprocess looks them up there)

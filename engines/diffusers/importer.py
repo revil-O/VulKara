@@ -21,6 +21,7 @@ import shutil
 import sys
 import threading
 import time
+from inspect import signature
 from pathlib import Path
 
 os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")  # progress is reported by _ProgressWatcher
@@ -791,7 +792,9 @@ def make_plan(info, quant="auto", ram_gb=None):
     # a whole checkpoint file loads in one piece (engine.py): no 4 bit text encoder, no stages
     planner = memory.plan if info.get("layout") == "single_full" else memory.fitting_plan
     plan = planner(info["components"], info["denoiser"], spec["family"], ram,
-                   quant=quant, denoiser_fixed_gb=info.get("denoiser_fixed_gb"))
+                   quant=quant, denoiser_fixed_gb=info.get("denoiser_fixed_gb"),
+                   # measured on the Diffusers repo only, a file of fixed size (GGUF) is not (recheck.py skips it too)
+                   encode_load_gb=0.0 if info.get("denoiser_fixed_gb") else spec.get("encode_load_gb", 0.0))
     if (plan["fits"] and not memory.stream_first(spec, plan, info["denoiser"], quant)) or not _streamable(info):
         return plan
     # too large for the memory (or better streamed than shrunk): the engine then streams the denoiser block by block from the SSD, in 16 bit (a GGUF
@@ -1669,7 +1672,10 @@ def _comfy_base_files(info, target, token, report=None):
         else:
             stage = "Downloading %s" % os.path.basename(repo_file)
             (report or progress)(stage, -1)
-            bar = _report_bar(report, stage) if report else None
+            # shortcut: huggingface_hub 0.36 (Intel) takes no tqdm_class, so there a stop ends only after the file;
+            # drop the check with the Intel build's move to hub 1.x
+            takes_bar = "tqdm_class" in signature(hf_hub_download).parameters
+            bar = _report_bar(report, stage) if report and takes_bar else None
             try:
                 # the bar reports; the watcher only watches (a stop raised in its thread would end only that thread)
                 local = _watched(lambda: hf_hub_download(repo, repo_file, local_dir=str(target / "base"), token=token,

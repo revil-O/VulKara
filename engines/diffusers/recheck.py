@@ -6,7 +6,7 @@ Qwen-Image …), a missing sub-base (FLUX.2 [klein] 4B / 9B), a Chroma checkpoin
 as not runnable before Chroma was supported (it becomes a Chroma model; its base takes FLUX.1's T5 and VAE over), a
 Ming-Image file imported as Z-Image (it becomes a Ming-Image model; the app moves its Z-Image base to the trash), the
 label of a LoRA whose family became runnable (Z-Image) that still says no model can use it, a maker's advice kept as
-the negative prompt (Juggernaut XL).
+the negative prompt (Juggernaut XL), a plan without the measured encoding peak (Qwen-Image 2.1: tight on 16 GB).
 
     python main.py recheck_loras            prints what would change (one JSON line each)
     python main.py recheck_loras --apply    changes it; each changed manifest is kept as <manifest>.bak
@@ -215,7 +215,25 @@ def model_changes(folder, m, ram_gb=None):
             out["inpaint"] = (False, True)
         if registry.ARCHS[arch].get("user_loras") is False and m.get("user_loras") is not False:
             out["user_loras"] = (m.get("user_loras"), False)
+        out.update(_encode_peak_plan(m))
     return out
+
+
+def _encode_peak_plan(m):
+    """A model planned before its measured encoding peak was reported (Qwen-Image 2.1, MEASUREMENTS 7do): the plan made
+    again for the Mac it was made for, so the app can say it is tight there; the choice of the plan stays the same."""
+    plan = m.get("plan") or {}
+    spec = registry.ARCHS[m["arch"]]
+    if not spec.get("encode_load_gb") or "encode_peak_gb" in plan or not plan.get("staged_text_encoder") \
+            or plan.get("streamed") or m.get("file_format") == "gguf" or not isinstance(plan.get("ram_gb"), (int, float)):
+        return {}
+    import importer
+    new = importer.make_plan({"arch": m["arch"], "components": m.get("components") or spec["fallback_params"],
+                              "denoiser": m.get("denoiser") or spec["denoiser"], "layout": m.get("layout")},
+                             m.get("quant_request") or "auto", plan["ram_gb"])
+    if "encode_peak_gb" not in new or new.get("quant") != plan.get("quant"):
+        return {}  # only the reported fields are added; a plan that would now choose differently is left as it was
+    return {"plan": (plan, {**plan, "encode_peak_gb": new["encode_peak_gb"], "tight": new["tight"]})}
 
 
 def _original_file_variant(folder):

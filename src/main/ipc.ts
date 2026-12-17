@@ -12,7 +12,7 @@ import { describeMac, macModel } from './mac_model'
 import { dataDir, enginesDir, isInside } from './paths'
 import { isMedia } from './protocols'
 import { REMOTE_CHANNELS, REMOTE_EVENTS } from './remote_channels'
-import { adoptFolder, listAssets, removeAsset, setDisplayName, titleOfFolder } from './assets'
+import { adoptFolder, incompleteRefusal, listAssets, removeAsset, setDisplayName, titleOfFolder } from './assets'
 import { foreignRefusalOf, reimportRequest } from './foreign_mac'
 import { anyEngineInstalled, dispatch, readManifest, forgetMlxRefusals, guard, stopEngines, stopJob, unloadEngines } from './engines'
 import { History } from './history'
@@ -729,6 +729,9 @@ export function registerIpc(): void {
     // a model copied from another Mac: what its import decided there does not hold here (foreign_mac.ts)
     const foreign = foreignRefusalOf(job.modelDir)
     if (foreign) throw new Error(foreign)
+    // a folder without weights (an import that stopped): a sentence instead of the engine's traceback
+    const empty = manifest && incompleteRefusal(manifest as Record<string, unknown>, job.modelDir)
+    if (empty) throw new Error(empty)
     fileAccess.check(job.inputImage)
     // a labelled result used as an input again: its picture without the label (unlabelled.ts)
     const clean = job.inputImage ? unlabelledOf(job.inputImage) : undefined
@@ -827,6 +830,7 @@ export function registerIpc(): void {
     if (!model) throw new Error(t('main.assets.bakeChooseModel'))
     const foreign = foreignRefusalOf(model.folder)
     if (foreign) throw new Error(foreign)
+    if (model.meta.incomplete) throw new Error(t('main.assets.weightsMissing', { name: model.title }))
     const chosen = (Array.isArray(loras) ? loras : []).map((l) => ({ asset: all.find((a) => a.type === 'lora' && a.id === String(l?.id)), scale: Number(l?.scale) }))
       .filter((l) => l.asset && Number.isFinite(l.scale) && l.scale !== 0)
     if (!chosen.length) throw new Error(t('main.assets.bakeChooseLora'))
@@ -844,8 +848,9 @@ export function registerIpc(): void {
     await removeAsset(String(id), (path) => shell.trashItem(path))
     send('assets:change')
   })
-  // a model imported on another Mac and copied here (foreign_mac.ts): checked first (a dry run), then its folder goes
-  // to the Trash and it is imported again from its source under the same name (removed first: the names would collide)
+  // a model imported on another Mac and copied here (foreign_mac.ts), or one without weights (assets.ts): checked first
+  // (a dry run), then its folder goes to the Trash and it is imported again from its source under the same name (removed
+  // first: the names would collide)
   const reimporting = new Set<string>()
   handle('assets:reimport', async (id: string) => {
     holdForUpdate()
@@ -853,7 +858,7 @@ export function registerIpc(): void {
     if (installing.size) throw new Error(t('main.assets.importInstalling'))
     const model = listAssets().find((a) => a.type === 'model' && a.id === String(id))
     if (!model) throw new Error(t('main.assets.notInstalled'))
-    if (!model.meta.foreignMac) throw new Error(t('main.assets.importedHere', { title: model.title }))
+    if (!model.meta.foreignMac && !model.meta.incomplete) throw new Error(t('main.assets.importedHere', { title: model.title }))
     if (reimporting.has(model.id) || imports.list().some((j) => ['waiting', 'running'].includes(j.state) && [model.name, basename(model.folder)].includes(j.request.name ?? '')))
       throw new Error(t('main.assets.importingAlready', { title: model.title }))
     let manifest: Record<string, unknown>
@@ -882,8 +887,8 @@ export function registerIpc(): void {
       stopEngines()  // an engine may hold files of the model open
       await removeAsset(model.id, (path) => shell.trashItem(path))
       send('assets:change')
-      log(`[import] ${model.title} was imported on another Mac: moved to the Trash, imported again from its source (${req.source})`)
-      return imports.add(req, t('main.assets.importedAgain', { title: model.title }))
+      log(`[import] ${model.title} ${model.meta.incomplete ? 'had no weights' : 'was imported on another Mac'}: moved to the Trash, imported again from its source (${req.source})`)
+      return imports.add(req, () => t('main.assets.importedAgain', { title: model.title }))
     } finally {
       reimporting.delete(model.id)
     }

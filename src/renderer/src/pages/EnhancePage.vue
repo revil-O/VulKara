@@ -22,7 +22,7 @@ import { useHandoffStore } from '../stores/handoff'
 import { useImportsStore } from '../stores/imports'
 import { useQueueStore } from '../stores/queue'
 import { cleanError } from '../stores/runtimes'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
 import type { PhotoTool, QueuedJob, RecommendedTool, Selected } from '@shared/api'
 import { nextRequest, type Click } from '../util/mask_ops'
 import { alphaToMask, edgeChoices, geometryFields, type Edges } from '../util/enhance_geometry'
@@ -88,6 +88,8 @@ async function refresh(): Promise<void> {
 onMounted(() => void imports.start())
 onActivated(refresh)
 watch(() => route.query.t, () => { if (route.path === '/enhance') void refresh() })
+// the tools' names come translated from the main process: ask again in the new language
+watch(locale, () => void load())
 // a tool that finished downloading shows up
 watch(() => imports.jobs.map((j) => j.state).join(), () => void load())
 // a new picture forgets the old one's size; another tool keeps it (the picture is still loaded, no new size comes)

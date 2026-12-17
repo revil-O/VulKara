@@ -112,13 +112,13 @@ CONTROLNET_ACTIVATIONS = 0.5
 
 
 def peak_at(plan, width, height, extra_gb=0.0, resident_gb=0.0):
-    """A plan's peak for a picture size; a staged plan's encoding peak does not change with the size. extra_gb: what
-    the job adds while denoising (further pictures an edit takes along); resident_gb: what stays loaded through the
-    whole job, the encoding included (a ControlNet)."""
+    """A plan's peak for a picture size; a staged plan's encoding peak (encode_peak_gb where the plan reports it as
+    measured) does not change with the size. extra_gb: what the job adds while denoising (further pictures an edit
+    takes along); resident_gb: what stays loaded through the whole job, the encoding included (a ControlNet)."""
     act, at = activations_at(plan, width, height)
     denoise = plan["denoise_peak_gb"] - act + at + extra_gb + resident_gb
-    encoding = plan["est_peak_gb"] + resident_gb if plan["est_peak_gb"] > plan["denoise_peak_gb"] else 0
-    return max(encoding, denoise)
+    encoding = plan.get("encode_peak_gb") or (plan["est_peak_gb"] if plan["est_peak_gb"] > plan["denoise_peak_gb"] else 0)
+    return max(encoding + resident_gb if encoding else 0, denoise)
 
 
 def free_gb(held_gb=0.0):
@@ -214,7 +214,7 @@ def _gb(params_b, quant):
 
 def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=None, allow_staging=True,
          activations_gb=None, text_quant_opts=None, staging_frees_denoiser=False,
-         full_precision_margin_gb=FULL_PRECISION_MARGIN_GB, denoiser_q4=False, encode_extra_gb=0.0):
+         full_precision_margin_gb=FULL_PRECISION_MARGIN_GB, denoiser_q4=False, encode_extra_gb=0.0, encode_load_gb=0.0):
     """
     components:  {component_name: params_in_billion}
     denoiser:    name of the denoiser component ("unet" / "transformer")
@@ -229,6 +229,8 @@ def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=N
                      streamed denoiser, whose blocks are read from the SSD anyway)
     denoiser_q4:     "auto" may also take a 4 bit denoiser (fitting_plan's last step before SSD streaming)
     encode_extra_gb: what a model measurably takes above its plan while a new prompt is encoded in stages
+    encode_load_gb:  the same, but only reported (encode_peak_gb, tight), not chosen by: counting it would force a
+                     4 bit text encoder (Qwen-Image 2.1 on 16 and 24 GB, decision 2026-12-06)
 
     Returns a dict with quant per component, staged flag, peak estimate, fit and min RAM.
     """
@@ -266,15 +268,15 @@ def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=N
         te_gb = 0 if staged else small_te_gb + sum(_gb(components[n], tq) for n in big_te)
         return te_gb + den_gb + other_gb + extra
 
-    def evaluate(dq, tq, staged):
-        den_gb = denoiser_gb(dq)
+    def encoding_peak(dq, tq):
         te_gb = small_te_gb + sum(_gb(components[n], tq) for n in big_te)
+        # freeing the denoiser leaves a second one (Ideogram 4's unconditional transformer) loaded
+        held = seconds_gb(dq) if staging_frees_denoiser else denoiser_gb(dq)
+        return te_gb + held + other_gb + RUNTIME_OVERHEAD_GB + encode_extra_gb
+
+    def evaluate(dq, tq, staged):
         if staged:
-            # freeing the denoiser leaves a second one (Ideogram 4's unconditional transformer) loaded
-            encoding = te_gb + seconds_gb(dq) + other_gb + RUNTIME_OVERHEAD_GB if staging_frees_denoiser else \
-                te_gb + den_gb + other_gb + RUNTIME_OVERHEAD_GB
-            encoding += encode_extra_gb
-            return max(encoding, denoise_peak(dq, tq, staged))
+            return max(encoding_peak(dq, tq), denoise_peak(dq, tq, staged))
         return denoise_peak(dq, tq, staged)
 
     candidates = []
@@ -310,13 +312,19 @@ def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=N
         quant_map[n] = dq
     for n in big_te:
         quant_map[n] = tq
+    staged = staged and bool(big_te or small_te_gb)
+    reported = {}
+    if encode_load_gb and staged:
+        # the encoding phase as measured: above the budget the model is tight on this Mac (the UI says so)
+        encoding = encoding_peak(dq, tq) + encode_load_gb
+        reported = {"encode_peak_gb": round(encoding, 1), "tight": encoding > budget}
     return {
         "fits": fits,
         "quant": quant_map,
-        "staged_text_encoder": staged and bool(big_te or small_te_gb),
+        "staged_text_encoder": staged,
         "est_peak_gb": round(peak, 1),
         # while denoising (what an extra model such as a ControlNet adds to)
-        "denoise_peak_gb": round(denoise_peak(dq, tq, staged and bool(big_te or small_te_gb)), 1),
+        "denoise_peak_gb": round(denoise_peak(dq, tq, staged), 1),
         # text encoders as planned (resident unless staged)
         "text_gb": round(small_te_gb + sum(_gb(components[n], tq) for n in big_te), 1),
         "activations_gb": act,
@@ -324,6 +332,7 @@ def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=N
         "budget_gb": round(budget, 1),
         "min_ram_gb": min_ram_gb,
         "ram_gb": round(ram_gb, 1),
+        **reported,
     }
 
 
@@ -340,18 +349,18 @@ def stream_first(spec, plan, denoiser, quant="auto"):
 
 
 def fitting_plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=None, activations_gb=None,
-                 encode_extra_gb=0.0):
+                 encode_extra_gb=0.0, encode_load_gb=0.0):
     """The plan without SSD streaming: plan(), and where that does not fit, a big text encoder may go to 4 bit, then
     the denoiser may make room while a new prompt is encoded ("releases_denoiser": it is loaded again afterwards, a
     prompt from the prompt cache needs neither). Streaming the denoiser is the engine's last resort."""
     p = plan(components, denoiser, family, ram_gb, quant=quant, denoiser_fixed_gb=denoiser_fixed_gb,
-             activations_gb=activations_gb, encode_extra_gb=encode_extra_gb)
+             activations_gb=activations_gb, encode_extra_gb=encode_extra_gb, encode_load_gb=encode_load_gb)
     if p["fits"]:
         return p
     for frees in (False, True):
         q = plan(components, denoiser, family, ram_gb, quant=quant, denoiser_fixed_gb=denoiser_fixed_gb,
                  activations_gb=activations_gb, text_quant_opts=QUANT_ORDER, staging_frees_denoiser=frees,
-                 encode_extra_gb=encode_extra_gb)
+                 encode_extra_gb=encode_extra_gb, encode_load_gb=encode_load_gb)
         if q["fits"]:
             q["releases_denoiser"] = frees and q["staged_text_encoder"]
             return q
@@ -363,7 +372,7 @@ def fitting_plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fi
         for te_opts, frees in ((None, False), (None, True), (QUANT_ORDER, False), (QUANT_ORDER, True)):
             q = plan(components, denoiser, family, ram_gb, quant=quant, activations_gb=activations_gb,
                      text_quant_opts=te_opts, staging_frees_denoiser=frees, denoiser_q4=True,
-                     encode_extra_gb=encode_extra_gb)
+                     encode_extra_gb=encode_extra_gb, encode_load_gb=encode_load_gb)
             if q["fits"]:
                 q["releases_denoiser"] = frees and q["staged_text_encoder"]
                 return q

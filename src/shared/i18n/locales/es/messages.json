@@ -1221,6 +1221,10 @@
    "foreignWhyRam": "Importado en otro Mac ({gb} GB) y copiado aquí. Una importación se decide para el Mac en el que se hace (plan de memoria, FP8 guardado como GGUF, copias comprimidas), así que esta copia no funciona aquí.",
    "foreignWhy": "Importado en otro Mac y copiado aquí. Una importación se decide para el Mac en el que se hace (plan de memoria, FP8 guardado como GGUF, copias comprimidas), así que esta copia no funciona aquí.",
    "foreignReimport": "“Importar de nuevo” lo traslada a la Papelera y lo importa desde su origen, con el mismo nombre.",
+   "incomplete": "Incompleto – importar de nuevo o eliminar",
+   "incompleteRemove": "Incompleto – elimínalo e impórtalo de nuevo",
+   "incompleteWhy": "Su carpeta no tiene archivos de pesos (una importación interrumpida o archivos borrados), así que no puede ejecutarse.",
+   "incompleteNoSource": "Su origen ya no está: elimínalo y vuelve a importar el modelo (Añadir).",
    "foreignNoFileHint": "Su archivo original no está: elimínalo e importa el modelo desde su archivo (Añadir) para usarlo en este Mac.",
    "choosingWhere": "Eligiendo destino",
    "savedAs": "Guardado como {file}"
@@ -1242,6 +1246,8 @@
    "streamedTag": "{gb} GB de RAM · streaming desde el SSD",
    "streamedHint": "Demasiado grande para la memoria de este Mac: funciona mediante streaming desde el SSD, más lento, con calidad completa.",
    "textSwapHint": "En este Mac el codificador de texto es más grande que la memoria libre: leer el prompt puede usar el swap y tardar más. La imagen en sí se genera como de costumbre.",
+   "tightTag": "Memoria justa",
+   "tightHint": "Justo en este Mac: leer un prompt nuevo necesita unos {gb} GB, algo más de lo que el plan de memoria deja libre. macOS pasa otros programas al swap durante ese medio minuto; la imagen en sí se genera como de costumbre, y un prompt ya usado no se vuelve a leer. En el primer inicio el modelo se convierte una vez a 8 bits (unos 4 minutos en un Mac mini de 16 GB), lo que también usa el swap.",
    "ramTag": "Mac desde {gb} GB de RAM",
    "downloadTag": "{gb} GB de descarga",
    "tooLittleMemory": "Necesita más memoria de la que tiene este Mac.",
@@ -2298,7 +2304,8 @@
    "reimportStarted": "Mientras tanto se inició algo: vuelve a importarlo cuando la cola esté vacía.",
    "importedAgain": "{title} (importado de nuevo)",
    "importedElsewhereRam": "{name} se importó en otro Mac ({ram} GB) y se copió aquí: vuelve a importarlo en este Mac desde su archivo o elimínalo (Modelos).",
-   "importedElsewhere": "{name} se importó en otro Mac y se copió aquí: vuelve a importarlo en este Mac desde su archivo o elimínalo (Modelos)."
+   "importedElsewhere": "{name} se importó en otro Mac y se copió aquí: vuelve a importarlo en este Mac desde su archivo o elimínalo (Modelos).",
+   "weightsMissing": "{name}: faltan sus archivos de pesos (¿se interrumpió la importación?). Vuelve a importarlo o elimínalo (Modelos)."
   },
   "imports": {
    "sayWhat": "Indica qué importar.",
@@ -2311,7 +2318,24 @@
    "noSuchFile": "El repositorio no tiene ese archivo.",
    "hfUnreachable": "No se pudo conectar con Hugging Face. Comprueba la conexión a internet.",
    "serverUnreachable": "No se pudo conectar con el servidor. Comprueba la conexión a internet.",
-   "notEnoughSpace": "Solo hay {free} GB libres en el disco de modelos. Los modelos y LoRAs se instalan con al menos 50 GB libres: libera espacio o elige otra carpeta de modelos en Ajustes."
+   "notEnoughSpace": "Solo hay {free} GB libres en el disco de modelos. Los modelos y LoRAs se instalan con al menos 50 GB libres: libera espacio o elige otra carpeta de modelos en Ajustes.",
+   "civitaiOnlyFormats": "La versión {version} no se puede usar: solo tiene archivos {types} (formatos de ComfyUI / NVIDIA que el Mac no puede calcular).",
+   "civitaiNoFile": "La versión {version} no se puede usar: no tiene archivo de modelo en .safetensors ni .gguf (solo {types}; los formatos pickle no se cargan por seguridad).",
+   "civitaiNoVersion": "Ninguna versión de este modelo puede ejecutarse en este Mac: {list}",
+   "civitaiLeftOut": "Versiones más recientes omitidas: {list}",
+   "civitaiNoVersions": "Este modelo no tiene versiones descargables.",
+   "civitaiNotFound": "No se encontró el modelo en Civitai.",
+   "civitaiRefused": "Civitai rechazó la solicitud (HTTP {code}). Guarda una clave API de Civitai en los ajustes.",
+   "civitaiNotLink": "Esto no es un enlace de civitai.com: {ref}",
+   "civitaiNoId": "No se encontró ningún id de modelo en {ref}",
+   "civitaiBadHost": "Esta no es una dirección de Civitai: {host}",
+   "civitaiRedirect": "Civitai redirigió la descarga a una dirección insegura, por eso se detuvo.",
+   "civitaiChecksum": "La suma de verificación no coincide: la descarga está dañada.",
+   "civitaiNeedsKey": "Civitai necesita una clave API para esta descarga. Guárdala en los ajustes.",
+   "civitaiDownload": "La descarga de Civitai falló: {detail}",
+   "civitaiVerOnly": "solo archivos {types} – formatos que el Mac no puede calcular",
+   "civitaiVerNoFile": "sin archivo .safetensors ni .gguf – solo {types}",
+   "civitaiVerType": "tipo de modelo no compatible"
   },
   "helpers": {
    "installing": "Se está instalando un runtime: descarga los modelos auxiliares cuando termine.",
@@ -2404,6 +2428,7 @@
    "needsDiffusers": "Las fotos de un escaneo se detectan con el runtime Diffusers: instálalo en Ajustes → Runtimes",
    "restored": "restaurada",
    "badFrames": "Un marco de este escaneo no es un rectángulo que VulKara pueda recortar; dibújalo de nuevo",
+   "heicBusy": "{name}: No se pudo preparar la foto HEIC, Revelar sigue exportando. Inténtalo de nuevo cuando termine.",
    "heicFailed": "{name}: No se pudo preparar la foto HEIC ({reason}). Inténtalo de nuevo cuando Revelar ya no esté exportando."
   }
  },

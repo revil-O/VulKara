@@ -15,14 +15,15 @@ import { processEnv } from './env'
  */
 /** starts at which the check gives up on a move to the trash that keeps failing (a read-only drive) or a model file that stays unreadable */
 export const RECHECK_TRIES = 3
-export const RECHECK_FLAG = 'loras-rechecked-8'  // 4: sub-bases out of model.json "variant"; 5: FLUX.2 [klein] inpaints; 6: advice as negative prompt; 7: whole models filed as LoRAs; 8: Ming-Image files imported as Z-Image
+export const RECHECK_FLAG = 'loras-rechecked-9'  // 4: sub-bases out of model.json "variant"; 5: FLUX.2 [klein] inpaints; 6: advice as negative prompt; 7: whole models filed as LoRAs; 8: Ming-Image files imported as Z-Image; 9: Qwen-Image 2.1 plans get the measured encoding peak (tight)
 
 /**
  * Once: the installed LoRAs and models are checked again with the current detection (engines/diffusers/recheck.py,
  * run with the Diffusers runtime): a LoRA filed under the wrong family or without its sub-base (FLUX.2 [klein]
  * 4B / 9B), a Chroma checkpoint filed as FLUX.1 (it becomes a Chroma model, its base takes FLUX.1's T5 and VAE over),
  * a whole model filed as a LoRA (GhostMix v2: its folder goes to the trash, the model can be imported again), a
- * Ming-Image file imported as Z-Image (it becomes a Ming-Image model; its Z-Image base folder goes to the trash).
+ * Ming-Image file imported as Z-Image (it becomes a Ming-Image model; its Z-Image base folder goes to the trash), a
+ * Qwen-Image 2.1 plan without the measured encoding peak (it gets it, and the tight flag where that is over the budget).
  * Each changed manifest is kept as .bak. A model file that could not be read is left alone and checked again at the
  * next start (RECHECK_TRIES at most). Without the runtime it
  * waits for a later start, as it does for a models or LoRA folder on a drive that is not connected (exit 3); the flag

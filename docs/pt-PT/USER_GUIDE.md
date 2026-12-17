@@ -741,6 +741,8 @@ lista (nunca do disco; **Desfazer** no aviso devolve-a ao seu lugar, com a marca
 predefinição, as setas ficam com o campo. Uma moldura de recorte em que clicou move-se com as setas 1 % da fotografia
 (com **⌥** 0,2 %); com **⇧** as setas alteram o seu tamanho, também com uma proporção fixa.
 
+**A lista de fotografias.** Cada linha tem três controlos lado a lado, todos com o nome do ficheiro: a própria fotografia (abre-a), uma caixa para a marcar e um botão para a tirar da lista; a lista não é um listbox, por isso o VoiceOver e outros leitores de ecrã chegam a cada controlo com **Tab** e leem o nome. As teclas acima funcionam como antes.
+
 - **Auto** deixa o macOS sugerir valores; passam a valores normais dos controlos, que pode alterar. **Repor** volta aos
   valores da câmara, incluindo recorte e rotação.
 - **Luz**: *Exposição*, *Contraste*, *Altas luzes*, *Sombras* e *Recuperar altas luzes* (precisa do macOS 26 ou mais
@@ -1009,6 +1011,10 @@ Sem o ficheiro original (um ficheiro que não está neste Mac, um modelo incorpo
 importe o modelo a partir do ficheiro em **Adicionar**. Cada importação regista em `model.json` o Mac em que foi feita
 (`imported_on`: um ID derivado do Mac, não o número de série nem o UUID, e a respetiva memória); as importações mais
 antigas são identificadas pela memória para a qual o plano foi feito.
+
+**Modelos incompletos.** Um modelo cuja pasta não tem ficheiros de pesos (uma importação cancelada ou ficheiros apagados) leva no cartão *Incompleto – importar de novo ou remover* com um **!** que dá o motivo; uma tarefa, um embutir ou um treino com ele é recusado com uma frase clara em vez de um erro do motor. **Importar de novo** e **Remover** funcionam como descrito acima; sem origem conhecida só há **Remover**. Um modelo cujos ficheiros estão num disco não ligado não é marcado.
+
+**Memória no limite.** O Qwen-Image 2.1 (Diffusers) num Mac de 16 GB leva a etiqueta *Memória no limite*: o plano de memória inclui o pico ao ler um prompt novo (medido cerca de 12,3 GB, [Medições](../MEASUREMENTS.md) 7do), um pouco mais do que o plano deixa livre. O **!** explica, incluindo a conversão única para 8 bits no primeiro arranque, que usa o swap. Com 24 GB a etiqueta é calculada, não medida. Os modelos importados antes recebem-na pela verificação única da biblioteca no primeiro arranque desta versão.
 
 ### Famílias de modelos
 

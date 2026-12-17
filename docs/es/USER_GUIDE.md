@@ -755,6 +755,8 @@ eligen la foto anterior o siguiente (**Inicio** y **Fin** la primera y la últim
 preajuste, las flechas se quedan en el campo. Un marco de recorte en el que has hecho clic se mueve con las flechas un
 1 % de la foto (con **⌥** un 0,2 %); con **⇧** las flechas cambian su tamaño, también con una proporción fija.
 
+**La lista de fotos.** Cada fila tiene tres controles juntos, todos con el nombre del archivo: la foto misma (la abre), una casilla para marcarla y un botón para quitarla de la lista; la lista no es un listbox, así que VoiceOver y otros lectores de pantalla llegan a cada control con **Tab** y leen su nombre. Las teclas de arriba funcionan como antes.
+
 - **Auto** deja que macOS sugiera valores; se convierten en valores normales de los controles que puedes cambiar.
   **Restablecer** vuelve a los valores de la cámara, incluidos el recorte y el giro.
 - **Luz**: *Exposición*, *Contraste*, *Luces*, *Sombras* y *Recuperar luces* (necesita macOS 26 o posterior y una cámara
@@ -1024,6 +1026,10 @@ Sin su archivo original (un archivo que no está en este Mac, un modelo integrad
 importa el modelo desde su archivo en **Añadir**. Cada importación anota en `model.json` el Mac en el que se hizo
 (`imported_on`: un id derivado del Mac, no su número de serie ni su UUID, y su memoria); las importaciones más antiguas
 se identifican por la memoria para la que se hizo su plan.
+
+**Modelos incompletos.** Un modelo cuya carpeta no tiene archivos de pesos (una importación cancelada o archivos borrados) lleva en su tarjeta *Incompleto – importar de nuevo o eliminar* con un **!** que indica el motivo; un trabajo, un horneado o un entrenamiento con él se rechaza con una frase clara en lugar de un error del motor. **Importar de nuevo** y **Eliminar** funcionan como se describe arriba; sin un origen conocido solo hay **Eliminar**. Un modelo cuyos archivos están en una unidad no conectada no se marca.
+
+**Memoria justa.** Qwen-Image 2.1 (Diffusers) lleva en un Mac de 16 GB la etiqueta *Memoria justa*: su plan de memoria incluye el pico al leer un prompt nuevo (medido unos 12,3 GB, [Mediciones](../MEASUREMENTS.md) 7do), algo más de lo que el plan deja libre. El **!** lo explica, también la conversión única a 8 bits en el primer inicio, que usa el swap. Con 24 GB la etiqueta es calculada, no medida. Los modelos importados antes la reciben con la comprobación única de la biblioteca en el primer inicio de esta versión.
 
 ### Familias de modelos
 

@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 Oliver Schmidt
+import os
+
 import importer
 
 INDEX = {"text_encoder": ["transformers", "CLIPTextModel"], "text_encoder_3": ["transformers", "T5EncoderModel"],
@@ -400,6 +402,9 @@ def test_a_stopped_base_file_download_leaves_no_partial_file_and_raises_the_stop
     """Download-Restpunkte (0.11.6): stopping a ComfyUI base-file download (Ming's text encoder) raises the engine's
     stop exception itself (no traceback: comfy/main.py catches StopRequested) and leaves no .incomplete in base/.cache.
     Real hf_hub_download (Xet off, as the app runs it)."""
+    if not _hub_starts_over():
+        import pytest
+        pytest.skip("huggingface_hub 0.36 (Intel) takes no progress bar: the stop comes after the file")
     out, seen = _against_silent_hub(tmp_path, _BASE_INFO + (
         "class Stop(Exception): pass\n"
         "calls = []\n"
@@ -414,6 +419,23 @@ def test_a_stopped_base_file_download_leaves_no_partial_file_and_raises_the_stop
     assert seen == [None] and (tmp_path / "M" / "base").is_dir()
     if _hub_starts_over():
         assert not list(tmp_path.rglob("*.incomplete"))
+
+
+def test_base_files_load_with_a_hub_without_a_progress_bar_argument(tmp_path, monkeypatch):
+    """huggingface_hub 0.36 (the Intel build's) has no tqdm_class on hf_hub_download: the base file still loads
+    (on 1.x the bar reports and carries a stop, see above)."""
+    import huggingface_hub
+
+    def hub_036(repo_id, filename, *, local_dir=None, token=None):
+        path = os.path.join(local_dir, filename)
+        os.makedirs(local_dir, exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(b"x")
+        return path
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", hub_036)
+    files = importer._comfy_base_files({"base_files": {"text_encoder": "te.safetensors"}, "base_repo": "org/repo"},
+                                       tmp_path / "M", None, report=lambda stage, pct: None)
+    assert files == {"text_encoder": os.path.join("base", "te.safetensors")}
 
 
 def test_a_stalled_base_file_download_ends_in_download_stalled(tmp_path):

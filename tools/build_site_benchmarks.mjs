@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7dl). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7dp). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -1005,7 +1005,7 @@ const MORE = [
       ['Lens distortion (Automatic), Fill', '', 3.5, ['3.5']]] }] },
   { id: 'mlx-packages', tip: '7dk', title: 'MLX 4-bit packages and Qwen-Image 2.1 over MLX',
     sub: 'Ready-made 4-bit packages for the MLX runtime on a Mac mini M4 with 16 GB, 1024 px, seed 42, in the app. Installed without Xet (with hf-xet 1.6.0 a download stood still for 26 min; without it both packages came in 2:14 min). They make pictures from text only and keep the speed per step of the runtime-quantized models (klein 4B 11.1 s, Z-Image 17.4 s); the gain is the first start: Z-Image 144.5 s against 214 s from the 16-bit repo. Qwen-Image 2.1 straight over MLX needed 29-33 GB on this Mac and swapped up to 22.5 GB; in the app it went on with Diffusers (peak 12.3 GB). Computed, not measured: the MLX plan adds the 3 GB the spike needed above it (29.33 against 26.29 GB), so over MLX Qwen-Image 2.1 needs 26.5 GB at least: it does not fit 24 or 32 GB (budget 25.6 GB) and fits from 36 GB in 4 bit with the text encoder freed after the prompt (budget 28.8 GB).',
-    tables: [{ bar: true, heads: ['Package, picture in the app', 'peak', 's'], rows: [
+    tables: [{ bar: true, heads: ['Package, picture in the app', 's', 'peak', 's'], rows: [
       ['FLUX.2 [klein] 4B, MLX 4 bit', 'plan 7.7 GB', 49.3, ['6.96 GB', '49.3']],
       ['Z-Image Turbo, MLX 4 bit', 'plan 7.9 GB', 144.5, ['8.34 GB', '144.5']]] },
     { bar: false, heads: ['Qwen-Image 2.1, 8 steps', 'time', 'peak'], rows: [
@@ -1019,9 +1019,47 @@ const MORE = [
       ['36 GB Mac: fits in 4 bit, text encoder freed', '', null, ['28.8 GB', '26.5 GB']]] }] },
   { id: 'large-downloads', tip: '7dl', title: 'Large downloads without Xet and the stall watchdog',
     sub: 'The 12.8 GB Ming-Image text encoder through the app\'s import code (huggingface_hub 1.33, Xet off, stall watchdog and 1 MiB chunks active) on a Mac mini M4 with 16 GB over a wired line: 209 s in total, 61.2 MB/s on average, of which about 85 s passed before the first byte (the measurement script lacked the app\'s IPv4-first setting, so the connection first hung on an IPv6 address of the CDN); the transfer itself ran at 100-107 MB/s, about 122 s, which is what to expect in the app (derived from this run). Peak memory of the process 102 MB, the watchdog (180 s without a byte, one second try) did not fire. The SHA-256 check of the whole file took 19.0 s (676 MB/s). A running download looks stalled only below about 5.8 kB/s. Hub 1.33 restarts a stalled file from zero, hub 0.36 resumes it. Qwen-Image 2.1 on Diffusers at 16 GB: the peak of 12.3 GB happens while a new prompt is encoded (the 8 bit text encoder loads), not while the picture is made (plan 10.68 GB at 768 px); the one-time quantization runs in a separate process (peaks of 6.4 and 6.9 GB, swap up by about 0.7 GB over the job). The figures for the text encoder size and the encoding cost are computed, not measured.',
-    tables: [{ bar: true, heads: ['Download', 'size', 's'], rows: [
+    tables: [{ bar: true, heads: ['Download', 's', 'size', 's'], rows: [
       ['Ming-Image text encoder, Xet off', '12.81 GB, 61.2 MB/s', 209.2, ['12.81 GB', '209.2']],
       ['SHA-256 over the same file', '676 MB/s', 19.0, ['12.81 GB', '19.0']]] }] },
+  { id: 'coreai-int8', tip: '7dm', title: 'Core AI: int8 for FLUX.2 [klein] 4B and the SDXL UNet',
+    sub: 'Does int8 (coreai-opt 0.5.0, weight-only w8 or weights and activations w8a8) make the klein denoiser faster or put it on the Neural Engine, and does SDXL go to the Neural Engine as one Core AI model? Converted on the M2, measured on a Mac mini M4 with 16 GB; one call = one step at 1024², median of three after a warm-up. "Neural Engine preferred" gave the same time and the same numbers as the GPU in every case: neither model goes to the Neural Engine. int8 weights make klein slower (dequantizing on the GPU) and save memory; w8a8 with one calibration batch is unusable (correlation 0.03). SDXL on Core AI is 1.04x faster than Diffusers (3.85 s, 7ba). Nothing here gives the same quality and the same memory faster on 16 GB.',
+    tables: [{ bar: true, heads: ['Model, one call', 'per call', 's', 'accuracy', 'footprint'], rows: [
+      ['klein 4B fp16 (7dd model)', 'GPU', 9.91, ['9.91', 'rel. 0.006', '8.0 GB']],
+      ['klein 4B w8 (3.6 GB file)', 'GPU', 14.01, ['14.01', 'corr 0.9992', '4.9 GB']],
+      ['klein 4B w8', 'Neural Engine preferred', 14.01, ['14.01', 'same', '5.3 GB']],
+      ['klein 4B w8a8 (one calibration batch)', 'GPU / Neural Engine', 10.07, ['10.07 / 10.06', 'corr 0.03, unusable', '10.3 GB']],
+      ['SDXL UNet fp16, batch 2 (CFG)', 'GPU', 3.71, ['3.71', 'corr 1.00000', '5.5 GB']],
+      ['SDXL UNet fp16', 'Neural Engine preferred', 3.70, ['3.70', 'same', '5.5 GB']],
+      ['SDXL UNet fp16', 'CPU', 5.97, ['5.97', 'corr 0.99996', '6.3 GB']]] }] },
+  { id: 'coreai-pieces', tip: '7dn', title: 'Core AI: FLUX.2 [klein] 4B cut into 41 pieces',
+    sub: 'A coarser cut than 7dd (134 pieces): only at the 20 input projections of the single blocks, 41 pieces, 20 of them Neural Engine candidates, converted and measured on a Mac mini M4 with 16 GB; one call = one step at 1024². The cut does not fit into 16 GB: 19.6 GB footprint, the system swaps and one step takes 70-74 s, seven times the whole model. The Neural Engine share gains 4 %. Accuracy stays right (rel. 0.008); memory is the wall, so cutting is ruled out on 16 GB. A check with powermetrics showed that the SDXL "CPU" run of 7dm runs on the CPU alone (7.1 W CPU, Neural Engine 0 W), 1.6x slower than the GPU.',
+    tables: [{ bar: true, heads: ['klein 4B fp16, one call', 'per call', 's', 'footprint', 'system used max'], rows: [
+      ['one model (7dm)', 'GPU', 9.91, ['9.91', '8.0 GB', '-']],
+      ['41 pieces', 'GPU', 73.72, ['73.72', '19.6 GB', '16.4 GB (swapping)']],
+      ['41 pieces', 'Neural Engine', 70.50, ['70.50', '19.8 GB', '16.6 GB (swapping)']]] }] },
+  { id: 'qwen-phases', tip: '7do', title: 'Qwen-Image 2.1 over Diffusers on 16 GB, phase by phase',
+    sub: 'Which phase makes the 12.3 GB peak of a Qwen-Image 2.1 job on a Mac mini M4 with 16 GB, against the plan of 10.68 GB the app showed? The engine as the app starts it, 768², 8 steps, guidance 1.0, seed 42, three jobs in one engine process. The peak is reading a new prompt while the 8 bit text encoder loads (12.30-12.36 GB, about 1.5 GB above the plan), and macOS moves about 6.8 GB to the swap for it, back under 2 GB within 17-21 s. Denoising and decoding stay under the plan (9.8-10.0 GB). The one-time quantization runs in its own processes, about 4 minutes in all. Whole jobs: 418 s (first, quantization included), 160 s (new prompt), 109 s (same prompt). Since then the app plans the encoding phase with the measured 1.5 GB (12.4 GB on 16 GB) and marks the model as tight.',
+    tables: [{ bar: true, heads: ['Job', 'whole job', 's'], rows: [
+      ['1: cache empty, new prompt', 'quantize once, encode, denoise, decode', 418, ['418']],
+      ['2: new prompt, cache there', 'encode, denoise, decode', 160, ['160']],
+      ['3: same prompt', 'denoise, decode', 109, ['109']]] },
+    { bar: false, heads: ['Phase', 'plan', 'measured'], rows: [
+      ['reading a new prompt', 'computed, not shown by the app', null, ['10.9 GB', '12.30-12.36 GB']],
+      ['denoising at 768²', 'the figure the app showed', null, ['10.68 GB', '9.8-10.0 GB']],
+      ['decode', '', null, ['in the denoising figure', '10.0 GB']]] }] },
+  { id: 'ltx-1080p', tip: '7dp', title: 'LTX-2.3 at 1080p: the Metal buffer limit and lazy AdaLN',
+    sub: 'LTX-2.3 at 1664 × 1088 for 20 s stopped on a MacBook Pro M2 with 24 GB with metal::malloc 15.9 GB > 14.3 GB: streamed, ltx-2-mlx kept 9 × 4096 float32 AdaLN values per token in one Metal buffer, and MLX allows 55.5 % of the RAM in one buffer. Variant L1 keeps the AdaLN values compact also when the model is streamed (the eager block instead of the compiled one): the same latent to the bit, in the same time, without that buffer; also with a start picture (704 × 704, 2 s). On the Mac mini M4 with 16 GB it rendered 12 s at 1920 × 1088, which the old way refuses. What then bounds the length on 24 GB is swap in stage 2: the M2 runs did not start from a quiet Mac (5.6 GB of swap in use), so the stop of the 20 s run says nothing yet about the buffer limit with L1. Since 0.11.12 the app uses L1.',
+    tables: [{ bar: true, heads: ['Mac mini M4 16 GB, 1 + 1 steps', 'time', 's', 'peak', 'swap added'], rows: [
+      ['1920 × 1088, 10 s', 'before', 3167, ['3167', '16.54 GB', '+1.77 GB']],
+      ['1920 × 1088, 10 s', 'L1, same latent', 3197, ['3197', '15.72 GB', '+2.31 GB']],
+      ['1920 × 1088, 12 s', 'L1 (before: needs an 11.1 GB buffer)', 4228, ['4228', '18.54 GB', '+4.39 GB']],
+      ['704 × 704, 2 s, start picture', 'before', 155.1, ['155.1', '8.08 GB', '0']],
+      ['704 × 704, 2 s, start picture', 'L1, same latent', 123.4, ['123.4', '8.08 GB', '0']]] },
+    { bar: false, heads: ['MacBook Pro M2 24 GB', 'time', 'result'], rows: [
+      ['1664 × 1088, 17 s, 1 + 1 steps, without streaming', '', null, ['stage 1 612 s', 'stopped in stage 2 by the swap guard (+8.7 GB)']],
+      ['1664 × 1088, 20 s, 1 + 1 steps, L1', '', null, ['stage 1 782 s', 'stopped at stage 2 by the swap guard (+8.3 GB)']],
+      ['1664 × 1088, 10 s, full steps (8 + 3), L1', 'peak 15.01 GB, swap +1.3 GB', null, ['10,715 s', 'runs to the end']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {

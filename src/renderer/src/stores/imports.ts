@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAssetsStore } from './assets'
 import type { ImportJob, ImportRequest } from '@shared/api'
+import { locale } from '../i18n'
 import { settleUpdates } from '../util/model_radar_ui'
 
 export const useImportsStore = defineStore('imports', () => {
@@ -18,6 +19,8 @@ export const useImportsStore = defineStore('imports', () => {
     window.vk.imports.onChange((list) => { jobs.value = list })
     window.vk.assets.onChange(() => void assets.refresh())
     jobs.value = await window.vk.imports.list()
+    // titles follow the app language (the main process words them on each read), but it sends no change for a language switch
+    watch(locale, async () => { jobs.value = await window.vk.imports.list() })
   }
 
   const add = (request: ImportRequest, title: string): Promise<string> => window.vk.imports.add(request, title)

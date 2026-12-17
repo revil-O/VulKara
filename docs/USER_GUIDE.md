@@ -727,6 +727,8 @@ or unticks it; while you type in a field, such as the preset name, the arrow
 keys stay with the field. A crop frame you have clicked moves with the arrow keys by 1 % of the photo (**⌥** for 0.2 %);
 with **⇧** the arrow keys resize it instead, also with a fixed ratio.
 
+**The photo list.** Each row has three controls next to each other, all named with the file name: the photo itself (opens it), a box to tick it and a button to remove it from the list; the list is no listbox, so VoiceOver and other screen readers reach every control with **Tab** and read its name. The keys above work as before.
+
 - **Auto** lets macOS suggest values; they become normal slider values you can change. **Reset** goes back to the
   camera's own values, crop and turn included.
 - **Light**: *Exposure*, *Contrast*, *Highlights*, *Shadows* and *Recover highlights* (needs macOS 26 or later and a
@@ -982,6 +984,10 @@ Without its original file (a file that is not on this Mac, a baked model) there 
 import the model from its file under **Add**. Each import notes the Mac it was made on in `model.json`
 (`imported_on`: an id made from the Mac, not its serial number or UUID, and its memory); older imports are told by
 the memory their plan was made for.
+
+**Incomplete models.** A model whose folder holds no weight files (an import that was cancelled, or files that were deleted) is marked *Incomplete – import again or remove* on its card, with a **!** that gives the reason; a job, a bake or a training with it is refused with a clear sentence instead of an engine error. **Import again** and **Remove** work as described above; without a known source there is only **Remove**. A model whose files are on a drive that is not connected is not flagged.
+
+**Tight on memory.** Qwen-Image 2.1 (Diffusers) on a 16 GB Mac carries the tag *Tight on memory*: its memory plan includes the peak of reading a new prompt (measured about 12.3 GB, [Measurements](MEASUREMENTS.md) 7do), a little more than the plan leaves free. The **!** explains it, including the one-time conversion to 8 bit at the first start, which uses the swap. On 24 GB the same tag is calculated, not measured. Models imported earlier get the tag through the one-time library check at the first start of this version.
 
 ### Model families
 

@@ -1221,6 +1221,10 @@
    "foreignWhyRam": "Importado noutro Mac ({gb} GB) e copiado para aqui. Uma importação decide em função do Mac em que é feita (plano de memória, FP8 guardado como GGUF, cópias comprimidas), por isso esta cópia não funciona aqui.",
    "foreignWhy": "Importado noutro Mac e copiado para aqui. Uma importação decide em função do Mac em que é feita (plano de memória, FP8 guardado como GGUF, cópias comprimidas), por isso esta cópia não funciona aqui.",
    "foreignReimport": "“Importar de novo” move-o para o Lixo e importa-o a partir da origem, com o mesmo nome.",
+   "incomplete": "Incompleto – importar de novo ou remover",
+   "incompleteRemove": "Incompleto – remova e importe de novo",
+   "incompleteWhy": "A pasta não tem ficheiros de pesos (uma importação interrompida ou ficheiros apagados), por isso não pode ser executado.",
+   "incompleteNoSource": "A origem já não está lá: remova-o e importe o modelo de novo (Adicionar).",
    "foreignNoFileHint": "O ficheiro original não está lá: remova-o e importe o modelo a partir do ficheiro (Adicionar) para o usar neste Mac.",
    "choosingWhere": "A escolher o local",
    "savedAs": "Guardado como {file}"
@@ -1242,6 +1246,8 @@
    "streamedTag": "{gb} GB de RAM · streaming do SSD",
    "streamedHint": "Demasiado grande para a memória deste Mac: funciona com streaming do SSD, mais devagar, em qualidade total.",
    "textSwapHint": "Neste Mac o codificador de texto é maior do que a memória livre: ler o prompt pode usar o swap e demorar mais. A imagem em si corre normalmente.",
+   "tightTag": "Memória no limite",
+   "tightHint": "No limite neste Mac: ler um prompt novo precisa de cerca de {gb} GB, um pouco mais do que o plano de memória deixa livre. O macOS move outros programas para o swap durante esse meio minuto; a imagem em si corre normalmente, e um prompt já usado não é lido de novo. No primeiro arranque o modelo é convertido uma vez para 8 bits (cerca de 4 minutos num Mac mini de 16 GB), o que também usa o swap.",
    "ramTag": "Mac a partir de {gb} GB de RAM",
    "downloadTag": "Transferência de {gb} GB",
    "tooLittleMemory": "Precisa de mais memória do que este Mac tem.",
@@ -2298,7 +2304,8 @@
    "reimportStarted": "Entretanto começou outra coisa: importe-o de novo quando a fila estiver vazia.",
    "importedAgain": "{title} (importado de novo)",
    "importedElsewhereRam": "{name} foi importado noutro Mac ({ram} GB) e copiado para aqui: importe-o de novo neste Mac a partir do ficheiro, ou remova-o (Modelos).",
-   "importedElsewhere": "{name} foi importado noutro Mac e copiado para aqui: importe-o de novo neste Mac a partir do ficheiro, ou remova-o (Modelos)."
+   "importedElsewhere": "{name} foi importado noutro Mac e copiado para aqui: importe-o de novo neste Mac a partir do ficheiro, ou remova-o (Modelos).",
+   "weightsMissing": "{name}: faltam os ficheiros de pesos (a importação foi interrompida?). Importe-o de novo ou remova-o (Modelos)."
   },
   "imports": {
    "sayWhat": "Indique o que importar.",
@@ -2311,7 +2318,24 @@
    "noSuchFile": "O repositório não tem esse ficheiro.",
    "hfUnreachable": "Não foi possível aceder ao Hugging Face. Verifique a ligação à internet.",
    "serverUnreachable": "Não foi possível aceder ao servidor. Verifique a ligação à internet.",
-   "notEnoughSpace": "Há apenas {free} GB livres no disco dos modelos. Modelos e LoRAs só são instalados com pelo menos 50 GB livres: liberte espaço ou escolha outra pasta de modelos nas Definições."
+   "notEnoughSpace": "Há apenas {free} GB livres no disco dos modelos. Modelos e LoRAs só são instalados com pelo menos 50 GB livres: liberte espaço ou escolha outra pasta de modelos nas Definições.",
+   "civitaiOnlyFormats": "A versão {version} não pode ser usada: só tem ficheiros {types} (formatos do ComfyUI / NVIDIA que o Mac não consegue calcular).",
+   "civitaiNoFile": "A versão {version} não pode ser usada: não tem ficheiro de modelo em .safetensors ou .gguf (só {types}; os formatos pickle não são carregados por segurança).",
+   "civitaiNoVersion": "Nenhuma versão deste modelo pode correr neste Mac: {list}",
+   "civitaiLeftOut": "Versões mais recentes omitidas: {list}",
+   "civitaiNoVersions": "Este modelo não tem versões para transferir.",
+   "civitaiNotFound": "O modelo não foi encontrado no Civitai.",
+   "civitaiRefused": "O Civitai recusou o pedido (HTTP {code}). Guarde uma chave de API do Civitai nas definições.",
+   "civitaiNotLink": "Esta não é uma ligação do civitai.com: {ref}",
+   "civitaiNoId": "Não foi encontrado nenhum id de modelo em {ref}",
+   "civitaiBadHost": "Este não é um endereço do Civitai: {host}",
+   "civitaiRedirect": "O Civitai redirecionou a transferência para um endereço inseguro, por isso foi interrompida.",
+   "civitaiChecksum": "A soma de verificação não corresponde: a transferência está danificada.",
+   "civitaiNeedsKey": "O Civitai precisa de uma chave de API para esta transferência. Guarde-a nas definições.",
+   "civitaiDownload": "A transferência do Civitai falhou: {detail}",
+   "civitaiVerOnly": "só ficheiros {types} – formatos que o Mac não consegue calcular",
+   "civitaiVerNoFile": "sem ficheiro .safetensors ou .gguf – só {types}",
+   "civitaiVerType": "tipo de modelo não suportado"
   },
   "helpers": {
    "installing": "Está a ser instalado um runtime: transfira modelos auxiliares quando terminar.",
@@ -2404,7 +2428,8 @@
    "needsDiffusers": "As fotografias de uma digitalização são encontradas com o runtime Diffusers: instale-o em Definições → Runtimes",
    "restored": "restaurada",
    "badFrames": "Uma moldura desta digitalização não é um retângulo que o VulKara possa recortar; desenhe-a de novo",
-   "heicFailed": "{name}: Não foi possível preparar a foto HEIC ({reason}). Tenta outra vez quando o Revelar já não estiver a exportar."
+   "heicBusy": "{name}: Não foi possível preparar a foto HEIC, o Revelar ainda está a exportar. Tente novamente quando terminar.",
+   "heicFailed": "{name}: Não foi possível preparar a foto HEIC ({reason}). Tente novamente quando o Revelar já não estiver a exportar."
   }
  },
  "engine": {

@@ -3894,3 +3894,171 @@ the 16 bit weights runs in a separate throw-away process that loads them whole; 
 budget of a 16 GB Mac; macOS absorbed it (no crash in any run). Decision of 2026-12-06: documented only, the plan is not
 changed (counting the encoding extra in the plan would force the 4 bit text encoder on 16 and 24 GB, which costs quality
 and rebuilds the caches; computed in `befund_C.md`).
+
+## 7do. Qwen-Image 2.1 over Diffusers on 16 GB, phase by phase (0.11.12, 2026-12-09, Mac mini M4 16 GB)
+
+Question (continues 7dk and 7dl): which phase makes the 12.3 GB peak of a Qwen-Image 2.1 job on a 16 GB Mac, against the
+plan's 10.68 GB (the figure the app showed), and what does the one-time quantization cost?
+
+Setup (2026-12-09 15:39-15:51): Mac mini M4, 16 GB, under the shared test queue lock, no okAI job running or waiting, the
+user's VulKara not running. The engine of the source copy (osc/release-next 9113617) started as the app starts it
+(`main.py`, one process for all three jobs, line protocol), in the Diffusers runtime of the Mac; the model's manifest
+copied into a scratch folder on the external disk, so the quantized cache, the prompt cache and the pictures were new and
+the self-imported 16-bit weights were only read. 768², 8 steps, guidance 1.0, seed 42 (as in 7dk). Footprint of the
+engine and of its child processes (`footprint`, quantize_once.py) and `vm.swapusage` every 2 s; the phases from the
+timestamps of the engine's events. `footprint` prints values above 10 GB in whole GB, so the peaks come from the engine's
+own footprint report at the end of each job. Script `~/vk_test/f4_qwen_measure.py` (driver) and `f4_qwen_7do.sh`, log
+`~/vk_test/f4_qwen_7do.log`.
+
+| Run | Phase | Time | Engine footprint at most | Swap used |
+| --- | --- | --- | --- | --- |
+| 1: cache empty, new prompt | quantize the text encoder once (own process) | 94.8 s | 2.2 GB (process: 8.2 GB) | 0.86 → 2.29 GB |
+| | load the 8 bit text encoder from the cache, read the prompt | 50.4 s | 12.30 GB | 1.35 → 8.19 GB, back to 1.91 GB |
+| | quantize the transformer once (own process) | 135.2 s | 2.8 GB (process: not captured, see below) | 1.92 → 1.80 GB |
+| | load the 8 bit transformer | 14.3 s | 8.8 GB | up to 5.41 GB |
+| | denoise, 8 steps (12.0-12.3 s/step) | 103.8 s | 9.9 GB | 3.51 → 1.44 GB (3 GB read back in 2 steps) |
+| | decode and save | 12.3 s | 10.0 GB | 1.43 GB |
+| 2: new prompt, cache there | load the text encoder, read the prompt | 35.4 s | 12.36 GB | 1.42 → 8.21 GB, back to 1.83 GB |
+| | load the transformer | 14.8 s | 8.0 GB | up to 4.21 GB |
+| | denoise, 8 steps (12.1 s/step) | 98.2 s | 10.0 GB | 3.71 → 1.79 GB |
+| | decode and save | 11.7 s | 10.0 GB | 1.78 GB |
+| 3: same prompt (kept in memory) | denoise, 8 steps (12.1-12.2 s/step) | 97.3 s | 9.83 GB | 1.74 → 1.69 GB |
+| | decode and save | 11.7 s | 10.0 GB | 1.69 GB |
+
+Whole jobs: 418 s (run 1, one-time quantization included; 24.7 GB read), 160 s (run 2, 22.5 GB read), 109 s (run 3, 0
+read). The swap ended at 1.62 GB (0.86 GB before). Runs 2 and 3 gave the same picture to the bit (same seed and prompt);
+the pictures were sound.
+
+Against the plan (budget 12.0 GB on 16 GB; text encoder and transformer in 8 bit, the transformer released while a new
+prompt is read):
+
+| Phase | Plan | Measured | Difference |
+| --- | --- | --- | --- |
+| reading a new prompt | 10.9 GB (computed, not shown by the app) | 12.30-12.36 GB | +1.4-1.5 GB, 0.3-0.4 GB over the budget |
+| denoising at 768² | 10.68 GB (the figure the app showed) | 9.8-10.0 GB | under the plan |
+| decode | (in the denoising figure) | 10.0 GB | under the plan |
+
+Results: the peak is reading a new prompt, not the picture, as `befund_C.md` derived from 7z, 7bd and 7dk: about 1.5 GB
+above the plan while the 8 bit text encoder is loaded from its cache, and with it macOS moves other memory to the swap:
+1.35 → 8.19 GB (run 1) and 1.42 → 8.21 GB (run 2), about 6.8 GB, back under 2 GB 17-21 s after the highest sample.
+Denoising and decoding stay under the plan. The one-time quantization runs in its own processes, about 4 minutes in all:
+the text encoder's held at most 8.2 GB (the swap up by 1.4 GB); for the transformer's the sampled child process showed at
+most 0.76 GB and the swap did not grow, so its footprint is not captured reliably (open: whether the work runs in a
+further process or from mapped files).
+The app showed only the denoising figure: `memory.peak_at` counted the encoding phase only when it was larger than the
+denoising at the model's native size, which for Qwen-Image 2.1 (2.8 GB of activations at 1024²) it is not.
+
+Built in (user decision 2026-12-09, "measure again, make the plan honest"; no change to the loading): the plan reports the
+encoding phase with the measured 1.5 GB (`encode_peak_gb`, registry `encode_load_gb`), 12.4 GB on 16 GB, and marks the
+model as tight where that is above the budget (`tight`); the choice of the quantization stays (counting the 1.5 GB in the
+choice would force a 4 bit text encoder on 16 and 24 GB, 7dl). The app shows 12.4 GB as the plan of each job and a
+"Tight" tag with a notice in the import and in the installed list that also names the one-time conversion with swap.
+Computed, not measured: on 24 GB the same rule gives 19.9 GB against a 19.2 GB budget (tight too).
+
+## 7dn. Core AI: FLUX.2 [klein] 4B cut into 41 pieces, GPU against Neural Engine (2026-12-09, Mac mini M4 16 GB)
+
+Question (continues 7dd and 7dm): 7dd cut the klein denoiser into 134 pieces (about 31 GB, 1.5x per block on the
+Neural Engine). Does a coarser cut, only at the 20 input projections of the single blocks (`COARSE=single`, 41 pieces,
+20 of them Neural Engine candidates), fit into 16 GB and beat the whole model? Test set as in 7dm, but converted on the
+mini (20 min, peak footprint 37 GB with swap) and measured there under the lock; one call = one step at 1024², median
+of three after a warm-up; difference against PyTorch MPS fp16 of the same inputs.
+
+| klein 4B fp16, one call | input projections on | load | per call | accuracy | footprint | system used max |
+| --- | --- | --- | --- | --- | --- | --- |
+| one model (7dm) | GPU | 19 s | 9.91 s | rel. 0.006 | 8.0 GB (7dd) | - |
+| 41 pieces | GPU | 22 s | 73.72 s | rel. 0.008 | 19.6 GB | 16.4 GB (swapping) |
+| 41 pieces | Neural Engine | 12 s | 70.50 s | rel. 0.008 | 19.8 GB | 16.6 GB (swapping) |
+
+Results:
+- The coarse cut does not fit into 16 GB: 19.6 GB footprint (the 7.2 GB weights plus buffers of every piece), the
+  system swaps and one step takes 70-74 s, seven times the whole model.
+- The Neural Engine share gains 4 % (70.5 against 73.7 s); the 1.5x per block of 7dd is lost in the swapping.
+- Accuracy stays right (rel. 0.008), so the cut itself works; memory is the wall. Cutting is ruled out on 16 GB;
+  Z-Image (12 GB fp16, larger) was therefore not converted.
+
+SDXL "CPU" run of 7dm checked with powermetrics (`ane_power,gpu_power,cpu_power`, 1 s samples, mini, same model):
+
+| Window | per call | CPU | GPU | Neural Engine |
+| --- | --- | --- | --- | --- |
+| idle | - | 0.45 W | 0.10 W | 0 W |
+| SDXL UNet, unit CPU (103 samples) | 5.96 s | 7.10 W | 0.05 W | 0 W (max 0) |
+| SDXL UNet, unit GPU (46 samples) | 3.69 s | 0.45 W | 17.36 W | 0 W (max 0) |
+
+- The "CPU" run really runs on the CPU alone; the Neural Engine draws nothing in any window. Why the M4 CPU is this
+  fast (matrix units) is not measured. Per step it used about 42 J against about 64 J on the GPU (power times time,
+  CPU and GPU rails only), but it is 1.6x slower; no use for the app.
+
+## 7dm. Core AI: int8 for FLUX.2 [klein] 4B and the SDXL UNet, GPU against Neural Engine (2026-12-08, Mac mini M4 16 GB)
+
+Question (continues 7dd): Does int8 (coreai-opt 0.5.0, weight-only `w8` or weights and activations `w8a8`) make the
+klein denoiser faster or put it on the Neural Engine, and does another family (SDXL, a UNet with convolutions) go to
+the Neural Engine as one Core AI model? Test set as in 7dd: coreai-torch 0.4.4, coreai-core 1.0.0, torch 2.13.0,
+converted on the M2, measured on the mini under the lock with `USE_OS_COREAI=1`; one call = one step, median of three
+after a warm-up; difference against PyTorch MPS fp16 of the same inputs (random latents, real weights).
+
+| Model, one call | preferred unit | load | per call | accuracy | footprint |
+| --- | --- | --- | --- | --- | --- |
+| klein 4B fp16, 1024² (7dd model) | GPU | 19 s | 9.91 s | rel. 0.006 | 8.0 GB (7dd) |
+| klein 4B `w8` (3.6 GB file) | GPU | 19 s | 14.01 s | corr 0.9992 | 4.9 GB |
+| klein 4B `w8` | Neural Engine | 17 s | 14.01 s | same | 5.3 GB |
+| klein 4B `w8a8` (one calibration batch) | GPU / Neural Engine | 214-225 s | 10.07 / 10.06 s | **corr 0.03, unusable** | 10.3 GB |
+| SDXL UNet fp16 (Juggernaut XL v7), 1024², batch 2 (CFG) | GPU | 215 s | 3.71 s | corr 1.00000 | 5.5 GB, system max 12.1 GB |
+| SDXL UNet fp16 | Neural Engine | 220 s | 3.70 s | same | 5.5 GB |
+| SDXL UNet fp16 | CPU | 32 s | 5.97 s | corr 0.99996 | 6.3 GB |
+
+Results:
+- "Neural Engine preferred" gives the same time and the same numbers as the GPU in every case: neither the klein
+  transformer (fp16, w8, w8a8) nor the SDXL UNet goes to the Neural Engine as one model.
+- int8 weights make klein slower (14.0 against 9.9 s, dequantizing on the GPU) and save memory (file 3.6 against 8 GB).
+  A third-party conversion on an M4 Max shows the same direction (fp16 10.9 s, int8 11.6 s per picture,
+  huggingface.co/mlboydaisuke/FLUX.2-klein-4B-CoreAI). w8a8 with one calibration batch is wrong (correlation 0.03) and
+  not faster; not pursued.
+- SDXL on Core AI: 3.71 s per step against Diffusers 3.85 s (7ba), 1.04x. The "CPU" run (5.97 s) is suspiciously fast
+  for the CPU alone and differs more (0.07); whether Core AI used the Neural Engine there is not measured
+  (powermetrics needs sudo).
+- Against the app today: klein on MLX 4 bit 11.1 s/step (7dk) against Core AI fp16 9.9 s (1.12x, but 8 GB of weights
+  against about 2.3 GB). Nothing here meets the user's rule (same quality, same RAM, faster) on 16 GB.
+
+## 7dp. LTX-2.3 at 1080p: the Metal buffer limit and lazy AdaLN (0.11.12, 2026-12-11/14, Mac mini M4 16 GB and MacBook Pro M2 24 GB)
+
+The user's report: LTX-2.3, 20 s, 1664 × 1088, 24 fps on the M2 (24 GB) stopped at the start of stage 2 with
+`[metal::malloc] 15902834688 > 14302248960`. ltx-2-mlx streams the blocks and then computes the AdaLN values per token in
+float32 (9 × 4096 × 4 = 147,456 bytes); at 107,848 tokens (61 × 34 × 52) that is exactly the buffer named. MLX's
+`max_buffer_length` is 55.5 % of the RAM (M2 14.3 GB, mini 9.53 GB, both read with `mx.device_info`).
+
+Variant L1: lazy AdaLN (`_ADALN_DEDUPE`/`_LAZY`) also under streaming, with the eager block instead of the compiled one
+(the compiled block does not take the carrier, so streaming switched it off). Probe `probe.py` through the engine's own
+`ltx23.run`, q4 weights, Gemma 3 12B 4 bit, one process per case.
+
+Mac mini M4 16 GB (2026-12-11, 1 + 1 steps, under the queue lock):
+
+| Case | Variant | Time | Peak | Swap added | Result |
+|---|---|---|---|---|---|
+| 768 × 512 | base / L1 | – | – | – | same latent hash (c807263d…) |
+| 1920 × 1088, 10 s | base | 3167 s | 16.54 GB | +1.77 GB | runs |
+| 1920 × 1088, 10 s | L1 | 3197 s | 15.72 GB | +2.31 GB | runs, same latent hash (20db0bd0…) |
+| 1920 × 1088, 12 s | L1 | 4228 s (stage 1 352 s, stage 2 3368 s) | 18.54 GB | +4.39 GB | runs; base would need an 11.1 GB buffer (> 9.5 GB) |
+| tiling 2 × 1 (L4) | – | +40 % time | – | – | dropped |
+| sparse attention (L3) | – | no difference | – | – | dropped |
+
+MacBook Pro M2 24 GB (2026-12-11 and 2026-12-14):
+
+| Case | Variant | Time | Peak | Swap added | Result |
+|---|---|---|---|---|---|
+| 1664 × 1088, 17 s, 1 + 1 steps | L2 (no streaming) | stage 1 612 s | – | +8.7 GB | stopped in stage 2 by the probe's swap guard: unusable on 24 GB |
+| 1664 × 1088, 20 s, 1 + 1 steps | L1 | stage 1 782 s | – | +8.3 GB | stopped at the start of stage 2 by the probe's swap guard (limit 8 GB) |
+| 1664 × 1088, 10 s, full steps (8 + 3) | L1 | 10,715 s (stage 1 2351 s = 288–313 s/step, stage 2 3 × 2567–2653 s, decoding 463 s) | 15.01 GB | +1.3 GB | runs to the end |
+
+The 2026-12-14 M2 runs did not start from a quiet Mac: 5.6 GB of swap were in use at the start (other programs open,
+no restart for 30 days), 6.7 GB at the end. So the 20 s stop says nothing yet about the buffer limit with L1; it was
+swap, not `metal::malloc`.
+
+Conclusion: L1 gives the same pictures, the same time and lifts the buffer limit (the mini rendered 12 s at 1920 × 1088,
+which the base variant refuses). What then bounds the length on 24 GB is swap in stage 2, not the Metal buffer.
+
+With a start picture (2026-12-17, Mac mini, 704 × 704, 2 s, 1 + 1 steps, the engine's code before and after L1 in the
+same probe): the same latent hash (a5fb694c…) and the same peak (8.08 GB). The frame-0 tokens carry their own timestep,
+so the AdaLN rows hold 2 distinct values; the dedupe takes them (padded to 256 rows; with 2 rows MLX's matmul was not
+bit-identical and the check declined, as designed). Times 155 s before, 123 s after, measured one after the other; the
+second run probably started with warm file caches, so the difference does not show that L1 is faster. In the test app
+(0.11.12 test build), the same case with full steps took 340–350 s per video (finished, no error, swap 1.4 GB).

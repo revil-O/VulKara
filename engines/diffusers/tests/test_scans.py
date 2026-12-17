@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Oliver Schmidt
 """Scans (scans.py): the photos on a flatbed scan found, straightened and cut out, with drawn test scans."""
 import json
+import math
 import io
 
 import cv2
@@ -384,6 +385,16 @@ def test_cut_quad_is_rectangular_text():
     assert max(h, w) == pytest.approx(side(corners), abs=2)
     angles = line_angles(out)
     assert len(angles) >= 10 and max(abs(a) for a in angles) <= 0.5
+
+
+def test_quad_size_never_exceeds_the_picture_diagonal():
+    w, h = 1000, 800
+    diag = math.hypot(w, h)
+    q = np.array([[0, 0], [1.8 * diag, 0], [1.8 * diag, 100], [0, 100]])  # a very skewed, over-long frame (passes check_quad's 2x)
+    for aspect in ("a4", "found"):
+        out_w, out_h = scans.quad_size(q, aspect, w, h)
+        assert 1 <= min(out_w, out_h) and max(out_w, out_h) <= round(diag)
+    assert scans.quad_size(np.array([[0, 0], [400, 0], [400, 300], [0, 300]], float), "found", w, h) == (400, 300)  # a normal frame stays
 
 
 def test_preset_aspect_follows_the_quad():

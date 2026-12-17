@@ -46,7 +46,7 @@ describe('the one-time check of the installed LoRAs and models', () => {
     const line = { type: 'model', folder: '/m/Ming', changes: { arch: ['z_image', 'ming_image'] }, trash: '/m/Ming/base' }
     expect(await recheckLibrary(node(`console.log(${JSON.stringify(JSON.stringify(line))})`), {}, data, () => {}, trash)).toBe(true)
     expect(trash.mock.calls).toEqual([['/m/Ming/base']])
-    expect(RECHECK_FLAG).toBe('loras-rechecked-8')
+    expect(RECHECK_FLAG).toBe('loras-rechecked-9')
     expect(existsSync(join(data, RECHECK_FLAG))).toBe(true)
   })
 

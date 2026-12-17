@@ -289,6 +289,9 @@ ARCHS = {
         "defaults": {"num_steps": 40, "guidance_scale": 1.0, "width": 1024, "height": 1024},
         "resolutions": sorted(set(_res(512, 2048) + [1696])),
         "fallback_params": {"transformer": 7.12, "text_encoder": 8.77, "vae": 0.34},
+        # a new prompt peaked at 12.3-12.4 GB on a 16 GB Mac mini while the 8 bit text encoder was loaded from its cache
+        # and read, 1.5 GB over the plan's 10.9 (MEASUREMENTS 7do); reported only (memory.plan encode_load_gb)
+        "encode_load_gb": 1.5,
     },
     # Z-Image (Tongyi-MAI / Alibaba, Apache 2.0): 6.15B single-stream DiT (NextDiT: 30 layers, 3840 wide, two noise
     # and two caption refiner layers), Qwen3 4B as text encoder, FLUX.1's VAE (16 channels). Z-Image-Turbo is

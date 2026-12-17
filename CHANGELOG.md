@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.11.12 – 2026-12-17
+
+- **Civitai refusals in your language.** Refusals such as "only nf4 files …" (also the per-version list) are shown in the
+  app's language instead of the English raw text, and so is the note on newer versions that were left out.
+- **Downloads and imports follow a language change.** The title of an entry (e.g. "imported again") and a stored error
+  text switch at once with the app language; on a narrow card the *Import again* and *Remove* buttons wrap instead of
+  being cut off.
+- **Incomplete models are marked.** A model folder without weight files (a cancelled import) is marked *Incomplete* on
+  the Models page, with *Import again* or *Remove*; the queue refuses it with a clear sentence instead of an engine
+  traceback. A model on a drive that is not plugged in is not flagged.
+- **Develop photo list rebuilt for VoiceOver.** The list is no longer a listbox: each row has a mark box, a select button
+  and a remove button, all named with the file name; the keyboard works as before.
+- **Qwen-Image 2.1 (Diffusers) on 16 GB: honest memory plan.** The plan now includes the prompt-encoding peak (measured
+  12.3 GB, measurement 7do), and the model is marked *Tight on memory*, with a note on the one-time conversion that uses
+  the swap. On 24 GB the same mark is calculated, not measured; the per-job memory note can appear more often on 16 GB.
+  Qwen-Image 2.1 models imported earlier get the mark through the one-time library check at the first start (it re-runs
+  the earlier library checks once; they change nothing that is already right).
+- **Scans and perspective.** The rectified picture is capped at the picture's diagonal; preparing a HEIC photo waits at
+  most 10 minutes while Develop exports and then says so; the Enhance tool names follow a language change; pt-PT wording
+  ("Tente novamente").
+- **Qwen-Image 2.1 as GGUF: memory plan 1.5 GB lower.** The engine counted the prompt encoder's load a second time for
+  GGUF files of a fixed size, so each job was planned 1.5 GB too high and the memory note appeared more often than
+  needed.
+- **Intel Macs: ComfyUI models load their base files again.** Importing a ComfyUI model that needs its text encoder or
+  VAE (e.g. Ming-Image) stopped on Intel Macs with "unexpected keyword argument 'tqdm_class'"; there, a stop during that
+  download now takes effect once the file is complete.
+- **LTX-2.3 in 1080p on 24 GB.** Long 1080p clips stopped after the first pass with "metal::malloc … >" (20 s asked for
+  one 15.9 GB graphics buffer, a 24 GB Mac allows 14.3 GB). With the model streamed, LTX-2.3 now keeps its per-token
+  values compact as it does when loaded whole: the same video bit for bit, in the same time, without that buffer
+  (measurement 7dp). Long 1080p clips on 24 GB are still slow and can use the swap.
+
 ## 0.11.10 – 2026-12-08
 
 - **Sampler crash fixed (GitHub #5).** Choosing Karras, exponential or beta sigmas for a model whose scheduler already

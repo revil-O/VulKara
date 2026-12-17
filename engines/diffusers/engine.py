@@ -267,7 +267,9 @@ class LoadedModel:
         planner = memory.plan if self.m["layout"] == "single_full" else memory.fitting_plan
         self.plan = planner(self.m["components"], self.m["denoiser"], self.spec["family"], ram,
                             quant=self.m.get("quant_request", "auto"), denoiser_fixed_gb=fixed_gb,
-                            encode_extra_gb=self.spec.get("encode_extra_gb", 0.0))
+                            encode_extra_gb=self.spec.get("encode_extra_gb", 0.0),
+                            # measured on Diffusers repos only (7do), a GGUF file reports none, like the import plan
+                            encode_load_gb=0.0 if fixed_gb is not None else self.spec.get("encode_load_gb", 0.0))
         self.stream = False
         self.stream_keep = 0.0  # share of a streamed denoiser kept on the GPU
         self.stream_release = False  # the kept blocks make room while a new prompt is encoded

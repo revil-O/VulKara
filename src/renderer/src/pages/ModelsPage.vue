@@ -228,6 +228,12 @@ function foreignText(a: Asset): string {
   const why = f.ramGb ? t('models.installed.foreignWhyRam', { gb: f.ramGb }) : t('models.installed.foreignWhy')
   return `${why} ${f.canReimport ? t('models.installed.foreignReimport') : t('models.installed.foreignNoFileHint')}`
 }
+// a model whose folder has no weights (an import that stopped): imported again from its source, or removed
+function incompleteText(a: Asset): string {
+  return `${t('models.installed.incompleteWhy')} ${a.meta.incomplete?.canReimport ? t('models.installed.foreignReimport') : t('models.installed.incompleteNoSource')}`
+}
+// the two ways out of a model that does not run here
+const wayOut = (a: Asset): { canReimport: boolean } | undefined => a.meta.foreignMac ?? a.meta.incomplete
 const reimportingId = ref('')
 async function reimport(a: Asset): Promise<void> {
   if (!(await window.vk.dialog.ask(t('models.installed.confirmReimport', { name: a.title }), t('models.installed.importAgain'), t('common.cancel')))) return
@@ -500,7 +506,7 @@ async function startImport(force = false): Promise<void> {
                 <strong v-else class="selectable">{{ a.title }}</strong>
                 <p v-if="a.title !== a.name && renamingId !== a.id" class="dim selectable">{{ t('models.installed.folder', { name: a.name }) }}</p>
                 <p class="dim">
-                  {{ a.type === 'lora' ? t('models.installed.loraFor', { family: familyTitle(a.meta.family, a.meta.variant) }) : a.meta.label }}<template v-if="a.type === 'model' && a.meta.minRamGb"> · {{ t('models.installed.ram', { gb: a.meta.minRamGb }) }} <HintBadge start :text="t('models.installed.ramHint')" /></template>
+                  {{ a.type === 'lora' ? t('models.installed.loraFor', { family: familyTitle(a.meta.family, a.meta.variant) }) : a.meta.label }}<template v-if="a.type === 'model' && a.meta.minRamGb"> · {{ t('models.installed.ram', { gb: a.meta.minRamGb }) }} <HintBadge start :text="t('models.installed.ramHint')" /></template><template v-if="a.type === 'model' && a.meta.tightGb"> · {{ t('models.recommended.tightTag') }} <HintBadge notice start :text="t('models.recommended.tightHint', { gb: a.meta.tightGb })" /></template>
                 </p>
                 <!-- the tags stay out of the button row: six buttons fill a card's width alone -->
                 <p v-if="a.meta.kind === 'video' || a.meta.runtime === 'comfyui'" class="intro-line">
@@ -515,18 +521,22 @@ async function startImport(force = false): Promise<void> {
                   {{ a.meta.foreignMac.canReimport ? t('models.installed.foreign') : t('models.installed.foreignNoFile') }}
                   <HintBadge notice start :text="foreignText(a)" />
                 </p>
+                <p v-if="a.meta.incomplete" class="intro-line">
+                  {{ a.meta.incomplete.canReimport ? t('models.installed.incomplete') : t('models.installed.incompleteRemove') }}
+                  <HintBadge notice start :text="incompleteText(a)" />
+                </p>
                 <p v-if="a.meta.triggerWords?.length" class="dim selectable">{{ t('models.installed.trigger', { words: a.meta.triggerWords.join(', ') }) }}</p>
                 <p v-if="exporting?.id === a.id" class="dim">{{ exporting.stage }}<template v-if="exporting.percent >= 0"> · {{ exporting.percent }} %</template></p>
                 <p v-else-if="exported?.id === a.id" :class="exported.error ? 'error selectable' : 'dim selectable'">{{ exported.text }}</p>
                 <div class="row">
                   <span class="spacer" />
-                  <template v-if="a.meta.foreignMac && !remote">
-                    <button v-if="a.meta.foreignMac.canReimport" class="btn small" :disabled="reimportingId === a.id" @click="reimport(a)">
+                  <template v-if="wayOut(a) && !remote">
+                    <button v-if="wayOut(a)?.canReimport" class="btn small" :disabled="reimportingId === a.id" @click="reimport(a)">
                       <Download :size="12" /> {{ t('models.installed.importAgain') }}
                     </button>
                     <button class="btn small ghost danger" @click="remove(a)"><Trash2 :size="12" /> {{ t('common.remove') }}</button>
                   </template>
-                  <!-- a model of another Mac gets only its two ways out: the rest does not fit the card and does not help -->
+                  <!-- a model of another Mac or without weights gets only its two ways out: the rest does not fit the card and does not help -->
                   <template v-else>
                     <button v-if="a.type === 'model' && baseOfAsset(a)" class="btn small ghost" :title="t('models.installed.lorasHint')" :aria-label="t('models.installed.lorasHint')" @click="findLoras(a)">
                       <Layers :size="12" />
@@ -679,6 +689,10 @@ async function startImport(force = false): Promise<void> {
               </template>
               <span v-else-if="info.minRamGb" class="tag" :class="{ warn: info.fits === false }">{{ t('models.add.ramTag', { gb: info.minRamGb }) }}</span>
               <HintBadge v-if="info.textMaySwap" notice start :text="t('models.recommended.textSwapHint')" />
+              <template v-if="info.tightGb">
+                <span class="tag warn">{{ t('models.recommended.tightTag') }}</span>
+                <HintBadge notice start :text="t('models.recommended.tightHint', { gb: info.tightGb })" />
+              </template>
               <span v-if="info.quant" class="tag">{{ t('models.add.compressed', { quant: info.quant }) }}</span>
               <span v-if="info.inPlace" class="tag">{{ t('models.add.inPlace') }}</span>
               <HintBadge v-if="info.inPlace" start :text="t('models.add.inPlaceHint')" />
@@ -899,6 +913,8 @@ a {
 /* six buttons (LoRAs, source, export, rename, Finder, trash) fit one row of a 230px card: 6 × 26 + 5 × 2 px */
 .row {
   display: flex;
+  justify-content: flex-end;  /* a wrapped line (no spacer in it) stays on the right like the first */
+  flex-wrap: wrap;  /* the text buttons of a card without weights ("Import again" + "Remove", longest in de/pt) wrap instead of running out of the card */
   align-items: center;
   gap: 2px;
   margin-top: auto;
@@ -907,6 +923,7 @@ a {
 
 .row .btn.small {
   padding: 0 6px;
+  white-space: nowrap;
 }
 
 .spacer {
@@ -1001,10 +1018,6 @@ select {
 @media (max-width: 860px) {
   .cards {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
-
-  .asset .row {
-    flex-wrap: wrap;
   }
 }
 </style>

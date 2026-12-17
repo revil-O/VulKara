@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
-import { describe, expect, it } from 'vitest'
-import { ImportError, ImportQueue, processRunner, publicRef, reason, toInfo, type ImportRunner } from './imports'
+import { describe, expect, it, vi } from 'vitest'
+import { ImportError, ImportQueue, processRunner, publicRef, reason, toInfo, versionReason, type ImportRunner } from './imports'
 import type { ImportRequest } from '@shared/api'
+import { setMainLang, t } from './i18n'
 
 const REQ: ImportRequest = { source: 'hf', ref: 'org/model' }
 
@@ -71,6 +72,97 @@ describe('imports', () => {
     expect(reason('NotEnoughSpace', 'Only 31 GB free on the models disk: models are installed with 50 GB free or more')).toMatch(/^Only 31 GB are free/)
   })
 
+  it('does not stall on a huge version name from Civitai (the name is set by the uploader)', () => {
+    const huge = 'Version ' + 'x can not be used: no model file in (only '.repeat(2000)
+    const t0 = Date.now()
+    reason('CivitaiError', huge)
+    reason('CivitaiError', 'No version of this model can run on this Mac: ' + huge)
+    expect(Date.now() - t0).toBeLessThan(500)
+  })
+
+  it('puts the refusals of Civitai into the app language and keeps unknown text', () => {
+    const c = (m: string): string => reason('CivitaiError', m)
+    expect(c('Version v2 can not be used: only nf4 files (ComfyUI / NVIDIA formats the Mac can not compute)')).toBe('Version v2 can not be used: it has only nf4 files (formats for ComfyUI / NVIDIA that the Mac can not compute).')
+    expect(c('Version v1 can not be used: no model file in .safetensors or .gguf (only Archive Model, SafeTensor Training Data; pickle formats are not loaded for safety)')).toContain('Archive Model, SafeTensor Training Data')
+    expect(c('No version of this model can run on this Mac: v3 (only fp8 files (ComfyUI / NVIDIA formats the Mac can not compute)); v2 (Flux: model type not supported)')).toMatch(/^No version of this model can run on this Mac: v3 \(only fp8/)
+    expect(c('This model has no downloadable versions')).toBe('This model has no downloadable versions.')
+    expect(c('Model not found on Civitai')).toBe('The model was not found on Civitai.')
+    expect(c('Civitai refused the request (HTTP 401). Save a Civitai API key in the settings.')).toContain('HTTP 401')
+    expect(c('Not a civitai.com link: https://x.org/a')).toContain('https://x.org/a')
+    expect(c('Could not find a model id in https://civitai.com/foo')).toContain('https://civitai.com/foo')
+    expect(c('Not a Civitai address: evil.example')).toContain('evil.example')
+    expect(c('Civitai redirected the download to an insecure address')).toMatch(/insecure/)
+    expect(c('Checksum mismatch, the download is damaged')).toMatch(/damaged/)
+    expect(c('Civitai needs an API key for this download. Save one in the settings.')).toMatch(/API key/)
+    expect(c('Civitai download failed: HTTP 503 Service Unavailable')).toContain('HTTP 503 Service Unavailable')
+    expect(c('Something else entirely')).toBe('Something else entirely')
+    expect(versionReason('only nf4 files (ComfyUI / NVIDIA formats the Mac can not compute)')).toBe('only nf4 files – formats the Mac can not compute')
+    expect(versionReason('no model file in .safetensors or .gguf (only Archive Model; pickle formats are not loaded for safety)')).toBe('no .safetensors or .gguf file – only Archive Model')
+    expect(versionReason('model type not supported')).toBe('model type not supported')
+    expect(versionReason('only a .pt file')).toBe('only a .pt file')
+    expect(versionReason(undefined)).toBeUndefined()
+  })
+
+  it('translates every version of the list of refused versions and keeps unknown parts', () => {
+    const c = (m: string): string => reason('CivitaiError', m)
+    const head = 'No version of this model can run on this Mac: '
+    expect(c(head + 'v3 (only fp8 files (ComfyUI / NVIDIA formats the Mac can not compute)); v2 (Flux: model type not supported)'))
+      .toBe(head + 'v3 (only fp8 files – formats the Mac can not compute); v2 (Flux: model type not supported)')
+    expect(c(head + 'v1 (no model file in .safetensors or .gguf (only Archive Model, VAE Model; pickle formats are not loaded for safety)); v0 (odd)'))
+      .toBe(head + 'v1 (no .safetensors or .gguf file – only Archive Model, VAE Model); v0 (odd)')
+  })
+
+  it('translates the note about left-out versions of the dry run', () => {
+    const note = 'Newer versions left out: NF4_6GB (Unet Only) (only nf4 files (ComfyUI / NVIDIA formats the Mac can not compute)); v2 (Flux: model type not supported)'
+    expect(toInfo({ label: 'x', note }).note)
+      .toBe('Newer versions left out: NF4_6GB (Unet Only) (only nf4 files – formats the Mac can not compute); v2 (Flux: model type not supported)')
+    setMainLang('de', 'de-DE')
+    try {
+      expect(toInfo({ label: 'x', note }).note)
+        .toBe('Neuere Versionen ausgelassen: NF4_6GB (Unet Only) (nur nf4-Dateien – Formate, die der Mac nicht rechnen kann); v2 (Flux: Modelltyp nicht unterstützt)')
+    } finally {
+      setMainLang('en', 'en-US')
+    }
+  })
+
+  it('shows a title that follows the app language in the language at the time of reading', () => {
+    const queue = new ImportQueue(() => ({ done: new Promise(() => {}), cancel: () => {} }), () => {})
+    queue.add(REQ, () => t('main.assets.importedAgain', { title: 'M' }))
+    expect(queue.list()[0].title).toBe('M (imported again)')
+    setMainLang('de', 'de-DE')
+    try {
+      expect(queue.list()[0].title).toBe('M (erneut importiert)')
+    } finally {
+      setMainLang('en', 'en-US')
+    }
+  })
+
+  it('shows an error that follows the app language in the language at the time of reading', async () => {
+    const queue = new ImportQueue(() => ({ done: Promise.reject(new ImportError(() => reason('GatedRepoError', ''), 'GatedRepoError')), cancel: () => {} }), () => {})
+    queue.add(REQ, 'M')
+    await vi.waitFor(() => expect(queue.list()[0].state).toBe('failed'))
+    const en = queue.list()[0].error
+    setMainLang('de', 'de-DE')
+    try {
+      expect(queue.list()[0].error).toBe(reason('GatedRepoError', ''))
+      expect(queue.list()[0].error).not.toBe(en)
+    } finally {
+      setMainLang('en', 'en-US')
+    }
+  })
+
+  it('uses the language of the app, with its placeholders', () => {
+    setMainLang('de', 'de-DE')
+    try {
+      expect(reason('CivitaiError', 'Version v2 can not be used: only nf4 files (ComfyUI / NVIDIA formats the Mac can not compute)'))
+        .toBe('Die Version v2 ist nicht nutzbar: Sie hat nur nf4-Dateien (Formate für ComfyUI / NVIDIA, die der Mac nicht rechnen kann).')
+      expect(reason('CivitaiError', 'No version of this model can run on this Mac: v2 (Flux: model type not supported)'))
+        .toBe('Keine Version dieses Modells läuft auf diesem Mac: v2 (Flux: Modelltyp nicht unterstützt)')
+    } finally {
+      setMainLang('en', 'en-US')
+    }
+  })
+
   it('translates the dry run of the importer', async () => {
     expect(toInfo({ arch: 'sdxl', label: 'SDXL', download_gb: 6.9, gated: false, plan: { fits: true, min_ram_gb: 12, quant: { unet: 'none' } } }))
       .toEqual({ kind: 'model', label: 'SDXL', arch: 'sdxl', downloadGb: 6.9, gated: false, fits: true, minRamGb: 12, streamed: false, textMaySwap: false, quant: undefined, inPlace: false, note: undefined, triggerWords: undefined })
@@ -78,6 +170,8 @@ describe('imports', () => {
       .toMatchObject({ kind: 'lora', triggerWords: ['styl3'], quant: 'q8' })
     expect(toInfo({ label: 'FLUX.1', plan: { fits: true, streamed: true, min_ram_gb: 14 } })).toMatchObject({ streamed: true, minRamGb: 14 })
     expect(toInfo({ label: 'Ming-Image', plan: { fits: true, text_may_swap: true } }).textMaySwap).toBe(true)
+    expect(toInfo({ label: 'Qwen-Image 2.1', plan: { fits: true, tight: true, encode_peak_gb: 12.4 } }).tightGb).toBe(12.4)
+    expect(toInfo({ label: 'Qwen-Image 2.1', plan: { fits: true, tight: false, encode_peak_gb: 12.4 } }).tightGb).toBeUndefined()
     // Civitai: the versions of the model to choose another
     expect(toInfo({ type: 'lora', source: 'civitai', model_id: 7, version_id: 71, model_name: 'Grain', version_name: 'v2',
       versions: [{ id: 71, name: 'v2', base_model: 'SDXL 1.0', usable: true, reason: '' }, { id: 70, name: 'v1', usable: false, reason: 'only a .pt file' }, { name: 'no id' }] }).civitai)

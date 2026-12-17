@@ -10,8 +10,8 @@ import type { ImportInfo, ImportJob, ImportRequest } from '@shared/api'
 import type { Command } from './runtimes'
 import { processEnv } from './env'
 import { lineSplitter } from './tool_process'
-import { engineLine, t } from './i18n'
-import type { PlainKey } from '@shared/i18n'
+import { engineLine, mainLanguage, t } from './i18n'
+import { translate, type Key, type PlainKey } from '@shared/i18n'
 
 export interface ImportRun {
   done: Promise<Record<string, unknown>>
@@ -31,8 +31,67 @@ const REASONS: Record<string, PlainKey> = {
   ConnectionError: 'main.imports.serverUnreachable',
 }
 
+// The texts of CivitaiError (engines/diffusers/civitai.py) with their changing parts as groups: the file types and
+// version list stay as Civitai names them. Keep in step with the Python texts; a text that matches none stays English.
+const CIVITAI: [RegExp, Key, string[]][] = [
+  [/^Version (.+?) can not be used: only (.+) files \(ComfyUI/, 'main.imports.civitaiOnlyFormats', ['version', 'types']],
+  [/^Version (.+?) can not be used: no model file in [^(]*\(only (.+); pickle/, 'main.imports.civitaiNoFile', ['version', 'types']],
+  [/^No version of this model can run on this Mac: (.+)$/, 'main.imports.civitaiNoVersion', ['list']],
+  [/^This model has no downloadable versions/, 'main.imports.civitaiNoVersions', []],
+  [/^Model not found on Civitai/, 'main.imports.civitaiNotFound', []],
+  [/^Civitai refused the request \(HTTP (\d+)\)/, 'main.imports.civitaiRefused', ['code']],
+  [/^Not a civitai\.com link: (.+)$/, 'main.imports.civitaiNotLink', ['ref']],
+  [/^Could not find a model id in (.+)$/, 'main.imports.civitaiNoId', ['ref']],
+  [/^Not a Civitai address: (.*)$/, 'main.imports.civitaiBadHost', ['host']],
+  [/^Civitai redirected the download to an insecure address/, 'main.imports.civitaiRedirect', []],
+  [/^Checksum mismatch/, 'main.imports.civitaiChecksum', []],
+  [/^Civitai needs an API key for this download/, 'main.imports.civitaiNeedsKey', []],
+  [/^Civitai download failed: (.+)$/, 'main.imports.civitaiDownload', ['detail']],
+]
+
+const CIVITAI_VERSION: [RegExp, Key, string[]][] = [
+  [/^only (.+) files \(ComfyUI/, 'main.imports.civitaiVerOnly', ['types']],
+  [/^no model file in .*\(only (.+); pickle/, 'main.imports.civitaiVerNoFile', ['types']],
+  [/^model type not supported$/, 'main.imports.civitaiVerType', []],
+]
+
+const MAX_TRANSLATED = 4000
+
+/** The first table row that matches text, as the translated sentence; undefined when none does (or text is huge). */
+function fromTable(table: [RegExp, Key, string[]][], text: string): string | undefined {
+  if (text.length > MAX_TRANSLATED) return undefined
+  for (const [re, key, names] of table) {
+    const m = re.exec(text)
+    if (m) return translate(mainLanguage().lang, key, Object.fromEntries(names.map((n, i) => [n, m[i + 1]])))
+  }
+}
+
+/** Why a version in the version choice can not be used, in the app language (unknown text stays as it is). */
+export function versionReason(text: string | undefined): string | undefined {
+  return text && fromTable(CIVITAI_VERSION, text) || text
+}
+
+// "name (reason); name (Base: model type not supported); …" as civitai.py builds it; the reasons contain ";" and
+// brackets themselves, so the items are matched by their three known reason shapes, not split at ";".
+const VERSION_ITEM = /(.+?) \((only .+? files \(ComfyUI[^)]*\)|no model file in [^(]*\(only .+?; pickle[^)]*\)|[^;()]+: model type not supported)\)(; |$)/g
+const translateList = (list: string): string => list.replace(VERSION_ITEM, (_m, name: string, why: string, sep: string) => {
+  const [, base, rest] = /^(.+?): (model type not supported)$/.exec(why) ?? []
+  return `${name} (${base ? `${base}: ${versionReason(rest)}` : versionReason(why)})${sep}`
+})
+
+/** The importer's note of a dry run in the app language; "Newer versions left out: …" carries a version list. */
+function note(text: string): string {
+  return text.replace(/^Newer versions left out: (.+)$/, (_m, list: string) => translate(mainLanguage().lang, 'main.imports.civitaiLeftOut', { list: translateList(list) }))
+}
+
 /** What the importer reported, as one sentence for the page. */
 export function reason(code: string, message: string): string {
+  // Civitai's texts carry version names the uploader chose: a huge one stays untranslated (the patterns backtrack)
+  if (code === 'CivitaiError' && message.length <= MAX_TRANSLATED) {
+    const text = message.trim()
+    const line = fromTable(CIVITAI, text.replace(/^(No version of this model can run on this Mac: )(.+)$/, (_m, head: string, list: string) => head + translateList(list)))
+    if (line) return line
+  }
   if (code === 'NotEnoughSpace') return t('main.imports.notEnoughSpace', { free: /(\d+) GB free/.exec(message)?.[1] ?? '?' })
   if (REASONS[code]) return t(REASONS[code])
   const line = message.replace(/\(Request ID:[^)]*\)/g, '').split('\n').map((l) => l.trim()).find(Boolean)
@@ -40,8 +99,11 @@ export function reason(code: string, message: string): string {
 }
 
 export class ImportError extends Error {
-  constructor(message: string, readonly code: string) {
-    super(message)
+  /** the sentence in the app language at the time of asking (undefined: the message has no translation) */
+  readonly textOf?: () => string
+  constructor(message: string | (() => string), readonly code: string) {
+    super(typeof message === 'function' ? message() : message)
+    if (typeof message === 'function') this.textOf = message
   }
 }
 
@@ -76,7 +138,7 @@ export function processRunner(command: (args: string[]) => Command | undefined, 
     const cmd = command(args)
     if (!cmd) {
       return {
-        done: Promise.reject(new ImportError(t('main.imports.noRuntime'), 'no_runtime')),
+        done: Promise.reject(new ImportError(() => t('main.imports.noRuntime'), 'no_runtime')),
         cancel: () => {},
       }
     }
@@ -109,7 +171,10 @@ export function processRunner(command: (args: string[]) => Command | undefined, 
       proc.on('close', (code) => {
         if (cancelled) reject(new ImportError(t('main.status.cancelled'), 'cancelled'))
         else if (code === 0 && result) resolve(result)
-        else if (error) reject(new ImportError(reason(String(error.code ?? ''), String(error.message ?? '')), String(error.code ?? 'failed')))
+        else if (error) {
+          const why = String(error.code ?? ''), message = String(error.message ?? '')
+          reject(new ImportError(() => reason(why, message), String(error.code ?? 'failed')))
+        }
         else reject(new ImportError(stderr.trim().split('\n').pop() || `exit code ${code}`, 'failed'))
       })
     })
@@ -133,9 +198,10 @@ export function toInfo(summary: Record<string, unknown>): ImportInfo {
     minRamGb: num(plan.min_ram_gb),
     streamed: plan.streamed === true,
     textMaySwap: plan.text_may_swap === true,
+    tightGb: plan.tight === true ? num(plan.encode_peak_gb) : undefined,
     quant,
     inPlace: summary.in_place === true,
-    note: typeof summary.note === 'string' && summary.note ? summary.note : undefined,
+    note: typeof summary.note === 'string' && summary.note ? note(summary.note) : undefined,
     triggerWords: Array.isArray(summary.trigger_words) ? (summary.trigger_words as string[]) : undefined,
     civitai: civitaiOf(summary),
   }
@@ -147,12 +213,16 @@ function civitaiOf(summary: Record<string, unknown>): ImportInfo['civitai'] {
   if (summary.source !== 'civitai' || !modelId || !versionId) return undefined
   const text = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined)
   const versions = (Array.isArray(summary.versions) ? summary.versions as Record<string, unknown>[] : [])
-    .filter((v) => num(v.id)).map((v) => ({ id: num(v.id)!, name: text(v.name), baseModel: text(v.base_model), usable: v.usable === true, reason: text(v.reason) }))
+    .filter((v) => num(v.id)).map((v) => ({ id: num(v.id)!, name: text(v.name), baseModel: text(v.base_model), usable: v.usable === true, reason: versionReason(text(v.reason)) }))
   return { modelId, versionId, modelName: text(summary.model_name), versionName: text(summary.version_name), versions }
 }
 
 interface Entry extends ImportJob {
   run?: ImportRun
+  /** a title that follows the app language: asked again whenever the list is read */
+  titleOf?: () => string
+  /** the same for the reason of a failure */
+  errorOf?: () => string
 }
 
 const OPEN = ['waiting', 'running']
@@ -172,9 +242,10 @@ export class ImportQueue {
     return toInfo(await this.runner(req, true, () => {}).done)
   }
 
-  add(req: ImportRequest, title: string): string {
+  add(req: ImportRequest, title: string | (() => string)): string {
     const id = randomUUID()
-    this.entries.push({ id, title, request: req, state: 'waiting', stage: '', percent: -1 })
+    const titleOf = typeof title === 'function' ? title : undefined
+    this.entries.push({ id, title: titleOf ? titleOf() : title as string, titleOf, request: req, state: 'waiting', stage: '', percent: -1 })
     this.changed()
     this.pump()
     return id
@@ -196,7 +267,7 @@ export class ImportQueue {
   }
 
   list(): ImportJob[] {
-    return this.entries.map(({ run: _run, ...job }) => ({ ...job }))
+    return this.entries.map(({ run: _run, titleOf, errorOf, ...job }) => ({ ...job, title: titleOf?.() ?? job.title, error: errorOf?.() ?? job.error }))
   }
 
   get busy(): boolean {
@@ -229,6 +300,7 @@ export class ImportQueue {
       (err: ImportError) => {
         entry.state = err.code === 'cancelled' ? 'cancelled' : 'failed'
         entry.error = err.code === 'cancelled' ? undefined : err.message
+        entry.errorOf = err.code === 'cancelled' ? undefined : err.textOf
       },
     ).finally(() => {
       entry.run = undefined

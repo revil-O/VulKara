@@ -257,7 +257,7 @@ def quad_size(q, aspect, w, h):
         r = PAPER[aspect] if left + right >= top + bottom else 1 / PAPER[aspect]
     else:
         raise ValueError(f"unknown aspect {aspect}")
-    long = max(_sides(q))
+    long = min(max(_sides(q)), math.hypot(w, h))  # a skewed frame must not blow the output up beyond the picture
     return (max(1, round(long)), max(1, round(long / r))) if r >= 1 else (max(1, round(long * r)), max(1, round(long)))
 
 

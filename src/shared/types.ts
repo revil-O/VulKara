@@ -10,6 +10,8 @@ export interface ModelMeta {
   runtime: 'diffusers' | 'mlx' | 'comfyui'
   kind: 'image' | 'video'
   minRamGb?: number
+  /** tight on this Mac: reading a new prompt needs this many GB, above the plan's budget (model.json plan) */
+  tightGb?: number
   defaults?: Record<string, number | string>
   /** what the model's maker recommends (its card), with where it was read; over the defaults (maker_settings.py) */
   maker?: Record<string, number | string>
@@ -38,6 +40,8 @@ export interface ModelMeta {
   /** imported on another Mac and copied here (src/main/foreign_mac.ts): that Mac's memory where known, and whether
    * its source (a file that is still there, a Hugging Face or Civitai link) is there to import it again */
   foreignMac?: { ramGb?: number; canReimport: boolean }
+  /** its folder has no weight files (src/main/assets.ts weightsMissing), and whether its source is there to import it again */
+  incomplete?: { canReimport: boolean }
 }
 
 /** An installed model or LoRA. */

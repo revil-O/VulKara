@@ -1221,6 +1221,10 @@
    "foreignWhyRam": "Auf einem anderen Mac ({gb} GB) importiert und hierher kopiert. Ein Import trifft Entscheidungen für den Mac, auf dem er stattfindet (Speicherplan, FP8 als GGUF gespeichert, komprimierte Kopien), daher läuft diese Kopie hier nicht.",
    "foreignWhy": "Auf einem anderen Mac importiert und hierher kopiert. Ein Import trifft Entscheidungen für den Mac, auf dem er stattfindet (Speicherplan, FP8 als GGUF gespeichert, komprimierte Kopien), daher läuft diese Kopie hier nicht.",
    "foreignReimport": "„Erneut importieren“ legt es in den Papierkorb und importiert es von seiner Quelle, unter demselben Namen.",
+   "incomplete": "Unvollständig – erneut importieren oder entfernen",
+   "incompleteRemove": "Unvollständig – entfernen und neu importieren",
+   "incompleteWhy": "Sein Ordner enthält keine Gewichtsdateien (ein abgebrochener Import oder gelöschte Dateien), darum läuft es nicht.",
+   "incompleteNoSource": "Seine Quelle ist nicht mehr vorhanden: Entferne es und importiere das Modell erneut („Hinzufügen“).",
    "foreignNoFileHint": "Seine Originaldatei ist nicht vorhanden: Entferne es und importiere das Modell aus seiner Datei („Hinzufügen“), um es auf diesem Mac zu nutzen.",
    "choosingWhere": "Speicherort wird gewählt",
    "savedAs": "Gespeichert als {file}"
@@ -1242,6 +1246,8 @@
    "streamedTag": "{gb} GB RAM · SSD-Streaming",
    "streamedHint": "Zu groß für den Arbeitsspeicher dieses Macs: Es läuft per Streaming von der SSD, langsamer, in voller Qualität.",
    "textSwapHint": "Auf diesem Mac ist der Text-Encoder größer als der freie Speicher: Das Lesen des Prompts kann die Auslagerung nutzen und länger dauern. Das Bild selbst läuft wie gewohnt.",
+   "tightTag": "Speicher knapp",
+   "tightHint": "Knapp auf diesem Mac: Das Lesen eines neuen Prompts braucht etwa {gb} GB, etwas mehr, als der Speicherplan frei lässt. macOS lagert dafür eine halbe Minute lang andere Programme aus; das Bild selbst läuft wie gewohnt, ein schon benutzter Prompt wird nicht neu gelesen. Beim ersten Start wird das Modell einmal in 8 Bit umgewandelt (etwa 4 Minuten auf einem Mac mini mit 16 GB), auch das nutzt die Auslagerung.",
    "ramTag": "Mac ab {gb} GB RAM",
    "downloadTag": "{gb} GB Download",
    "tooLittleMemory": "Braucht mehr Arbeitsspeicher, als dieser Mac hat.",
@@ -2298,7 +2304,8 @@
    "reimportStarted": "Inzwischen wurde etwas gestartet: Importiere erneut, wenn die Warteschlange leer ist.",
    "importedAgain": "{title} (erneut importiert)",
    "importedElsewhereRam": "{name} wurde auf einem anderen Mac ({ram} GB) importiert und hierher kopiert: Importiere es auf diesem Mac erneut aus seiner Datei oder entferne es (Modelle).",
-   "importedElsewhere": "{name} wurde auf einem anderen Mac importiert und hierher kopiert: Importiere es auf diesem Mac erneut aus seiner Datei oder entferne es (Modelle)."
+   "importedElsewhere": "{name} wurde auf einem anderen Mac importiert und hierher kopiert: Importiere es auf diesem Mac erneut aus seiner Datei oder entferne es (Modelle).",
+   "weightsMissing": "{name}: Seine Gewichtsdateien fehlen (Import abgebrochen?). Importiere es erneut oder entferne es (Modelle)."
   },
   "imports": {
    "sayWhat": "Gib an, was importiert werden soll.",
@@ -2311,7 +2318,24 @@
    "noSuchFile": "Das Repository enthält diese Datei nicht.",
    "hfUnreachable": "Hugging Face ist nicht erreichbar. Prüfe die Internetverbindung.",
    "serverUnreachable": "Der Server ist nicht erreichbar. Prüfe die Internetverbindung.",
-   "notEnoughSpace": "Auf dem Modelllaufwerk sind nur {free} GB frei. Modelle und LoRAs werden erst ab 50 GB freiem Platz installiert: Gib Platz frei oder wähle in den Einstellungen einen anderen Modellordner."
+   "notEnoughSpace": "Auf dem Modelllaufwerk sind nur {free} GB frei. Modelle und LoRAs werden erst ab 50 GB freiem Platz installiert: Gib Platz frei oder wähle in den Einstellungen einen anderen Modellordner.",
+   "civitaiOnlyFormats": "Die Version {version} ist nicht nutzbar: Sie hat nur {types}-Dateien (Formate für ComfyUI / NVIDIA, die der Mac nicht rechnen kann).",
+   "civitaiNoFile": "Die Version {version} ist nicht nutzbar: Sie hat keine Modelldatei als .safetensors oder .gguf (nur {types}; Pickle-Formate werden aus Sicherheitsgründen nicht geladen).",
+   "civitaiNoVersion": "Keine Version dieses Modells läuft auf diesem Mac: {list}",
+   "civitaiLeftOut": "Neuere Versionen ausgelassen: {list}",
+   "civitaiNoVersions": "Dieses Modell hat keine herunterladbaren Versionen.",
+   "civitaiNotFound": "Das Modell wurde auf Civitai nicht gefunden.",
+   "civitaiRefused": "Civitai hat die Anfrage abgelehnt (HTTP {code}). Hinterlege in den Einstellungen einen Civitai-API-Schlüssel.",
+   "civitaiNotLink": "Das ist kein civitai.com-Link: {ref}",
+   "civitaiNoId": "In {ref} wurde keine Modell-ID gefunden.",
+   "civitaiBadHost": "Das ist keine Civitai-Adresse: {host}",
+   "civitaiRedirect": "Civitai hat den Download auf eine unsichere Adresse umgeleitet, deshalb wurde er abgebrochen.",
+   "civitaiChecksum": "Die Prüfsumme stimmt nicht: Der Download ist beschädigt.",
+   "civitaiNeedsKey": "Civitai verlangt für diesen Download einen API-Schlüssel. Hinterlege ihn in den Einstellungen.",
+   "civitaiDownload": "Der Civitai-Download ist fehlgeschlagen: {detail}",
+   "civitaiVerOnly": "nur {types}-Dateien – Formate, die der Mac nicht rechnen kann",
+   "civitaiVerNoFile": "keine .safetensors- oder .gguf-Datei – nur {types}",
+   "civitaiVerType": "Modelltyp nicht unterstützt"
   },
   "helpers": {
    "installing": "Eine Runtime wird installiert: Lade Hilfsmodelle herunter, wenn sie fertig ist.",
@@ -2404,6 +2428,7 @@
    "needsDiffusers": "Fotos auf einem Scan werden mit der Diffusers-Runtime gefunden: Installiere sie unter Einstellungen → Runtimes",
    "restored": "restauriert",
    "badFrames": "Ein Rahmen dieses Scans ist kein Rechteck, das VulKara ausschneiden kann; zieh ihn neu",
+   "heicBusy": "{name}: Das HEIC-Foto konnte nicht vorbereitet werden, Entwickeln exportiert noch. Versuche es noch einmal, wenn es fertig ist.",
    "heicFailed": "{name}: Das HEIC-Foto konnte nicht vorbereitet werden ({reason}). Versuche es noch einmal, wenn Entwickeln nichts mehr exportiert."
   }
  },

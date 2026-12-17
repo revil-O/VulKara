@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { controlsFor, cropForRatio, dragCrop, exportSummary, keptExport, leftOver, listKey, nudgeCrop, shown, type Can } from './develop_ui'
+import { controlsFor, cropForRatio, dragCrop, exportSummary, keptExport, leftOver, listFocusable, listKey, listRow, rowAfterRemove, rowLabel, nudgeCrop, shown, type Can } from './develop_ui'
 
 const none: Can = { noise: false, sharpness: false, detail: false, moire: false, lensCorrection: false, highlightRecovery: false, localToneMap: false }
 const all: Can = { noise: true, sharpness: true, detail: true, moire: true, lensCorrection: true, highlightRecovery: true, localToneMap: true }
@@ -101,6 +101,18 @@ describe('listKey', () => {
   })
 })
 
+describe('listRow', () => {
+  it('takes the row of the focused select button, not the open one', () => {
+    expect(listRow('develop-photo-3', 0)).toBe(3)
+    expect(listRow('develop-photo-0', 2)).toBe(0)
+  })
+  it('falls back to the open row on the page body or another element', () => {
+    expect(listRow('', 2)).toBe(2)
+    expect(listRow(undefined, 1)).toBe(1)
+    expect(listRow('develop-mark-3', 1)).toBe(1)
+  })
+})
+
 describe('nudgeCrop', () => {
   const c = { x: 0.2, y: 0.2, w: 0.5, h: 0.5 }
   const m = { shift: false, alt: false }
@@ -158,5 +170,26 @@ describe('leftOver', () => {
   it('keeps list pictures, the open picture and Before', () => {
     expect(leftOver(['a', 'b', 'c', 'd', 'e', undefined], [{ thumbFile: 'a' }, {}], 'b', 'c')).toEqual(['d', 'e'])
     expect(leftOver(['a'], [], '', '')).toEqual(['a'])
+  })
+})
+
+describe('list focus', () => {
+  it('the list keys count on the page body and on a photo button, not on checkbox, delete button or others', () => {
+    expect(listFocusable(true, false)).toBe(true)
+    expect(listFocusable(false, true)).toBe(true)
+    expect(listFocusable(false, false)).toBe(false)
+  })
+  it('after a delete the focus goes to the next row, the last one to the previous, an empty list to nothing', () => {
+    expect(rowAfterRemove(0, 3)).toBe(0)
+    expect(rowAfterRemove(1, 3)).toBe(1)
+    expect(rowAfterRemove(2, 3)).toBe(1)
+    expect(rowAfterRemove(0, 1)).toBeNull()
+  })
+})
+
+describe('rowLabel', () => {
+  it('names own label first, then the file name of the same row', () => {
+    expect(rowLabel('mark', 2)).toBe('develop-mark-2 develop-file-2')
+    expect(rowLabel('remove', 0)).toBe('develop-remove-0 develop-file-0')
   })
 })

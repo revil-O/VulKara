@@ -130,6 +130,21 @@ export function listKey(key: string, mods: { meta: boolean; ctrl: boolean; alt: 
   return null
 }
 
+/** The row the list keys act on: the focused select button's (id develop-photo-<i>), else the open one. */
+export const listRow = (focusId: string | undefined, chosen: number): number => {
+  const m = /^develop-photo-(\d+)$/.exec(focusId ?? '')
+  return m ? Number(m[1]) : chosen
+}
+
+/** The list keys count on the page body and on a photo's select button; checkbox and delete button keep their own keys. */
+export const listFocusable = (onBody: boolean, onPick: boolean): boolean => onBody || onPick
+
+/** The row to focus after row i was removed from count rows: the next one (now at i), the last one falls back to the previous; null = list empty. */
+export const rowAfterRemove = (i: number, count: number): number | null => (count > 1 ? Math.min(i, count - 2) : null)
+
+/** aria-labelledby of a row's checkbox or delete button: its own label first, then the file name. */
+export const rowLabel = (own: 'mark' | 'remove', i: number): string => `develop-${own}-${i} develop-file-${i}`
+
 /** A note as a key; the template translates it. */
 export type DevelopNote = { key: string; args?: Record<string, string | number> }
 

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Oliver Schmidt
 // Installed models and LoRAs: every folder of the models / LoRA folder with a manifest (model.json, lora.json).
 
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { foreignMac, reimportRequest, thisMac } from './foreign_mac'
 import { writeDisplayName } from './manifest'
 import { lorasDir, modelsDir } from './settings'
@@ -21,12 +21,18 @@ function readJson(file: string): Raw | undefined {
   }
 }
 
+function tightGb(plan: unknown): number | undefined {
+  const p = plan as Raw | undefined
+  return p?.tight === true && typeof p.encode_peak_gb === 'number' ? p.encode_peak_gb : undefined
+}
+
 function meta(m: Raw, type: Asset['type'], folder: string): ModelMeta {
   const runtime = m.runtime === 'mlx' || m.runtime === 'comfyui' ? m.runtime : 'diffusers'
   return {
     arch: String(m.arch ?? ''), family: String(m.family ?? ''), label: String(m.label ?? ''), runtime,
     kind: m.kind === 'video' ? 'video' : 'image',
     minRamGb: typeof m.min_ram_gb === 'number' ? m.min_ram_gb : undefined,
+    tightGb: tightGb(m.plan),
     defaults: (m.defaults as ModelMeta['defaults']) ?? undefined,
     maker: (m.maker as ModelMeta['maker']) ?? undefined,
     resolutions: Array.isArray(m.resolutions) ? (m.resolutions as number[]) : undefined,
@@ -44,7 +50,66 @@ function meta(m: Raw, type: Asset['type'], folder: string): ModelMeta {
     trainable: canTrain(m) || undefined,
     unsupported: typeof m.unsupported === 'string' && m.unsupported ? m.unsupported : undefined,
     foreignMac: type === 'model' ? foreign(m, folder) : undefined,
+    incomplete: type === 'model' && weightsMissing(m, folder) ? { canReimport: reimportRequest(m, folder) !== undefined } : undefined,
   }
+}
+
+// as engines/diffusers/importer.py WEIGHT_EXTS (+ .npz)
+const WEIGHT_EXTS = ['.safetensors', '.gguf', '.bin', '.ckpt', '.pt', '.pth', '.onnx', '.onnx_data', '.msgpack', '.h5', '.npz']
+
+// a weight file in dir or one folder below it (Diffusers components, mflux packages); exFAT's ._ files do not count
+function hasWeights(dir: string, depth = 1): boolean {
+  let entries
+  try {
+    entries = readdirSync(dir, { withFileTypes: true })
+  } catch (err) {
+    // only a missing folder has no weights; one macOS does not let the app read (privacy) may well have them
+    const code = (err as NodeJS.ErrnoException).code
+    return !(code === 'ENOENT' || code === 'ENOTDIR') || offline(dir)
+  }
+  return entries.some((e) => {
+    if (e.name.startsWith('._')) return false
+    const path = join(dir, e.name)
+    if (WEIGHT_EXTS.some((x) => e.name.toLowerCase().endsWith(x)) && there(path)) return true
+    return depth > 0 && (e.isDirectory() || e.isSymbolicLink()) && hasWeights(path, depth - 1)
+  })
+}
+
+// on a drive that is not plugged in the drive is missing, not the weights (as engines/diffusers/recheck.py _volume_missing)
+function volumeMissing(path: string): boolean {
+  const parts = path.split('/')
+  return parts.length > 2 && parts[1] === 'Volumes' && !existsSync(parts.slice(0, 3).join('/'))
+}
+
+// a link to a file on a drive that is not plugged in (importer.py _link_or_symlink: the user's file on another disk)
+function offline(path: string): boolean {
+  try {
+    return volumeMissing(resolve(dirname(path), readlinkSync(path)))
+  } catch {
+    return false
+  }
+}
+
+const there = (path: string): boolean => existsSync(path) || offline(path)
+
+/**
+ * True when a model's folder has not a single weight file (an import cut off, weights deleted): the weights folder of
+ * a repo layout, or the file of a single-file / ComfyUI layout (model.json "file"). Only "none at all" counts: parts
+ * may be fetched at their first use. An unknown layout, or a path on a drive that is not plugged in, counts as there.
+ */
+export function weightsMissing(m: Raw, folder: string): boolean {
+  const ref = m.layout === 'repo' ? m.weights_dir : ['single_full', 'single_denoiser', 'comfy_files'].includes(String(m.layout)) ? m.file : undefined
+  if (typeof ref !== 'string' || !ref) return false
+  const path = isAbsolute(ref) ? ref : join(folder, ref)
+  if (volumeMissing(path)) return false
+  return m.layout === 'repo' ? !hasWeights(path) : !there(path)
+}
+
+/** Why a job or a bake can not use the model of this manifest because its weights are missing, undefined when they are there. */
+export function incompleteRefusal(m: Raw, folder: string): string | undefined {
+  if (!weightsMissing(m, folder)) return undefined
+  const own = typeof m.display_name === 'string' ? m.display_name.trim() : ''
+  return t('main.assets.weightsMissing', { name: own || (typeof m.name === 'string' && m.name) || basename(folder) })
 }
 
 // imported on another Mac and copied here (foreign_mac.ts)

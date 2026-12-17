@@ -3,6 +3,7 @@
 """Qwen-Image (20B MMDiT) and Qwen-Image 2.1 (7B): detection, GGUF headers, RAM plans, the import of single
 files from a Hugging Face repo and the prompt encoding. No network: the Hub is replaced by fakes."""
 import hashlib
+import json
 import shutil
 import types
 
@@ -131,6 +132,98 @@ def test_memory_plans_of_the_gguf_files():
     assert not _gguf_plan("qwen_image21", 4.29, 16)["fits"]
     # Qwen-Image's 20B transformer in 4 bit (11.3 GB) needs a 32 GB Mac
     assert not _gguf_plan("qwen_image", 11.31, 24)["fits"] and _gguf_plan("qwen_image", 11.31, 32)["fits"]
+
+
+# the parameter counts the import on the Mac mini wrote into model.json
+QWEN21_COMPS = {"text_encoder": 8.767123696, "transformer": 7.115124736, "vae": 0.337740404}
+
+
+def test_qwen21_on_16gb_shows_the_measured_encoding_peak_and_is_tight():
+    # MEASUREMENTS 7do (Mac mini M4 16 GB, 768², 8 steps): a new prompt peaked at 12.30-12.36 GB while the 8 bit text
+    # encoder was loaded and read, the plan counted 10.9 for that phase and the app showed 10.68 (the denoising)
+    info = {"arch": "qwen_image21", "components": QWEN21_COMPS, "denoiser": "transformer", "layout": "repo"}
+    p = importer.make_plan(info, ram_gb=16)
+    # the choice stays (decision 2026-12-06: no 4 bit text encoder), only what the plan reports changes
+    assert p["quant"] == {"transformer": "q8", "text_encoder": "q8"} and p["releases_denoiser"]
+    assert p["est_peak_gb"] == 11.9
+    assert p["encode_peak_gb"] == 12.4 and p["tight"]
+    assert memory.peak_at(p, 768, 768) == 12.4
+    assert memory.peak_at(p, 1024, 1024) == 12.4
+    # a Mac whose budget holds the text encoder next to the transformer encodes without stages: nothing to report
+    assert "encode_peak_gb" not in importer.make_plan(info, ram_gb=32)
+
+
+def test_qwen21_gguf_plan_has_no_measured_encoding_peak():
+    # the 1.5 GB were measured on the Diffusers repo (7do): a GGUF file (fixed size, like the recheck) reports none
+    info = {"arch": "qwen_image21", "components": QWEN21_COMPS, "denoiser": "transformer", "layout": "single_denoiser",
+            "gguf": True, "denoiser_fixed_gb": 7.07}
+    p = importer.make_plan(info, ram_gb=24)
+    assert p["staged_text_encoder"] and "encode_peak_gb" not in p and "tight" not in p
+
+
+def test_qwen21_gguf_engine_plans_without_the_measured_encoding_peak(tmp_path, monkeypatch):
+    # the engine plans a GGUF file like the import does (cfe209b): the 1.5 GB were measured on the Diffusers repo only
+    monkeypatch.setenv("VK_SSD_STREAMING", "off")
+    monkeypatch.setattr(engine.registry, "runtime_too_old", lambda arch: None)
+    (tmp_path / "q.gguf").write_bytes(b"0")
+    size = engine.os.path.getsize
+    monkeypatch.setattr(engine.os.path, "getsize", lambda p: int(7.07 * 1024 ** 3) if p.endswith(".gguf") else size(p))
+    base = {"weights_dir": "weights", "engine": "diffusers", "arch": "qwen_image21", "denoiser": "transformer",
+            "components": QWEN21_COMPS, "quant_request": "auto"}
+    (tmp_path / "model.json").write_text(json.dumps({**base, "layout": "single_denoiser", "file": "q.gguf",
+                                                     "file_format": "gguf"}))
+    p = engine.LoadedModel(str(tmp_path), "cpu", ram_gb=24).plan
+    assert p["staged_text_encoder"] and "encode_peak_gb" not in p and "tight" not in p
+    (tmp_path / "model.json").write_text(json.dumps({**base, "layout": "repo"}))
+    assert engine.LoadedModel(str(tmp_path), "cpu", ram_gb=24).plan["encode_peak_gb"] == 19.9
+
+
+def test_qwen21_on_24gb_keeps_its_choice_and_is_tight_too():
+    info = {"arch": "qwen_image21", "components": QWEN21_COMPS, "denoiser": "transformer", "layout": "repo"}
+    p = importer.make_plan(info, ram_gb=24)
+    before = memory.fitting_plan(QWEN21_COMPS, "transformer", "qwen_image21", 24)  # without the measured 1.5 GB
+    assert {k: p[k] for k in before} == before
+    # the transformer stays while the prompt is read: 9.2 + 7.5 + 0.7 + 1.0 + 1.5 against a budget of 19.2 (computed)
+    assert p["staged_text_encoder"] and p["encode_peak_gb"] == 19.9 and p["tight"]
+
+
+def test_a_staged_plan_of_another_family_reports_no_encoding_peak():
+    spec = registry.ARCHS["flux1_dev"]
+    p = importer.make_plan({"arch": "flux1_dev", "components": spec["fallback_params"], "denoiser": spec["denoiser"],
+                            "layout": "repo"}, ram_gb=24)
+    assert p["staged_text_encoder"] and "encode_peak_gb" not in p and "tight" not in p
+    for side in (768, 1024):
+        act, at = memory.activations_at(p, side, side)
+        old = max(p["est_peak_gb"] if p["est_peak_gb"] > p["denoise_peak_gb"] else 0, p["denoise_peak_gb"] - act + at)
+        assert memory.peak_at(p, side, side) == old
+
+
+def _write_model(folder, manifest):
+    folder.mkdir(parents=True)
+    (folder / "model.json").write_text(json.dumps(manifest))
+
+
+def test_the_recheck_adds_the_encoding_peak_to_an_old_qwen21_plan(tmp_path):
+    import recheck
+    info = {"arch": "qwen_image21", "components": QWEN21_COMPS, "denoiser": "transformer", "layout": "repo"}
+    old_plan = {k: v for k, v in importer.make_plan(info, ram_gb=16).items() if k not in ("encode_peak_gb", "tight")}
+    qwen = {"name": "Qwen-Image-2.1", "arch": "qwen_image21", "family": "qwen_image21", "layout": "repo",
+            "denoiser": "transformer", "components": QWEN21_COMPS, "quant_request": "auto", "plan": old_plan,
+            "min_ram_gb": old_plan["min_ram_gb"]}
+    spec = registry.ARCHS["flux1_dev"]
+    flux_plan = importer.make_plan({"arch": "flux1_dev", "components": spec["fallback_params"],
+                                    "denoiser": spec["denoiser"], "layout": "repo"}, ram_gb=24)
+    flux = {"name": "FLUX.1-dev", "arch": "flux1_dev", "family": "flux1", "layout": "repo", "denoiser": spec["denoiser"],
+            "components": spec["fallback_params"], "plan": flux_plan, "min_ram_gb": flux_plan["min_ram_gb"]}
+    _write_model(tmp_path / "models" / "Qwen-Image-2.1", qwen)
+    _write_model(tmp_path / "models" / "FLUX.1-dev", flux)
+    report = recheck.recheck(str(tmp_path / "models"), None, apply=True, ram_gb=32)
+    assert [r["name"] for r in report] == ["Qwen-Image-2.1"]
+    new = json.loads((tmp_path / "models" / "Qwen-Image-2.1" / "model.json").read_text())
+    # made for the Mac the plan was made for (16 GB), not for the one running the check
+    assert new["plan"] == {**old_plan, "encode_peak_gb": 12.4, "tight": True}
+    assert json.loads((tmp_path / "models" / "FLUX.1-dev" / "model.json").read_text()) == flux
+    assert recheck.recheck(str(tmp_path / "models"), None, ram_gb=32) == []  # once is enough
 
 
 def test_gguf_files_stream_too():
