@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7dp). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7dq). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -1060,6 +1060,11 @@ const MORE = [
       ['1664 × 1088, 17 s, 1 + 1 steps, without streaming', '', null, ['stage 1 612 s', 'stopped in stage 2 by the swap guard (+8.7 GB)']],
       ['1664 × 1088, 20 s, 1 + 1 steps, L1', '', null, ['stage 1 782 s', 'stopped at stage 2 by the swap guard (+8.3 GB)']],
       ['1664 × 1088, 10 s, full steps (8 + 3), L1', 'peak 15.01 GB, swap +1.3 GB', null, ['10,715 s', 'runs to the end']]] }] },
+  { id: 'qwen-gguf-swap', tip: '7dq', title: 'Qwen-Image 2.1 GGUF on 16 GB: the first job swaps, the second does not',
+    sub: 'Qwen-Image 2.1 GGUF Q4_K_M (unsloth) on a Mac mini M4 with 16 GB, in the 0.11.13 test build, two text jobs one after the other through the app queue: 512², 8 steps, seed 7, the model\'s default guidance. Swap read back from vm_stat. The first job quantizes and caches the text encoder once (30.6 s) and reads 6.1 GB back from the swap; the second runs from the cache without swapping, in under half the time. Since 0.11.13 the note on such swap reads names this one-time conversion instead of other programs.',
+    tables: [{ bar: true, heads: ['Job', 'note', 's', 'read back from swap'], rows: [
+      ['1: quantizes and caches the text encoder', 'swap note', 323, ['323', '6.1 GB']],
+      ['2: from the cache', 'no note', 154, ['154', '0.05 GB']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {
