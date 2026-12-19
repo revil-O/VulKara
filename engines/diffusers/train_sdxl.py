@@ -30,6 +30,16 @@ def _crop_to(im, side):
     return im.crop((left, top, left + side, top + side))
 
 
+def _encode(vae, processor, im, device):
+    """Latents of one picture with the VAE as the engine left it: on MPS bfloat16, whose encode casts its input to
+    bfloat16 (engine._bf16_vae); float32 weights there failed (issue #6). bfloat16 has float32's range, no overflow."""
+    import torch
+    if vae.dtype == torch.float16:
+        vae.to(torch.float32)  # the SDXL VAE overflows in float16
+    pixels = processor.preprocess(im).to(device, vae.dtype)
+    return vae.encode(pixels).latent_dist.sample() * vae.config.scaling_factor
+
+
 def main(job_path):
     import torch
     from engine import LoadedModel, _device, _free_memory
@@ -56,14 +66,12 @@ def main(job_path):
     from PIL import Image
     emit({"phase": "preparing", "message": "Encoding %d pictures" % n})
     vae = pipe.vae
-    vae.to(torch.float32)  # the SDXL VAE overflows in float16
     items = []
     for img_path in sorted((work / "data").glob("*.png")):
         caption = img_path.with_suffix(".txt").read_text(encoding="utf-8")
         im = _crop_to(Image.open(img_path).convert("RGB"), side)
-        pixels = pipe.image_processor.preprocess(im).to(device, torch.float32)
         with torch.no_grad():
-            latents = vae.encode(pixels).latent_dist.sample() * vae.config.scaling_factor
+            latents = _encode(vae, pipe.image_processor, im, device)
             prompt_embeds, _, pooled, _ = pipe.encode_prompt(caption, device=device, num_images_per_prompt=1,
                                                              do_classifier_free_guidance=False)
         items.append({"latents": latents.to(model.dtype), "embeds": prompt_embeds.to(model.dtype),

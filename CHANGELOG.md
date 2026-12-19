@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.14 – 2026-12-19
+
+- **SDXL training works again** (issue #6). Training an SDXL LoRA (e.g. SDXL Base 1.0, RealVisXL V5.0) stopped after
+  checking the photos with "Input type (c10::BFloat16) and bias type (float) should be the same": the pictures are now
+  encoded with the VAE in the type the app loaded it in.
+
 ## 0.11.13 – 2026-12-19
 
 - **Header buttons in Portuguese (Portugal).** At a narrow window (900 px) a long page title pushed the *Discord* button

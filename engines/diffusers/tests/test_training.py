@@ -113,3 +113,20 @@ def test_ernie_trains_turbo_or_base_with_its_targets_and_fitting_bits(tmp_path):
     assert mlx_train.choose_bits(turbo, 24) == 8
     assert mlx_train.FAMILIES["ernie_image"] == "ernie"
 
+
+
+def test_sdxl_training_encodes_with_the_vae_as_the_engine_left_it():
+    # issue #6: on MPS the engine keeps SDXL's VAE in bfloat16 and casts encode's input to it (_bf16_vae)
+    torch = pytest.importorskip("torch")
+    from PIL import Image
+    from diffusers import AutoencoderKL
+    from diffusers.image_processor import VaeImageProcessor
+    import engine
+    import train_sdxl
+    vae = AutoencoderKL(block_out_channels=(8,), norm_num_groups=8, latent_channels=4, force_upcast=True)
+    engine._bf16_vae(vae)
+    latents = train_sdxl._encode(vae, VaeImageProcessor(), Image.new("RGB", (16, 16), "gray"), "cpu")
+    assert latents.shape == (1, 4, 16, 16) and torch.isfinite(latents.float()).all()
+    half = AutoencoderKL(block_out_channels=(8,), norm_num_groups=8, latent_channels=4).to(torch.float16)
+    train_sdxl._encode(half, VaeImageProcessor(), Image.new("RGB", (16, 16), "gray"), "cpu")
+    assert half.dtype == torch.float32  # float16 overflows, so it encodes in float32
