@@ -4062,3 +4062,24 @@ so the AdaLN rows hold 2 distinct values; the dedupe takes them (padded to 256 r
 bit-identical and the check declined, as designed). Times 155 s before, 123 s after, measured one after the other; the
 second run probably started with warm file caches, so the difference does not show that L1 is faster. In the test app
 (0.11.12 test build), the same case with full steps took 340–350 s per video (finished, no error, swap 1.4 GB).
+
+## 7dq. Qwen-Image 2.1 GGUF Q4_K_M on 16 GB: first and second job (0.11.13, 2026-12-17, Mac mini M4 16 GB)
+
+Question (follows the observation of the G1 live test, 0.11.12): the first job of the GGUF model reported "macOS read
+5 GB back from the swap during 2 steps". Is that every job, or only the first one, which quantizes the text encoder once?
+
+Setup (2026-12-17 17:41-17:52): Mac mini M4, 16 GB, under the shared test queue lock, no okAI job, the user's VulKara not
+running; 81 % memory free before. The 0.11.13 test build (osc/release-next 3f16582) from the mounted DMG with its own test
+profile; unsloth/Qwen-Image-2.1-GGUF `qwen-image-2.1-Q4_K_M.gguf` imported fresh into it (215 s, base parts from the
+cache). Two text jobs one after the other through the app queue: 512², 8 steps, seed 7, the model's default guidance.
+Swap read back from `vm_stat` Swapins (16 KB pages) before and after each job. Driver `~/vk_test/qwen.mjs`.
+
+| Job | Time | Read back from swap | Swap used after | Note in the log |
+| --- | ---: | ---: | ---: | --- |
+| 1 (quantizes and caches the text encoder, 30.6 s) | 323 s | 6.1 GB | 2.1 GB | "macOS read 4 GB back from the swap during 2 steps" |
+| 2 (from the cache) | 154 s | 0.05 GB | 2.1 GB | none |
+
+Result: the swap reads belong to the first job only, while the one-time quantization holds the full text encoder; the
+second job runs from the quantized cache without swapping, in under half the time of the first. (The G1 live test's
+first job took 164 s on 0.11.12; why this first job took twice as long was not measured.) The note itself is right about the swap, but its reason ("other programs hold the
+memory") does not fit this case: here the job's own one-time conversion caused it.

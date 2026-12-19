@@ -27,6 +27,7 @@ const REASONS: Record<string, PlainKey> = {
   TokenRejected: 'main.imports.tokenRejected',
   DownloadStalled: 'main.imports.downloadStalled',
   EntryNotFoundError: 'main.imports.noSuchFile',
+  FileNotFoundError: 'main.imports.pathMissing',
   LocalEntryNotFoundError: 'main.imports.hfUnreachable',
   ConnectionError: 'main.imports.serverUnreachable',
 }

@@ -190,6 +190,18 @@ describe('HeicRenders when the helper is busy or fails', () => {
     expect(render).not.toHaveBeenCalled()
     await expect(r.readable(p)).rejects.toThrow() // not kept: the next try waits again
   })
+
+  it('tells the wait it gave up, so a polling wait ends with it', async () => {
+    const { dir, photo: p } = photo()
+    let polls = 0
+    const poll = async (gaveUp: () => boolean): Promise<void> => {
+      while (!gaveUp()) { polls++; await new Promise((r) => setTimeout(r, 5)) }
+    }
+    await expect(new HeicRenders(join(dir, 'renders'), vi.fn(), poll, 30).readable(p)).rejects.toThrow(/still exporting/)
+    const after = polls
+    await new Promise((r) => setTimeout(r, 40))
+    expect(polls).toBe(after)
+  })
 })
 
 describe('removeStaleRenders', () => {

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.13 – 2026-12-19
+
+- **Header buttons in Portuguese (Portugal).** At a narrow window (900 px) a long page title pushed the *Discord* button
+  out of the window; the title now shrinks and the buttons wrap.
+- **Import from a missing folder or file.** An import of a folder or file that does not exist (e.g. through the API)
+  says so in a sentence in the app's language instead of Python's raw error text.
+- **HEIC photos while Develop exports.** When preparing a HEIC photo gives up after 10 minutes, its check whether the
+  export is done ends too instead of running until the export ends.
+- **Swap note names its real cause.** When a model was converted once just before the picture (e.g. the text encoder
+  of Qwen-Image 2.1 on 16 GB), the note on swap reads now says so and that the next pictures are faster, instead of
+  blaming other programs (measurement 7dq); the swap notes are shown in the app's language.
+- **Portuguese (Portugal): one form of address.** The few texts that still used the informal form (Develop, updates,
+  radar, privacy) use the formal form like the rest of the app.
+- **Security (development only).** vite 7.3.8 (GHSA-p4f5-76q4-ffq7, dev server only; not part of the app).
+
 ## 0.11.12 – 2026-12-17
 
 - **Civitai refusals in your language.** Refusals such as "only nf4 files …" (also the per-version list) are shown in the

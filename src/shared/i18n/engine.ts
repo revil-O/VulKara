@@ -71,6 +71,10 @@ const RULES: Rule[] = [
   [/^Downloading the upscaling model \(64 MB\)$/, 'engine.downloadingUpscaler'],
   [/^Enlarging$/, 'engine.enlarging'],
   [/^This Mac has less memory than the text encoder needs: /, 'engine.textMaySwap'],
+  // memory.py SwapWatch
+  [/^macOS read (\d+) GB back from the swap during (\d+) steps: other programs/, 'engine.swapOthers', ['gb', 'steps']],
+  [/^macOS read (\d+) GB back from the swap during (\d+) steps: this job needs more memory/, 'engine.swapTooBig', ['gb', 'steps']],
+  [/^macOS read (\d+) GB back from the swap during (\d+) steps: the one-time conversion/, 'engine.swapConverted', ['gb', 'steps']],
   [/^Starting ComfyUI$/, 'engine.startingComfy'],
   [/^Downloading ControlNet \(([\d.]+) GB, one-time\)$/, 'engine.downloadingControlnet', ['size']],
   [/^Downloading (.+) preprocessor \(([\d.]+) GB, one-time\)$/, 'engine.downloadingPreprocessor', ['name', 'size']],

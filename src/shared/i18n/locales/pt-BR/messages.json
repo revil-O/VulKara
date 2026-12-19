@@ -2316,6 +2316,7 @@
    "tokenRejected": "O Hugging Face recusou o token de acesso salvo para este modelo: aceite a licença na página dele com a mesma conta e verifique se o token pode ler repositórios restritos (um token “Read” pode).",
    "downloadStalled": "O download parou de receber dados, também na segunda tentativa. Verifique a conexão com a internet e inicie a importação de novo; os arquivos já baixados são mantidos.",
    "noSuchFile": "O repositório não tem esse arquivo.",
+   "pathMissing": "Essa pasta ou esse arquivo não existe (mais).",
    "hfUnreachable": "Não foi possível acessar o Hugging Face. Verifique a conexão com a internet.",
    "serverUnreachable": "Não foi possível acessar o servidor. Verifique a conexão com a internet.",
    "notEnoughSpace": "Há apenas {free} GB livres no disco dos modelos. Modelos e LoRAs só são instalados com pelo menos 50 GB livres: libere espaço ou escolha outra pasta de modelos nos Ajustes.",
@@ -2550,6 +2551,9 @@
   "levelDone": "Horizonte nivelado em {angle}°.",
   "lensNone": "A foto ficou como está: não tem linhas retas longas para medir a distorção; ajuste a intensidade manualmente.",
   "lensDone": "Distorção da lente corrigida (intensidade {n}).",
+  "swapOthers": "O macOS leu {gb} GB de volta do swap durante {steps} passos: outros programas (uma máquina virtual em execução, por exemplo) ocupam a memória de que este trabalho precisa; fechá-los deixa a imagem várias vezes mais rápida",
+  "swapTooBig": "O macOS leu {gb} GB de volta do swap durante {steps} passos: este trabalho precisa de mais memória do que o Mac tem livre; um tamanho menor ou 8 ou 4 bits o deixam mais rápido",
+  "swapConverted": "O macOS leu {gb} GB de volta do swap durante {steps} passos: a conversão única deste modelo moveu memória para o swap; as próximas imagens são mais rápidas",
   "edgesTooMuch": "Bordas cortadas: área vazia grande demais para preencher",
   "edgesNoModel": "Bordas cortadas: o modelo de preenchimento não está disponível ({reason})"
  },

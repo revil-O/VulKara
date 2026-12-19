@@ -220,9 +220,9 @@
   },
   "fast": {
    "label": "Rápido (8 passos)",
-   "hint": "FLUX.1 [dev] e os seus fine-tunes em 8 passos em vez de 20–50, com o LoRA Turbo-Alpha da alimama (passos e guidance como diz a sua ficha: 8 e 3,5). Num Mac mini com 16 GB, uma imagem de 1024 px demorou 4:18 em vez de 11:04 min com 28 passos; a composição muda, a qualidade mantém-se. O LoRA é descarregado uma vez para os teus LoRAs (694 MB, a licença não comercial do FLUX.1 [dev]).",
+   "hint": "FLUX.1 [dev] e os seus fine-tunes em 8 passos em vez de 20–50, com o LoRA Turbo-Alpha da alimama (passos e guidance como diz a sua ficha: 8 e 3,5). Num Mac mini com 16 GB, uma imagem de 1024 px demorou 4:18 em vez de 11:04 min com 28 passos; a composição muda, a qualidade mantém-se. O LoRA é descarregado uma vez para os seus LoRAs (694 MB, a licença não comercial do FLUX.1 [dev]).",
    "download": "Descarregar o LoRA Turbo (694 MB)",
-   "missing": "O LoRA Turbo ainda não foi descarregado: descarrega-o com o botão ao lado da opção ou desliga a opção."
+   "missing": "O LoRA Turbo ainda não foi descarregado: descarregue-o com o botão ao lado da opção ou desligue a opção."
   },
   "aiLabel": {
    "label": "Selo de IA da UE",
@@ -310,7 +310,7 @@
    "describe": "Descreva a imagem.",
    "describeVideo": "Descreva o vídeo ou escolha uma imagem inicial.",
    "chooseControl": "Escolha a imagem de controlo ou defina Controlo como Nenhum.",
-   "tooManyForFast": "Rápido acrescenta o LoRA Turbo-Alpha: remove um LoRA (no máximo {n} teus) ou desliga Rápido."
+   "tooManyForFast": "Rápido acrescenta o LoRA Turbo-Alpha: remova um LoRA (no máximo {n} seus) ou desligue Rápido."
   },
   "fit": {
    "steps": "Feito para {n} passos: mais passos demoram mais sem dar uma imagem melhor.",
@@ -1317,14 +1317,14 @@
    "bake": "Incorporar"
   },
   "radar": {
-   "introHint": "Uma vez por semana o radar lê listas públicas de modelos novos; nada teu é enviado. “Verificar” pede ao Hugging Face os cabeçalhos dos ficheiros de um modelo (sem download) e diz se o VulKara consegue executá-lo.",
+   "introHint": "Uma vez por semana o radar lê listas públicas de modelos novos; nada seu é enviado. “Verificar” pede ao Hugging Face os cabeçalhos dos ficheiros de um modelo (sem download) e diz se o VulKara consegue executá-lo.",
    "off": "O radar de modelos está desligado",
    "offText": "Procura uma vez por semana modelos recém-publicados e mostra quais o VulKara consegue executar. Só lê listas públicas.",
    "enable": "Ligar",
    "empty": "Ainda não foram encontrados modelos novos.",
    "stopped": {
     "rate": "A última procura parou no limite do Hugging Face; continua mais tarde.",
-    "offline": "A última procura não encontrou ligação; tenta de novo mais tarde."
+    "offline": "A última procura não encontrou ligação; tente de novo mais tarde."
    },
    "refresh": "Procurar agora",
    "lastChecked": "Última verificação em {date}",
@@ -1348,7 +1348,7 @@
     "aboutTitle": "Do que se trata",
     "loading": "a carregar …",
     "meaning": {
-     "A": "Corre num Mac com 16 GB, medido por nós. Podes importá-lo diretamente.",
+     "A": "Corre num Mac com 16 GB, medido por nós. Pode importá-lo diretamente.",
      "B": "Corre, testado num Mac com 24 GB. Em 16 GB só se o plano de memória o permitir.",
      "C": "O VulKara conhece a família do modelo. Este modelo em si ainda não foi experimentado.",
      "guess": "Ainda em aberto. Onde há um botão «Verificar», ele lê os dados dos ficheiros no Hugging Face (sem download) e diz-te se o VulKara o consegue executar.",
@@ -1418,8 +1418,8 @@
   },
   "updates": {
    "hintTitle": "O que a verificação de atualizações lê",
-   "hint": "Uma vez por dia o VulKara pergunta ao Hugging Face e ao Civitai se há uma versão mais recente dos teus modelos instalados. Só é enviado o nome público do repositório (Hugging Face) ou o ID do modelo (Civitai), nada mais.",
-   "hintSetting": "Desliga em Definições → Privacidade",
+   "hint": "Uma vez por dia o VulKara pergunta ao Hugging Face e ao Civitai se há uma versão mais recente dos seus modelos instalados. Só é enviado o nome público do repositório (Hugging Face) ou o ID do modelo (Civitai), nada mais.",
+   "hintSetting": "Desligue em Definições → Privacidade",
    "hintOk": "Percebi",
    "empty": "Todos os modelos verificáveis estão atualizados.",
    "checkNow": "Verificar agora",
@@ -1621,14 +1621,14 @@
    "hashLookups": "Procurar ficheiros no Civitai pelo checksum",
    "hashLookupsHint": "Para modelos e LoRAs sem origem conhecida (importados do disco): as palavras-gatilho, a pré-visualização e a licença. Isto revela ao Civitai que ficheiros estão neste Mac.",
    "updateChecks": "Procurar atualizações da app a cada 15 minutos e dos runtimes uma vez por dia",
-   "updateChecksHint": "Lê as listas públicas de versões do VulKara no GitHub e dos runtimes no PyPI e no GitHub; nada teu é enviado.",
+   "updateChecksHint": "Lê as listas públicas de versões do VulKara no GitHub e dos runtimes no PyPI e no GitHub; nada seu é enviado.",
    "promptCache": "Cache de prompts",
    "promptCacheHint": "Os prompts já codificados ficam guardados neste Mac (no máximo 2 GB), para não voltarem a precisar do codificador de texto: agora {mb} MB.",
    "promptCacheClear": "Esvaziar",
    "modelUpdateChecks": "Procurar uma vez por dia versões mais novas dos modelos instalados",
    "modelUpdateChecksHint": "Pergunta ao Hugging Face e ao Civitai pelos modelos que instalaste de lá; só é enviado o nome público do repositório (Hugging Face) ou o ID do modelo (Civitai).",
    "modelRadar": "Procurar uma vez por semana modelos recém-publicados",
-   "modelRadarHint": "Lê listas públicas do Hugging Face, Civitai e mflux; nada teu é enviado. Os resultados ficam em Modelos → Radar."
+   "modelRadarHint": "Lê listas públicas do Hugging Face, Civitai e mflux; nada seu é enviado. Os resultados ficam em Modelos → Radar."
   },
   "remote": {
    "title": "Acesso remoto",
@@ -1970,7 +1970,7 @@
   },
   "update": {
    "available": "VulKara {version} está disponível",
-   "current": "Tens a {version}.",
+   "current": "Tem a {version}.",
    "install": "Atualizar e reiniciar",
    "retry": "Tentar novamente",
    "notes": "Notas da versão",
@@ -1981,7 +1981,7 @@
    "failed": "A atualização não resultou: {reason}",
    "notPackaged": "esta não é uma app instalada (uma compilação de desenvolvimento)",
    "notInstalled": "O VulKara está a correr a partir da imagem de disco; move-o primeiro para Aplicações",
-   "readOnly": "O VulKara não se consegue substituir na sua pasta; transfere a nova versão a partir da página da versão",
+   "readOnly": "O VulKara não se consegue substituir na sua pasta; transfira a nova versão a partir da página da versão",
    "header": "Atualização para a versão {version} disponível!",
    "stillRunning": "Ainda em curso: {list}.",
    "waitingFor": "Atualiza e reinicia assim que isto terminar: {list}.",
@@ -2316,6 +2316,7 @@
    "tokenRejected": "O Hugging Face recusou o token de acesso guardado para este modelo: aceite a licença na página dele com a mesma conta e verifique se o token pode ler repositórios restritos (um token “Read” pode).",
    "downloadStalled": "A transferência deixou de receber dados, também na segunda tentativa. Verifique a ligação à internet e inicie a importação de novo; os ficheiros já transferidos são mantidos.",
    "noSuchFile": "O repositório não tem esse ficheiro.",
+   "pathMissing": "Essa pasta ou esse ficheiro não existe (já).",
    "hfUnreachable": "Não foi possível aceder ao Hugging Face. Verifique a ligação à internet.",
    "serverUnreachable": "Não foi possível aceder ao servidor. Verifique a ligação à internet.",
    "notEnoughSpace": "Há apenas {free} GB livres no disco dos modelos. Modelos e LoRAs só são instalados com pelo menos 50 GB livres: liberte espaço ou escolha outra pasta de modelos nas Definições.",
@@ -2364,7 +2365,7 @@
    "lens": {
     "name": "Distorção da objetiva",
     "summary": "Distorção de barril e de almofada removida",
-    "description": "As objetivas grande-angulares curvam as linhas retas para fora (barril) e algumas zoom para dentro (almofada). Distorção da objetiva mede quanto a partir das linhas retas longas da foto e corrige-a, sem modelo; ou ajusta a intensidade manualmente. Os cantos que ficam vazios são preenchidos, cortados ou deixados transparentes. Uma foto sem linhas retas longas fica como está."
+    "description": "As objetivas grande-angulares curvam as linhas retas para fora (barril) e algumas zoom para dentro (almofada). Distorção da objetiva mede quanto a partir das linhas retas longas da foto e corrige-a, sem modelo; ou ajuste a intensidade manualmente. Os cantos que ficam vazios são preenchidos, cortados ou deixados transparentes. Uma foto sem linhas retas longas fica como está."
    }
   },
   "subject": {
@@ -2550,6 +2551,9 @@
   "levelDone": "Horizonte nivelado em {angle}°.",
   "lensNone": "A foto ficou como está: não tem linhas retas longas para medir a distorção; ajuste a intensidade manualmente.",
   "lensDone": "Distorção da objetiva corrigida (intensidade {n}).",
+  "swapOthers": "O macOS leu {gb} GB de volta da memória swap durante {steps} passos: outros programas (uma máquina virtual em execução, por exemplo) ocupam a memória de que este trabalho precisa; fechá-los torna a imagem várias vezes mais rápida",
+  "swapTooBig": "O macOS leu {gb} GB de volta da memória swap durante {steps} passos: este trabalho precisa de mais memória do que o Mac tem livre; um tamanho menor ou 8 ou 4 bits tornam-no mais rápido",
+  "swapConverted": "O macOS leu {gb} GB de volta da memória swap durante {steps} passos: a conversão única deste modelo moveu memória para a swap; as próximas imagens são mais rápidas",
   "edgesTooMuch": "Margens cortadas: área vazia demasiado grande para preencher",
   "edgesNoModel": "Margens cortadas: o modelo de preenchimento não está disponível ({reason})"
  },
@@ -2609,7 +2613,7 @@
  "develop": {
   "title": "Revelar",
   "subtitle": "Fotografias RAW e HEIC reveladas, os originais ficam como estão",
-  "empty": "Larga aqui fotografias RAW ou HEIC, ou escolhe ficheiros ou uma pasta inteira. Os originais nunca são alterados.",
+  "empty": "Largue aqui fotografias RAW ou HEIC, ou escolha ficheiros ou uma pasta inteira. Os originais nunca são alterados.",
   "load": "Carregar fotografias …",
   "more": "Adicionar fotografias",
   "remove": "Remover a fotografia da lista",
@@ -2619,7 +2623,7 @@
   "failed": "Não foi possível abrir a fotografia",
   "photoSize": "{w} × {h} px",
   "auto": "Auto",
-  "autoHint": "O macOS sugere valores para esta fotografia; passam a ser valores normais dos controlos que podes alterar.",
+  "autoHint": "O macOS sugere valores para esta fotografia; passam a ser valores normais dos controlos que pode alterar.",
   "reset": "Repor",
   "resetHint": "Volta aos valores da câmara, incluindo recorte e rotação.",
   "crop": "Recortar e rodar",
@@ -2628,7 +2632,7 @@
   "ratioFree": "Livre",
   "turn": "Rodar um quarto no sentido dos ponteiros do relógio",
   "straighten": "Endireitar",
-  "cropHint": "Arrasta a moldura ou os seus cantos; a parte mais escura é cortada.",
+  "cropHint": "Arraste a moldura ou os seus cantos; a parte mais escura é cortada.",
   "compare": "Antes / depois",
   "before": "Antes",
   "after": "Revelada",
@@ -2656,7 +2660,7 @@
   "lensCorrectionHint": "Corrige a distorção e os cantos escuros da objetiva, quando o macOS a conhece.",
   "presets": "Predefinições",
   "presetsHint": "Uma predefinição guarda os controlos, nunca o recorte nem a rotação.",
-  "presetNone": "Escolhe uma predefinição",
+  "presetNone": "Escolha uma predefinição",
   "presetApply": "Aplicar",
   "presetRemove": "Eliminar",
   "presetName": "Nome de uma nova predefinição",

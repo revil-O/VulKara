@@ -2135,7 +2135,10 @@ class DiffusersEngine:
         sync = torch.mps.synchronize if self.device == "mps" else (lambda: None)
 
         plan = getattr(model, "plan", None) or {}
-        swap = memory.SwapWatch(too_big=bool(plan.get("streamed")) or plan.get("est_peak_gb", 0) > plan.get("budget_gb", 1e9))
+        converted = quantize_once.runs != getattr(self, "_conversions_seen", 0)  # since the last picture
+        self._conversions_seen = quantize_once.runs
+        swap = memory.SwapWatch(too_big=bool(plan.get("streamed")) or plan.get("est_peak_gb", 0) > plan.get("budget_gb", 1e9),
+                                converted=converted)
 
         def on_step(p, i, t, kwargs):
             sync()  # MPS runs asynchronously: report a step once it is really done

@@ -73,8 +73,9 @@ export class HeicRenders {
   private n = 0
 
   /** idle: resolves when the helper is free (no develop export running); a render started meanwhile would run into
-   *  the helper's time limit and end it with the export's job. Waiting longer than idleLimitMs fails like a failed render. */
-  constructor(private dir: string, private render: (path: string, out: string) => Promise<unknown>, private idle: () => Promise<void> = () => Promise.resolve(), private idleLimitMs = 10 * 60_000) {}
+   *  the helper's time limit and end it with the export's job. Waiting longer than idleLimitMs fails like a failed render;
+   *  idle's gaveUp() then turns true, so its wait can end too. */
+  constructor(private dir: string, private render: (path: string, out: string) => Promise<unknown>, private idle: (gaveUp: () => boolean) => Promise<void> = () => Promise.resolve(), private idleLimitMs = 10 * 60_000) {}
 
   readable(path: string): Promise<string> {
     if (!/\.hei[cf]$/i.test(path)) return Promise.resolve(path)
@@ -102,8 +103,9 @@ export class HeicRenders {
 
   private waitIdle(): Promise<void> {
     let timer: NodeJS.Timeout
-    const limit = new Promise<never>((_, no) => { timer = setTimeout(() => no(BUSY), this.idleLimitMs) })
-    return Promise.race([this.idle(), limit]).finally(() => clearTimeout(timer))
+    let over = false
+    const limit = new Promise<never>((_, no) => { timer = setTimeout(() => { over = true; no(BUSY) }, this.idleLimitMs) })
+    return Promise.race([this.idle(() => over), limit]).finally(() => clearTimeout(timer))
   }
 
   /** The scan was removed: its rendered file goes (the folder is ours alone). */

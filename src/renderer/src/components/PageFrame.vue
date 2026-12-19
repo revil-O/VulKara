@@ -70,8 +70,15 @@ onMounted(() => { if (community) updates.start() })
   -webkit-app-region: drag;
 }
 
+/* a long title (pt-PT) must not push the buttons out of the window: the title shrinks, the buttons wrap */
+.head > div:first-child {
+  min-width: 0;
+}
+
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
   -webkit-app-region: no-drag;
 }

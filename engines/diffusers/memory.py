@@ -181,11 +181,13 @@ def swapped_in_gb():
 class SwapWatch:
     """A note once per job when macOS reads more than SWAP_IN_PER_STEP_GB per step back from the swap. too_big: the
     job's own plan does not fit the memory budget (or streams), so it swaps by itself; other programs are then not
-    the cause and the note says what helps instead."""
+    the cause and the note says what helps instead. converted: the job's model was converted once just before (its
+    child process moved the engine's memory to the swap), so the next pictures do not swap."""
 
-    def __init__(self, read=swapped_in_gb, too_big=False):
+    def __init__(self, read=swapped_in_gb, too_big=False, converted=False):
         self.read = read
         self.too_big = too_big
+        self.converted = converted
         self.start = read()
         self.noted = False
 
@@ -196,6 +198,9 @@ class SwapWatch:
         if now is None or (now - self.start) / steps_done < SWAP_IN_PER_STEP_GB:
             return None
         self.noted = True
+        if self.converted:
+            return ("macOS read %.0f GB back from the swap during %d steps: the one-time conversion of this model moved "
+                    "memory to the swap; the next pictures are faster" % (now - self.start, steps_done))
         if self.too_big:
             return ("macOS read %.0f GB back from the swap during %d steps: this job needs more memory than the Mac "
                     "has free; a smaller size or 8 or 4 bit makes it faster" % (now - self.start, steps_done))

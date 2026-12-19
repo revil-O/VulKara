@@ -259,6 +259,27 @@ def test_a_job_too_big_for_the_mac_is_not_told_to_blame_other_programs():
     assert note and "needs more memory than the Mac has free" in note and "other programs" not in note
 
 
+def test_a_job_right_after_its_conversion_names_the_conversion():
+    reads = iter([10.0, 70.0])
+    note = memory.SwapWatch(read=lambda: next(reads), too_big=True, converted=True).check(3)
+    assert note and "one-time conversion" in note and "other programs" not in note
+
+
+def test_a_successful_conversion_is_counted(monkeypatch):
+    import quantize_once
+
+    class Done:
+        returncode = 0
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(quantize_once.subprocess, "Popen", lambda *a, **k: Done())
+    before = quantize_once.runs
+    assert quantize_once.run({"kind": "component"})
+    assert quantize_once.runs == before + 1
+
+
 def test_without_vm_stat_no_note_and_no_error():
     watch = memory.SwapWatch(read=lambda: None)
     assert watch.check(5) is None

@@ -162,6 +162,7 @@ export default {
     tokenRejected: 'Hugging Face refused the stored access token for this model: accept its licence on its page with the same account, and check that the token may read gated repositories (a "Read" token can).',
     downloadStalled: 'The download stopped receiving data, also on a second try. Check the internet connection and start the import again; files already downloaded are kept.',
     noSuchFile: 'The repository has no such file.',
+    pathMissing: 'This folder or file does not exist (any more).',
     hfUnreachable: 'Hugging Face could not be reached. Check the internet connection.',
     serverUnreachable: 'The server could not be reached. Check the internet connection.',
     notEnoughSpace: 'Only {free} GB are free on the models disk. Models and LoRAs are installed with at least 50 GB free: free some space or choose another models folder in Settings.',

@@ -345,8 +345,8 @@ let developHelper: DevelopHelper | undefined
 const developer = (): DevelopHelper =>
   (developHelper ??= new DevelopHelper(nativeHelper('develop', app.isPackaged, process.resourcesPath, app.getAppPath()), log, join(dataDir(), 'develop', 'previews')))
 // resolves when no develop export runs (the helper is busy with it, a second render would hit its time limit)
-const developIdle = async (): Promise<void> => {
-  while (developing) await new Promise((r) => setTimeout(r, 500))
+const developIdle = async (gaveUp: () => boolean = () => false): Promise<void> => {
+  while (developing && !gaveUp()) await new Promise((r) => setTimeout(r, 500))
 }
 // phone photos (HEIC) of the Scans page as JPEG for the engine, rendered by the develop helper with neutral settings; deleted at quit
 let heicRenders: HeicRenders | undefined

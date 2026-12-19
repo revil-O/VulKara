@@ -2316,6 +2316,7 @@
    "tokenRejected": "Hugging Face hat das gespeicherte Zugangstoken für dieses Modell abgelehnt: Akzeptiere die Lizenz auf seiner Seite mit demselben Konto und prüfe, ob das Token zugangsbeschränkte Repositories lesen darf (ein „Read“-Token darf das).",
    "downloadStalled": "Der Download hat keine Daten mehr bekommen, auch nicht beim zweiten Versuch. Prüfe die Internetverbindung und starte den Import erneut; bereits vollständig geladene Dateien bleiben erhalten.",
    "noSuchFile": "Das Repository enthält diese Datei nicht.",
+   "pathMissing": "Diesen Ordner oder diese Datei gibt es nicht (mehr).",
    "hfUnreachable": "Hugging Face ist nicht erreichbar. Prüfe die Internetverbindung.",
    "serverUnreachable": "Der Server ist nicht erreichbar. Prüfe die Internetverbindung.",
    "notEnoughSpace": "Auf dem Modelllaufwerk sind nur {free} GB frei. Modelle und LoRAs werden erst ab 50 GB freiem Platz installiert: Gib Platz frei oder wähle in den Einstellungen einen anderen Modellordner.",
@@ -2550,6 +2551,9 @@
   "levelDone": "Horizont um {angle}° gerade gerichtet.",
   "lensNone": "Das Foto blieb, wie es ist: Es hat keine langen geraden Linien, an denen sich die Verzeichnung messen lässt; stelle die Stärke selbst ein.",
   "lensDone": "Objektivverzeichnung korrigiert (Stärke {n}).",
+  "swapOthers": "macOS hat in {steps} Schritten {gb} GB aus dem Swap zurückgelesen: Andere Programme (zum Beispiel eine laufende virtuelle Maschine) belegen den Speicher, den dieser Auftrag braucht; schließt du sie, wird das Bild um ein Vielfaches schneller",
+  "swapTooBig": "macOS hat in {steps} Schritten {gb} GB aus dem Swap zurückgelesen: Dieser Auftrag braucht mehr Speicher, als der Mac frei hat; eine kleinere Größe oder 8 bzw. 4 Bit macht ihn schneller",
+  "swapConverted": "macOS hat in {steps} Schritten {gb} GB aus dem Swap zurückgelesen: Die einmalige Umwandlung dieses Modells hat Speicher in den Swap verschoben; die nächsten Bilder sind schneller",
   "edgesTooMuch": "Ränder zugeschnitten: zu viel leere Fläche zum Füllen",
   "edgesNoModel": "Ränder zugeschnitten: das Füllmodell ist nicht verfügbar ({reason})"
  },

@@ -2316,6 +2316,7 @@
    "tokenRejected": "Hugging Face rechazó el token de acceso guardado para este modelo: acepta su licencia en su página con la misma cuenta y comprueba que el token pueda leer repositorios restringidos (un token «Read» puede).",
    "downloadStalled": "La descarga dejó de recibir datos, también en un segundo intento. Comprueba la conexión a internet y vuelve a iniciar la importación; los archivos ya descargados se conservan.",
    "noSuchFile": "El repositorio no tiene ese archivo.",
+   "pathMissing": "Esa carpeta o ese archivo no existe (o ya no existe).",
    "hfUnreachable": "No se pudo conectar con Hugging Face. Comprueba la conexión a internet.",
    "serverUnreachable": "No se pudo conectar con el servidor. Comprueba la conexión a internet.",
    "notEnoughSpace": "Solo hay {free} GB libres en el disco de modelos. Los modelos y LoRAs se instalan con al menos 50 GB libres: libera espacio o elige otra carpeta de modelos en Ajustes.",
@@ -2550,6 +2551,9 @@
   "levelDone": "Horizonte enderezado {angle}°.",
   "lensNone": "La foto se dejó como está: no tiene líneas rectas largas con las que medir la distorsión; ajusta la intensidad a mano.",
   "lensDone": "Distorsión del objetivo corregida (intensidad {n}).",
+  "swapOthers": "macOS ha leído {gb} GB de vuelta del swap durante {steps} pasos: otros programas (por ejemplo, una máquina virtual en marcha) ocupan la memoria que necesita este trabajo; si los cierras, la imagen será varias veces más rápida",
+  "swapTooBig": "macOS ha leído {gb} GB de vuelta del swap durante {steps} pasos: este trabajo necesita más memoria de la que el Mac tiene libre; un tamaño menor o 8 o 4 bits lo hacen más rápido",
+  "swapConverted": "macOS ha leído {gb} GB de vuelta del swap durante {steps} pasos: la conversión única de este modelo movió memoria al swap; las siguientes imágenes serán más rápidas",
   "edgesTooMuch": "Bordes recortados: demasiada superficie vacía para rellenar",
   "edgesNoModel": "Bordes recortados: el modelo de relleno no está disponible ({reason})"
  },

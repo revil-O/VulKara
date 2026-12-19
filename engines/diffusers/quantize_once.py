@@ -19,8 +19,13 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+# conversions done in this engine process: their child pushes the engine's memory into the swap (SwapWatch's reason)
+runs = 0
+
+
 def run(job, stop=None):
     """Quantizes in a child process; True when it wrote the cache. stop() true ends the child (the job was cancelled)."""
+    global runs
     import time
     proc = subprocess.Popen([sys.executable, os.path.join(HERE, "quantize_once.py"), json.dumps(job)],
                             stdout=sys.stderr, stderr=sys.stderr)
@@ -34,6 +39,8 @@ def run(job, stop=None):
         if proc.poll() is None:
             proc.terminate()
             proc.wait()
+    if proc.returncode == 0:
+        runs += 1
     return proc.returncode == 0
 
 
