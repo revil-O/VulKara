@@ -97,4 +97,10 @@ describe('recommended models', () => {
     }
     expect(CURATED.find((c) => c.id === 'Z-Image-Turbo-MLX-q4')!.ref).toBe('mflux-community/z-image-turbo-mflux-q4')
   })
+
+  it('recommends LTX-2.5 from 16 GB, behind the licence the user accepts on Hugging Face', () => {
+    const m = CURATED.find((c) => c.id === 'LTX-2.5-MLX-4bit')!
+    expect(m).toMatchObject({ ref: 'dgrauet/ltx-2.5-mlx-q4', source: 'hf', family: 'LTX', group: 'base', min_ram_gb: 16, download_gb: 30.2, needs_token: 'hf', gated: true, nsfw: false })
+    expect(memoryFit(m, 16)).toBe('memory')
+  })
 })

@@ -362,26 +362,35 @@ def inspect_flux3(source, ref, token=None):
     return info
 
 
-# ------------------------------------------------------------ LTX-2.3 (ltx-2-mlx's split format)
+# ------------------------------------------------------------ LTX-2.3 / LTX-2.5 (ltx-2-mlx's split format)
 
 # what the distilled two-stage path reads (engines/mlx/ltx23.py): the dev transformer, its LoRAs and the other
 # upscalers of the repo are left out (about 39 GB less)
 LTX23_TEXT = ("config.json", "embedded_config.json", "quantize_config.json", "split_model.json",
               "spatial_upscaler_x2_v1_1_config.json", "LICENSE", "README.md")
+# 2.5 also reads its Gemma 4 tokenizer and configs from the pack
+LTX25_TEXT = LTX23_TEXT + ("text_encoder_config.json", "tokenizer.json", "tokenizer_config.json", "chat_template.jinja",
+                           "processor_config.json", "generation_config.json", "spatial_upscaler_x2_v1_0_config.json")
+LTX_PARTS = {"ltx23": (registry.LTX23_FILES, LTX23_TEXT), "ltx25": (registry.LTX25_FILES, LTX25_TEXT)}
 
 
-def _ltx23_components(sizes):
-    """{component: billions of 16 bit parameters as large as the files}. The text stage is Gemma 3 12B (a helper, 8.0
-    GB in 4 bit), then the connector (6.3 GB) alone (engines/mlx/ltx23.py staged_encode); both are freed before the
-    transformer loads."""
+def _ltx_components(sizes, arch):
+    """{component: billions of 16 bit parameters as large as the files}. The text stage is Gemma (2.3: Gemma 3 12B, a
+    helper, 8.0 GB in 4 bit; 2.5: Gemma 4 from the pack, 10.6 GB), then the connector (6.3 / 4.0 GB) alone
+    (engines/mlx/ltx23.py staged_encode); both are freed before the transformer loads."""
     def gb(*names):
         return sum(sizes.get(f, 0) for f in names) / 1e9 / 2
-    rest = [f for f in registry.LTX23_FILES if f not in ("transformer-distilled.safetensors", "connector.safetensors")]
-    return {"transformer": gb("transformer-distilled.safetensors") or 5.7, "text_encoder": 4.0, "vae": gb(*rest) or 1.4}
+    weights, _ = LTX_PARTS[arch]
+    rest = [f for f in weights if f not in ("transformer-distilled.safetensors", "connector.safetensors",
+                                            "text_encoder.safetensors")]
+    fallback = registry.ARCHS[arch]["fallback_params"]
+    # 2.3's Gemma 3 is a helper model outside the folder: its size is the fallback's
+    return {"transformer": gb("transformer-distilled.safetensors") or fallback["transformer"],
+            "text_encoder": gb("text_encoder.safetensors") or fallback["text_encoder"], "vae": gb(*rest) or fallback["vae"]}
 
 
-def inspect_ltx23(source, ref, token=None):
-    """inspect() for an LTX-2.3 repo or folder in ltx-2-mlx's split format, else None."""
+def inspect_ltx(source, ref, token=None):
+    """inspect() for an LTX-2.3 / LTX-2.5 repo or folder in ltx-2-mlx's split format, else None."""
     if source == "hf":
         try:
             split = _hf_json(ref, "split_model.json", token)
@@ -396,16 +405,18 @@ def inspect_ltx23(source, ref, token=None):
         split = _load_json(path)
         files = [str(p.relative_to(ref)) for p in Path(ref).rglob("*") if p.is_file() and not p.name.startswith("._")]
         sizes = {f: os.path.getsize(os.path.join(ref, f)) for f in files}
-    arch = registry.detect_ltx23(split, files)
+    arch = registry.detect_ltx(split, files)
     if not arch:
         return None
     info = {"source": source, "ref": ref, "file": None, "arch": arch, "overrides": {}, "denoiser": "transformer",
-            "variant": None, "components": _ltx23_components(sizes)}
+            "variant": None, "components": _ltx_components(sizes, arch)}
     if source == "hf":
-        wanted = sorted(f for f in files if f in registry.LTX23_FILES or f in LTX23_TEXT)
-        missing = [f for f in registry.LTX23_FILES if f not in wanted]
+        weights, text = LTX_PARTS[arch]
+        wanted = sorted(f for f in files if f in weights or f in text)
+        missing = [f for f in weights if f not in wanted]
         if missing:
-            raise registry.UnsupportedModel("This LTX-2.3 repo lacks %s" % ", ".join(missing))
+            raise registry.UnsupportedModel("This %s repo lacks %s" % (registry.ARCHS[arch]["label"].split(" (")[0],
+                                                                       ", ".join(missing)))
         info.update(layout="repo", files=wanted, file_sizes={f: sizes.get(f, 0) for f in wanted},
                     file_sha256=_hashes(ref, wanted), download_bytes=sum(sizes.get(f, 0) for f in wanted))
     else:
@@ -515,7 +526,7 @@ def inspect(source, ref, file=None, token=None, name_hint=""):
         try:
             model_index = _hf_json(ref, "model_index.json", token)
         except EntryNotFoundError:
-            found = inspect_ltx23(source, ref, token) or inspect_flux3(source, ref, token) or inspect_mflux(source, ref, token)
+            found = inspect_ltx(source, ref, token) or inspect_flux3(source, ref, token) or inspect_mflux(source, ref, token)
             if found:
                 return found
             raise registry.UnsupportedModel(_no_layout_message(ref, token))
@@ -537,7 +548,7 @@ def inspect(source, ref, file=None, token=None, name_hint=""):
 
     if source == "dir":
         if not os.path.isfile(os.path.join(ref, "model_index.json")):
-            found = inspect_ltx23(source, ref) or inspect_flux3(source, ref) or inspect_mflux(source, ref)
+            found = inspect_ltx(source, ref) or inspect_flux3(source, ref) or inspect_mflux(source, ref)
             if found:
                 return found
         model_index = _load_json(os.path.join(ref, "model_index.json"))
@@ -781,7 +792,8 @@ def make_plan(info, quant="auto", ram_gb=None):
             comps[info["denoiser"]] *= spec["streamed_share"]
         return memory.plan(comps, info["denoiser"], spec["family"],
                            ram_gb if ram_gb is not None else memory.total_ram_gb(), quant="none", allow_staging=True,
-                           staging_frees_denoiser=True, activations_gb=spec.get("activations_gb"))
+                           staging_frees_denoiser=True, activations_gb=spec.get("activations_gb"),
+                           encode_alone=bool(spec.get("encode_alone")))
     if spec.get("runtime") == "mlx":
         # MLX-only models: mflux quantizes all weights (4 bit on small Macs, text encoder included),
         # the checkpoint's own precision (FP8) does not matter

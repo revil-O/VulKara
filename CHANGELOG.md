@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.11.15 – 2026-12-22
+
+- **LTX-2.5: the newer video model with sound** (Models → Recommended, MLX runtime): from the prompt or a start picture,
+  1–20 s at 24 or 30 fps, up to 720p; its text encoder (Gemma 4) comes in the package, so no helper model is needed. The
+  package (dgrauet/ltx-2.5-mlx-q4, 30.2 GB) is gated: accept its licence on Hugging Face first and use an access token.
+  Licence: LTX-2.x Community License (free below USD 10 million yearly revenue), shown on the Licenses page.
+- **Length "Automatic" (LTX-2.5 only).** The model chooses the length from the description, at most the Mac's maximum;
+  off by default, the fixed length stays the default. The job notes the length the model chose.
+- **Runs on 16 GB.** On a Mac mini M4 with 16 GB LTX-2.5 needed 9.1 to 9.7 GB at every length and did not grow the swap:
+  about 5 minutes for 2 s, 8–10 minutes for 5 s, 35 (768 × 512) to 52 minutes (704 × 704) for 20 s (measurement 7dr).
+  So the 20 s maximum holds on 16 GB too; 1080p stays locked for LTX-2.5 until it is measured on a Mac with 24 GB.
+- **LTX files for ComfyUI explained.** Importing Lightricks' LTX-2 checkpoint for ComfyUI says in the app's language
+  that VulKara runs LTX with MLX and which package to import instead, rather than "Could not recognise the model
+  architecture"; the import messages about missing LTX files are in the app's language too.
+- **LTX in the history: what really ran.** A video job no longer carries the form's steps and guidance (LTX runs 8 + 3
+  steps without guidance), and its size is the one the video gets on LTX's 64 px grid (480p 16:9 is 896 × 512, not
+  864 × 480). Entries made before keep what they stored.
+- **Security (build only).** tar 8.1.12, plist 6.0.1, minimatch 11.0.21 and semver 7.8.6 / 6.3.2 inside electron-builder
+  (npm overrides; e.g. GHSA-mhqm-9wj8-w7r4, GHSA-rwwr-mcmf-whxp; not part of the app). `npm audit` reports nothing.
+
 ## 0.11.14 – 2026-12-19
 
 - **SDXL training works again** (issue #6). Training an SDXL LoRA (e.g. SDXL Base 1.0, RealVisXL V5.0) stopped after

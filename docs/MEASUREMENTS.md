@@ -4083,3 +4083,82 @@ Result: the swap reads belong to the first job only, while the one-time quantiza
 second job runs from the quantized cache without swapping, in under half the time of the first. (The G1 live test's
 first job took 164 s on 0.11.12; why this first job took twice as long was not measured.) The note itself is right about the swap, but its reason ("other programs hold the
 memory") does not fit this case: here the job's own one-time conversion caused it.
+
+## 7dr. LTX-2.5 on 16 GB: feasibility run (0.11.15, 2026-12-20, Mac mini M4 16 GB)
+
+Question (plan of 0.11.15): does LTX-2.5 from `dgrauet/ltx-2.5-mlx-q4` run on 16 GB with the unchanged LTX-2.3 route
+(`ltx23.run`, low-memory streaming, `staged_encode`), now that the text encoder is the pack's own Gemma 4 (file
+10.56 GB)? Pass = peak ≤ 13 GB and swap growth ≤ 2 GB at 704×704, 2 s; otherwise LTX-2.5 is offered from 24 GB only.
+
+Setup (2026-12-20 14:51-14:56): Mac mini M4, 16 GB, under the shared test queue lock, no okAI job, no VulKara app
+running; 36 % memory free at the lowest point, 0.96 GB swap used before. The pack's distilled files only (24 files,
+30.24 GB, sizes and sha256 checked against Hugging Face) on FangX. Engine code of 0.11.14 unchanged, called with
+`gemma_dir=None` (ltx-2-mlx b82b97e loads Gemma 4 from the pack). 704×704, 2 s, 24 fps (49 frames), seed 7, prompt
+"a fox trots through snow, crunching footsteps". Sampler: physical footprint of the process every second
+(`proc_pid_rusage`), `mx.get_peak_memory`, swap from `sysctl vm.swapusage`, Swapins from `vm_stat`.
+
+| Phase | Time |
+| --- | ---: |
+| Load and encode the prompt, first step (warm-up) | 30.4 s |
+| Stage 1, 8 steps at 352×352 (euler-ancestral) | 17.0 s per step |
+| Upscale ×2 and stage 2, 3 steps at 704×704 | 42.2 s per step |
+| Decode video and sound | 23.6 s |
+| **Whole job** | **318.6 s** |
+
+| Peak footprint | MLX peak | Swap before / after | Swap growth (max) | Read back from swap |
+| ---: | ---: | ---: | ---: | ---: |
+| 9.01 GB (while making the video) | 9.28 GB | 0.96 / 1.18 GB | 0.23 GB | 264 pages (~4 MB) |
+
+Result: **passed**. The MP4 has 49 frames (h264) and AAC sound; the frames show the prompt. `staged_encode` worked with
+the Gemma 4 encoder of the pack without a change. The status texts still name "Gemma 3 12B" and "LTX-2.3" (fixed texts
+of the 2.3 route, to be changed in the build). Open: why the peak stays below the size of the text encoder file was not
+examined.
+
+### Length series: 2 to 20 s, 704×704 and 768×512, and "Automatic" (2026-12-20/21, Mac mini M4 16 GB)
+
+Question (plan of 0.11.15, task 8): does the 20 s maximum of LTX-2.3 also hold for LTX-2.5 on 16 GB, at both sizes the
+Video page offers up to 720p? Same limits as the feasibility run: peak ≤ 13 GB and swap growth ≤ 2 GB at every length.
+
+Setup: Mac mini M4, 16 GB, under the shared test queue lock, no VulKara app and no other job running; 84-86 % memory
+free and 1.4-1.6 GB of 3 GB swap used before each run. ltx-2-mlx b82b97e, the q4 pack `dgrauet/ltx-2.5-mlx-q4`, the
+engine's `ltx23.run` as in the build, text to video with sound, 24 fps, seed 7, distilled 8 + 3 steps, the fox prompt
+"a fox trots through snow, crunching footsteps"; one process per run, same sampler as above. Loading and encoding the
+prompt took about 27 s in every run before the first step.
+
+| Size | Length | Frames | Whole job | Stage 1 per step | Stage 2 per step | Decode | Peak footprint | Swap growth | Read back from swap (pages) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 704×704 | 2 s | 49 | 319 s | 17.5 s | 42 s | 23 s | 9.44 GB | 0 | 176 |
+| 768×512 | 2 s | 49 | 305 s | 16.6 s | 61 s, then 33 s | 15 s | 9.11 GB | 0 | 388 |
+| 704×704 | 5 s | 121 | 588 s | 24.9 s | 101 s | 54 s | 9.27 GB | 0 | 379 |
+| 768×512 | 5 s | 121 | 468 s | 21.0 s | 78 s | 36 s | 9.52 GB | 0 | 240 |
+| 704×704 | 10 s | 241 | 1274 s | 47.9 s | 250 s | 108 s | 9.43 GB | 0 | 1885 |
+| 768×512 | 10 s | 241 | 942 s | 40.7 s | 173 s | 71 s | 9.72 GB | 0 | 936 |
+| 704×704 | 20 s | 481 | 3125 s | 102.0 s | 687 s | 212 s | 9.29 GB | 0 | 4398 |
+| 768×512 | 20 s | 481 | 2123 s | 75.8 s | 448 s | 139 s | 9.48 GB | 0 | 1617 |
+
+The MLX peak stayed 9.28 GB in every run; only the footprint of the process grows a little. Free memory went down to
+32-51 % during the runs. What grows with the length is the time, above all stage 2 (704×704: 42 s per step at 2 s,
+687 s at 20 s). 768×512 is about 32 % faster than 704×704 at 20 s (2123 against 3125 s). At 768×512 the times are close
+to those of LTX-2.3 in 7cy (10 s 933 s, 20 s 2079 s; other runs, same Mac).
+
+"Automatic" (the model chooses the length, 704×704, clamp 20 s):
+
+| Prompt | Chosen length | Frames | Whole job | Peak footprint | Swap growth |
+|---|---:|---:|---:|---:|---:|
+| soap bubbles | 3.7 s | 89 | 457 s | 9.31 GB | 0 |
+| cooking | 4.0 s | 97 | 493 s | 9.22 GB | 0.72 GB |
+| café dialogue | 5.7 s | 137 | 687 s | 9.16 GB | 0 |
+
+The 20 s clamp never engaged. The cooking prompt was a rerun on 2026-12-21: the first try stopped after 30 s with the
+Metal error "GPU Timeout Error (kIOGPUCommandBufferCallbackErrorTimeout)" while encoding the prompt (in `staged_encode`,
+at the `mx.eval` of the connector's `text_embedding_projection`); the rerun with identical settings passed. Cause open.
+
+Earlier app test on the same Mac (0.11.15 test build): text to video 2 s 330 s / 9.07 GB; Automatic 5.375 s 565 s /
+9.81 GB; start picture to video 2 s 325 s / 10.26 GB; LTX-2.3 2 s 395 s / 8.49 GB.
+
+Observations: at 704×704, 20 s the fox prompt gave a person with a fox head (the prompt misread); at 768×512 a real fox,
+with a scene cut at about 6-7 s. The sound of the fox prompt was very quiet (mean about -54 to -62 dB), that of the
+dialogue prompt loud (-23.5 dB): the loudness depends on the prompt.
+
+Result: the limits held at every length and both sizes (peak at most 9.72 GB, swap growth at most 0.72 GB), so the
+20 s maximum stays for LTX-2.5 on 16 GB. 1080p stays locked for LTX-2.5 until it is measured on the M2 with 24 GB.

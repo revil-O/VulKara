@@ -18,7 +18,7 @@ import { useQueueStore } from '../stores/queue'
 import { useImportsStore } from '../stores/imports'
 import { cleanError } from '../stores/runtimes'
 import { guidanceHint, stepsHint } from '../util/model_fit'
-import { MAX_LORAS, MODES, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, modelDefaults, emptyForm, formProblem, lorasFor, noLorasFamily, modelsFor, keepsPicture, takesFaceDetail, takesReferences, takesTurbo, takesUpsampler, takesSound, takesFps, maxVideoSeconds, fixedSampling, turboLora, upsamplerHelper, requiredHelper, removes, removeHelper, removeMethods, offersDepthBase, TURBO, type GenerateForm, type Mode } from '../util/job_form'
+import { MAX_LORAS, MODES, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, modelDefaults, emptyForm, formProblem, lorasFor, noLorasFamily, modelsFor, keepsPicture, takesFaceDetail, takesReferences, takesTurbo, takesUpsampler, takesSound, takesFps, takesAutoLength, takes1080p, maxVideoSeconds, fixedSampling, turboLora, upsamplerHelper, requiredHelper, removes, removeHelper, removeMethods, offersDepthBase, TURBO, type GenerateForm, type Mode } from '../util/job_form'
 import { MAX_REFERENCES } from '@shared/engine_job'
 import { DEFAULT_SIZES, RATIOS, VIDEO_1080P_MIN_RAM_GB, ratioOf, sizeForRatio } from '../util/sizes'
 import { useSystemStore } from '../stores/system'
@@ -82,10 +82,11 @@ const samplerShown = computed({
 })
 const controlTypes = computed(() => (does.control ? controlTypesFor(model.value?.meta) : []))
 const controlType = computed(() => controlTypes.value.find((ct) => ct.id === form.controlType))
+const autoLength = computed(() => form.videoAuto && takesAutoLength(model.value?.meta))
 // 1080p video: LTX-2.3 only, and only from 24 GB (on 16 GB it needed 15.96 GB, swapped and took an hour for 5 s)
 const system = useSystemStore()
 system.loadHardware().catch(() => {})  // the remote web UI may not ask; 1080p then stays hidden
-const offers1080p = computed(() => takesFps(model.value?.meta) && (system.hardware?.ramGb ?? 0) >= VIDEO_1080P_MIN_RAM_GB)
+const offers1080p = computed(() => takes1080p(model.value?.meta) && (system.hardware?.ramGb ?? 0) >= VIDEO_1080P_MIN_RAM_GB)
 // immediate: a saved 1080p (or length) is checked at mount too; before the model is known nothing is changed, before the hardware is known only the length is cut
 watch([offers1080p, () => model.value?.meta, () => system.hardware], () => {
   if (!model.value) return
@@ -509,9 +510,14 @@ const labelPreview = computed(() => {
 
           <template v-if="mode === 'video'">
             <label class="field">
-              <span>{{ t('generate.panel.length') }} <b>{{ form.videoSeconds }} s</b></span>
-              <input v-model.number="form.videoSeconds" type="range" min="1" :max="maxVideoSeconds(model?.meta)" />
-              <small class="dim">{{ t(form.videoSeconds > 5 ? 'generate.panel.lengthLongHint' : 'generate.panel.lengthHint') }}</small>
+              <span>{{ t('generate.panel.length') }} <b>{{ autoLength ? t('generate.panel.lengthUpTo', { max: maxVideoSeconds(model?.meta) }) : `${form.videoSeconds} s` }}</b></span>
+              <input v-model.number="form.videoSeconds" type="range" min="1" :max="maxVideoSeconds(model?.meta)" :disabled="autoLength" />
+              <!-- Automatic may make the longest video: its hint tells the time of that -->
+              <small class="dim">{{ t(autoLength || form.videoSeconds > 5 ? 'generate.panel.lengthLongHint' : 'generate.panel.lengthHint') }}</small>
+            </label>
+            <label v-if="takesAutoLength(model?.meta)" class="check">
+              <input v-model="form.videoAuto" type="checkbox" /> {{ t('generate.panel.lengthAuto') }}
+              <HintBadge :text="t('generate.panel.lengthAutoHint', { max: maxVideoSeconds(model?.meta) })" />
             </label>
             <label v-if="takesFps(model?.meta)" class="field">
               <span>{{ t('generate.panel.frameRate') }}</span>

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { cachedLicence, fetchLicence, fromCivitai, fromHuggingFace, repoFromFolderName, setOrigin, type LicenceFetcher } from './licence_info'
 import { baseLicence, stricter } from '@shared/licence_terms'
+import licences from '@shared/data/licenses.json'
 
 function folder(manifest: Record<string, unknown>, name = 'model.json'): string {
   const dir = mkdtempSync(join(tmpdir(), 'vk-licence-'))
@@ -33,6 +34,16 @@ describe('licences of installed models', () => {
     expect(other).toMatchObject({ licence: 'FLUX.1 [dev] Non-Commercial License', model: 'no', outputs: 'yes', baseModel: 'x/y' })
     const unknown = fromHuggingFace('a/c', { cardData: { license: 'other', license_name: 'my-licence', license_link: 'LICENSE.md' } })
     expect(unknown).toMatchObject({ licence: 'my-licence', model: 'unknown', licenceUrl: 'https://huggingface.co/a/c/blob/main/LICENSE.md' })
+    // dgrauet's LTX-2.5 card keeps the old licence id but links the newer LTX-2.x text: the link decides
+    const ltx25 = fromHuggingFace('dgrauet/ltx-2.5-mlx-q4', { cardData: { license: 'other', license_name: 'ltx-2-community-license-agreement', license_link: 'https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x' } })
+    expect(ltx25).toMatchObject({ licence: 'LTX-2.x Community License Agreement', licenceUrl: 'https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x' })
+    // a link never makes a licence looser than its name, and the id beats the link
+    const looser = fromHuggingFace('a/d', { cardData: { license: 'other', license_name: 'flux-1-dev-non-commercial-license', license_link: 'https://www.apache.org/licenses/LICENSE-2.0' } })
+    expect(looser).toMatchObject({ licence: 'FLUX.1 [dev] Non-Commercial License', model: 'no' })
+    const byId = fromHuggingFace('a/e', { cardData: { license: 'apache-2.0', license_link: 'https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x' } })
+    expect(byId).toMatchObject({ licence: 'Apache License 2.0', model: 'yes' })
+    const entry = licences.models.find((m) => m.id === 'LTX-2.5-MLX-4bit')
+    expect(entry).toMatchObject({ source: 'https://huggingface.co/Lightricks/LTX-2.5', license: 'LTX-2.x Community License Agreement', license_url: 'https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x', model: 'limited', outputs: 'limited' })
   })
 
   it('does not send the checksum of a file without origin unless the user allowed it', async () => {
@@ -80,6 +91,8 @@ describe('licences of installed models', () => {
     expect(baseLicence('flux1', 'flux1_schnell')?.terms.model).toBe('yes')
     expect(baseLicence('flux1')).toBeUndefined()
     expect(baseLicence('anima')?.terms.model).toBe('no')
+    expect(baseLicence('ltx', 'ltx23')).toMatchObject({ title: 'LTX-2.3', terms: { url: 'https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2' } })
+    expect(baseLicence('ltx', 'ltx25')).toMatchObject({ title: 'LTX-2.5', terms: { name: 'LTX-2.x Community License Agreement', url: 'https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x', model: 'limited', outputs: 'limited' } })
     expect(stricter('yes', 'limited')).toBe('limited')
     expect(stricter('unknown', 'no')).toBe('no')
     expect(stricter('yes', 'unknown')).toBe('unknown')

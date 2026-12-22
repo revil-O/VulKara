@@ -56,6 +56,14 @@ const CIVITAI_VERSION: [RegExp, Key, string[]][] = [
   [/^model type not supported$/, 'main.imports.civitaiVerType', []],
 ]
 
+// The LTX refusals of UnsupportedModel (engines/diffusers registry.py, importer.py); keep in step with the Python texts.
+const LTX: [RegExp, Key, string[]][] = [
+  [/^This is Lightricks' LTX-2 checkpoint for ComfyUI; VulKara runs LTX with MLX: /, 'main.imports.ltxComfy', []],
+  [/^This LTX-2\.5 folder lacks (.+) \(an unfinished download\?\)$/, 'main.imports.ltx25Lacks', ['files']],
+  [/^This LTX-2\.3 folder has no transformer-distilled\.safetensors /, 'main.imports.ltx23NoDistilled', []],
+  [/^This (LTX-2\.[35]) repo lacks (.+)$/, 'main.imports.ltxRepoLacks', ['version', 'files']],
+]
+
 const MAX_TRANSLATED = 4000
 
 /** The first table row that matches text, as the translated sentence; undefined when none does (or text is huge). */
@@ -93,6 +101,8 @@ export function reason(code: string, message: string): string {
     const line = fromTable(CIVITAI, text.replace(/^(No version of this model can run on this Mac: )(.+)$/, (_m, head: string, list: string) => head + translateList(list)))
     if (line) return line
   }
+  const ltx = code === 'UnsupportedModel' ? fromTable(LTX, message.trim()) : undefined
+  if (ltx) return ltx
   if (code === 'NotEnoughSpace') return t('main.imports.notEnoughSpace', { free: /(\d+) GB free/.exec(message)?.[1] ?? '?' })
   if (REASONS[code]) return t(REASONS[code])
   const line = message.replace(/\(Request ID:[^)]*\)/g, '').split('\n').map((l) => l.trim()).find(Boolean)

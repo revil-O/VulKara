@@ -42,6 +42,7 @@ describe('engineFor: the pre-quantized MLX packages', () => {
 
   it('still runs other MLX-only models with an input picture', () => {
     expect(engineFor({ ...job('fibo2_mlx'), input_image: 'a.png' })).toBe('mlx')
+    expect(engineFor({ ...job('ltx25'), input_image: 'a.png' })).toBe('mlx')  // LTX-2.5 from a start picture
   })
 })
 

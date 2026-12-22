@@ -8,7 +8,7 @@ import { MAX_REFERENCES, MLX_TEXT_ONLY } from '@shared/engine_job'
 import { familyTitle, loraFits, modelVariant } from '@shared/lora_fit'
 import { SIGMA_SCHEDULES, samplersFor } from '@shared/samplers'
 import type { AiLabel, Asset, Job } from '@shared/types'
-import { maxVideoSecondsFor } from '@shared/video_limits'
+import { maxVideoSecondsFor, takes1080pFor } from '@shared/video_limits'
 import { DEFAULT_SIZES, sizeForRatio, videoSize, type VideoResolution } from './sizes'
 import { t, type PlainKey } from '../i18n'
 
@@ -44,6 +44,8 @@ export interface GenerateForm {
   sizeWanted?: { width: number; height: number; changedTo: [number, number] }
   /** video: length in seconds and the shorter side */
   videoSeconds: number
+  /** LTX-2.5: the model chooses the length (takesAutoLength) */
+  videoAuto: boolean
   videoFps: 24 | 30
   videoResolution: VideoResolution
   /** video with sound (models that make it: takesSound) */
@@ -121,7 +123,7 @@ export function emptyForm(mode: Mode): GenerateForm {
   return {
     prompt: '', negativePrompt: '', style: '', modelId: '', width: 512, height: 512, steps: 25, guidance: 7, seed: null, count: 1, seedMode: 'count',
     sampler: 'Default', sigmaSchedule: 'Default', loras: [], strength: mode === 'inpaint' ? 1 : 0.6, inputImage: '', references: [], customSize: false,
-    videoSeconds: 2, videoFps: 24, videoResolution: '480p', videoSound: true, patternStrength: 1.1,
+    videoSeconds: 2, videoAuto: false, videoFps: 24, videoResolution: '480p', videoSound: true, patternStrength: 1.1,
     controlType: '', controlImage: '', controlPreprocess: true, controlDepthBase: false, controlWeight: 1, upsample: true, keepPicture: false, faceDetail: false, faceDetailStrength: 0.4, fast: false,
     inpaintAction: 'repaint', removeMethod: 'auto', aiLabel: false, aiLabelSize: 'medium', aiLabelIcon: 'auto', aiLabelTone: 'auto', aiLabelSubtle: false,
   }
@@ -269,19 +271,25 @@ export const takesFaceDetail = (meta: Asset['meta'] | undefined): boolean =>
 
 export const takesUpsampler = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'flux3_klein' || meta?.arch === 'ernie_image'
 
-/** The helper model that writes the caption for a model (Models → Helper models). */
-/** Video models that also start from the prompt alone, the start picture optional (LTX-2.3). */
-export const takesTextToVideo = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx23'
-/** Models whose steps and guidance are fixed (LTX-2.3's distilled 8 + 3 steps without guidance): no sliders. */
-export const fixedSampling = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx23'
-/** The longest video a model makes: LTX-2.3 20 s (its peak stays at 9.1 GB, the time grows, MEASUREMENTS 7cy), others 5 s. */
+/** LTX-2.3 and LTX-2.5 run the same way (engines/mlx/ltx23.py). */
+const isLtx = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx23' || meta?.arch === 'ltx25'
+/** Video models that also start from the prompt alone, the start picture optional (LTX). */
+export const takesTextToVideo = isLtx
+/** Models whose steps and guidance are fixed (LTX's distilled 8 + 3 steps without guidance): no sliders. */
+export const fixedSampling = isLtx
+/** The longest video a model makes (LTX 20 s, others 5 s: src/shared/video_limits.ts). */
 export const maxVideoSeconds = (meta: Asset['meta'] | undefined): number => maxVideoSecondsFor(meta?.arch)
-/** Models whose frame rate can be chosen (LTX-2.3: 24 or 30 fps). */
-export const takesFps = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx23'
-/** Models that make a video with sound (LTX-2.3). */
-export const takesSound = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx23'
+/** Models whose frame rate can be chosen (LTX: 24 or 30 fps). */
+export const takesFps = isLtx
+/** Models that make a video with sound (LTX). */
+export const takesSound = isLtx
+/** Models that can choose the length themselves (LTX-2.5's duration head). */
+export const takesAutoLength = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx25'
+/** 1080p video (src/shared/video_limits.ts; the page also asks for 24 GB). */
+export const takes1080p = (meta: Asset['meta'] | undefined): boolean => takes1080pFor(meta?.arch)
 /** The helper model a model needs before it can run (LTX-2.3's text encoder), '' for none. */
 export const requiredHelper = (meta: Asset['meta'] | undefined): string => (meta?.arch === 'ltx23' ? 'ltx23_gemma' : '')
+/** The helper model that writes the caption for a model (Models → Helper models). */
 export const upsamplerHelper = (meta: Asset['meta'] | undefined): string => (meta?.arch === 'ernie_image' ? 'ernie_pe' : 'flux3_pup')
 
 /** Fibo 2.0 edits the input picture together with further ones (<image_2> …), on Image to image. */
@@ -316,12 +324,20 @@ export function buildJob(mode: Mode, form: GenerateForm, model: Asset, loras: As
 
   if (mode === 'video') {
     job.inputImage = form.inputImage
-    job.videoSeconds = Math.min(form.videoSeconds, maxVideoSeconds(model.meta))
+    if (form.videoAuto && takesAutoLength(model.meta)) job.videoAuto = true
+    else job.videoSeconds = Math.min(form.videoSeconds, maxVideoSeconds(model.meta))
     if (form.videoFps === 30 && takesFps(model.meta)) job.videoFps = 30
     if (!form.videoSound && takesSound(model.meta)) job.videoMute = true
     // 1080p is offered for LTX-2.3 only (and only on Macs from 24 GB, the page decides that)
-    const resolution = form.videoResolution === '1080p' && !takesFps(model.meta) ? '720p' : form.videoResolution
+    const resolution = form.videoResolution === '1080p' && !takes1080p(model.meta) ? '720p' : form.videoResolution
     ;[job.width, job.height] = videoSize(form.inputImage ? opts.inputSize : undefined, resolution)
+    if (fixedSampling(model.meta)) {
+      // LTX: 8 + 3 steps without guidance whatever the form holds, on a 64 px grid (ltx23.py snap): the job, and so
+      // the history, carries what the video really gets
+      delete job.steps
+      delete job.guidance
+      ;[job.width, job.height] = [job.width, job.height].map((v) => Math.max(256, Math.round(v / 64) * 64))
+    }
   } else if (mode === 'illusion') {
     if (model.meta.family === 'sd1') {
       const f = Math.min(1, SD1_ILLUSION_MAX / Math.max(form.width, form.height))
@@ -379,7 +395,7 @@ export function applyJob(form: GenerateForm, job: Job, models: Asset[], loras: A
   form.style = job.style ?? ''
   const model = modelOfJob(job, models)
   if (model) form.modelId = model.id
-  if (job.width && job.height && !job.videoSeconds) [form.width, form.height] = [job.width, job.height]
+  if (job.width && job.height && !job.videoSeconds && !job.videoAuto) [form.width, form.height] = [job.width, job.height]
   if (job.steps) form.steps = job.steps
   if (job.guidance !== undefined) form.guidance = job.guidance
   form.seed = job.seed >= 0 ? job.seed : null
@@ -397,6 +413,7 @@ export function applyJob(form: GenerateForm, job: Job, models: Asset[], loras: A
   // a method this build does not offer (ObjectClear in a build with commercially usable models only) falls back to Auto
   if (job.removeObject) form.removeMethod = removeMethods().some((m) => m.id === job.removeObject!.method) ? job.removeObject.method : 'auto'
   if (job.videoSeconds) form.videoSeconds = job.videoSeconds
+  form.videoAuto = !!job.videoAuto
   form.videoFps = job.videoFps === 30 ? 30 : 24
   form.videoSound = !job.videoMute
   if (job.controlnet?.type === 'Illusion') {

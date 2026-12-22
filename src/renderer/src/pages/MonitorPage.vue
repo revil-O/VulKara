@@ -82,7 +82,7 @@ const rated = (live: number, exp: number): { text: string; cls: string } => {
       <h2>{{ t('app.monitor.job') }}</h2>
       <p v-if="!running" class="dim">{{ t('app.monitor.idle') }}</p>
       <template v-else>
-        <div class="model selectable">{{ model }} <span class="dim">{{ running.job.width }}×{{ running.job.height }} · {{ running.job.steps }}</span></div>
+        <div class="model selectable">{{ model }} <span class="dim">{{ running.job.width }}×{{ running.job.height }}<template v-if="running.job.steps"> · {{ running.job.steps }}</template></span></div>
         <div class="pair"><span class="dim">{{ t('app.monitor.progress') }}</span><span>{{ Math.max(0, running.progress) }} %</span></div>
         <div v-if="running.secondsPerStep" class="pair"><span class="dim">{{ t('app.monitor.perStep') }}</span><span>{{ num(running.secondsPerStep, 2) }} s</span></div>
         <div v-if="running.eta !== undefined" class="pair"><span class="dim">{{ t('app.monitor.left') }}</span><span>{{ formatDuration(running.eta) }}</span></div>

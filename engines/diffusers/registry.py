@@ -623,6 +623,15 @@ ARCHS = {
         "fallback_params": {"transformer": 9.28, "unconditional_transformer": 9.28, "text_encoder": 8.2, "vae": 0.08},
     },
 }
+# LTX-2.5 runs the same pipeline (engines/mlx/ltx23.py); its Gemma 4 text model comes in the pack (4 bit 10.6 GB, then
+# the connector 4.0 GB alone), so the files on disk as 16 bit equivalents: transformer 11.3 GB, Gemma 10.6, the rest 4.3
+# (streamed_share and activations_gb taken over from 2.3, confirmed by 7dr: 9.0 GB peak on 16 GB). staged_encode holds
+# Gemma 4 alone while encoding: encode_alone
+ARCHS["ltx25"] = dict(ARCHS["ltx23"], label="LTX-2.5 (video with sound)", base_repo="dgrauet/ltx-2.5-mlx-q4", gated=True,
+                      encode_alone=True, fallback_params={"transformer": 5.7, "text_encoder": 5.3, "vae": 2.3},
+                      license="LTX-2.x Community License",
+                      licence={"name": "LTX-2.x Community License Agreement",
+                               "url": "https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x"})
 
 def _version(text):
     return tuple(int(x) for x in re.findall(r"\d+", text)[:3])
@@ -688,16 +697,31 @@ LTX23_FILES = ("transformer-distilled.safetensors", "connector.safetensors", "va
                "spatial_upscaler_x2_v1_1.safetensors")
 
 
-def detect_ltx23(split_model, files=None):
-    """"ltx23" for an LTX-2.3 folder in ltx-2-mlx's split format (split_model.json) with the distilled transformer,
+# LTX-2.5 brings its text model (Gemma 4, text_encoder*) and the DurationHead in the pack
+LTX25_FILES = ("transformer-distilled.safetensors", "connector.safetensors", "text_encoder.safetensors",
+               "vae_decoder_av.safetensors", "vae_decoder_conv.safetensors", "vae_encoder_av.safetensors",
+               "vae_encoder_conv.safetensors", "audio_vae.safetensors", "vocoder.safetensors",
+               "spatial_upscaler_x2_v1_0.safetensors", "duration_head.safetensors")
+
+
+def detect_ltx(split_model, files=None):
+    """"ltx23" / "ltx25" for an LTX folder in ltx-2-mlx's split format (split_model.json) with the distilled transformer,
     else None."""
-    split_model = split_model or {}
-    if split_model.get("format") != "split" or not str(split_model.get("model_version", "")).startswith("2.3"):
+    if not isinstance(split_model, dict):  # a split_model.json that is no object (or none)
         return None
-    if files is not None and "transformer-distilled.safetensors" not in files:
-        raise UnsupportedModel("This LTX-2.3 folder has no transformer-distilled.safetensors (the distilled model "
-                               "the MLX runtime runs)")
-    return "ltx23"
+    if split_model.get("format") == "split" and str(split_model.get("model_version", "")).startswith("2.3"):
+        if files is not None and "transformer-distilled.safetensors" not in files:
+            raise UnsupportedModel("This LTX-2.3 folder has no transformer-distilled.safetensors (the distilled model "
+                                   "the MLX runtime runs)")
+        return "ltx23"
+    # dgrauet's 2.5 packs name the version only in "recipe"
+    if str(split_model.get("model_version", "")).startswith("2.5") or split_model.get("recipe") == "ltx-2.5":
+        # without text_encoder_config.json ltx-2-mlx would silently take Gemma 3 instead of the pack's Gemma 4
+        missing = [f for f in LTX25_FILES + ("text_encoder_config.json",) if files is not None and f not in files]
+        if missing:
+            raise UnsupportedModel("This LTX-2.5 folder lacks %s (an unfinished download?)" % ", ".join(missing))
+        return "ltx25"
+    return None
 
 
 def detect_mflux(meta):
@@ -1731,5 +1755,8 @@ def detect_from_single_file(shapes, ref=""):
     if has("joint_blocks."):
         depth = len({k.split(".")[1] for k in keys if k.startswith("joint_blocks.")})
         return ("sd35_large" if depth >= 30 else "sd35_medium"), "single_denoiser", overrides, params
+    if has("audio_adaln_single.") and has("transformer_blocks."):  # LTX-2's sound branch (PixArt has none)
+        raise UnsupportedModel("This is Lightricks' LTX-2 checkpoint for ComfyUI; VulKara runs LTX with MLX: import "
+                               "dgrauet/ltx-2.5-mlx-q4 (LTX-2.5) or dgrauet/ltx-2.3-mlx-q4 (LTX-2.3) instead")
     sample = ", ".join(sorted(keys)[:4])
     raise UnsupportedModel("Could not recognise the model architecture of this file (keys such as %s)" % sample)

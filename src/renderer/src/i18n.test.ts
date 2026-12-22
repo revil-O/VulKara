@@ -9,6 +9,7 @@ describe('a job note', () => {
     const note = engineNote('Faces refined: 3\nsomething new')
     expect(note.split('\n')).toEqual([expect.not.stringContaining('Faces refined'), 'something new'])
     expect(note).toContain('3')
+    expect(engineNote('Length chosen by the model: 7.4 s')).toBe('Vom Modell gewählte Länge: 7,4 s')
     locale.value = 'en'
     expect(engineNote('Faces refined: 3')).toBe('Faces refined: 3')
   })

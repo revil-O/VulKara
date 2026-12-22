@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7dq). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7dr). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -1065,6 +1065,17 @@ const MORE = [
     tables: [{ bar: true, heads: ['Job', 'note', 's', 'read back from swap'], rows: [
       ['1: quantizes and caches the text encoder', 'swap note', 323, ['323', '6.1 GB']],
       ['2: from the cache', 'no note', 154, ['154', '0.05 GB']]] }] },
+  { id: 'ltx25-16gb', tip: '7dr', title: 'LTX-2.5 on 16 GB: 2 to 20 seconds',
+    sub: 'LTX-2.5 with sound (MLX, the 4-bit pack dgrauet/ltx-2.5-mlx-q4, ltx-2-mlx b82b97e) on a Mac mini M4 with 16 GB, text to video, 24 fps, seed 7, distilled 8 + 3 steps, the fox prompt, one run per row from the start to the saved video. The memory stays at about 9.1-9.7 GB at every length (MLX peak 9.28 GB) and the swap did not grow; what grows is the time, above all the second stage. 768 × 512 is about 32 % faster than 704 × 704 at 20 s. With Automatic the model chose 3.7 to 5.7 s for three prompts (457-687 s). So LTX-2.5 makes up to 20 seconds on 16 GB like LTX-2.3; 1080p stays locked until it is measured on 24 GB. The bars are the seconds.',
+    tables: [{ bar: true, heads: ['Clip', 'time', 's', 'peak', 'swap added'], rows: [
+      ['2 s, 704 × 704', '49 frames', 319, ['319', '9.44 GB', '0']],
+      ['2 s, 768 × 512', '49 frames', 305, ['305', '9.11 GB', '0']],
+      ['5 s, 704 × 704', '121 frames', 588, ['588', '9.27 GB', '0']],
+      ['5 s, 768 × 512', '121 frames', 468, ['468', '9.52 GB', '0']],
+      ['10 s, 704 × 704', '241 frames', 1274, ['1274', '9.43 GB', '0']],
+      ['10 s, 768 × 512', '241 frames', 942, ['942', '9.72 GB', '0']],
+      ['20 s, 704 × 704', '481 frames', 3125, ['3125', '9.29 GB', '0']],
+      ['20 s, 768 × 512', '481 frames', 2123, ['2123', '9.48 GB', '0']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {

@@ -87,6 +87,7 @@
   },
   "upscaleTo": "{from} auf {to}",
   "steps": "{n} Schritte",
+  "lengthAuto": "Länge automatisch",
   "seed": "Seed {seed}",
   "waiting": "Wartet",
   "done": "Fertig",
@@ -141,7 +142,7 @@
    },
    "video": {
     "title": "Video",
-    "subtitle": "Ein kurzes Video aus einem Bild, mit LTX-2.3 auch nur aus der Beschreibung",
+    "subtitle": "Ein kurzes Video aus einem Bild, mit LTX auch nur aus der Beschreibung",
     "prompt": "Beschreibe, was passiert: Bewegung, Kamera, Stimmung, Ton"
    },
    "illusion": {
@@ -245,7 +246,10 @@
    "style": "Stil",
    "length": "Länge",
    "lengthHint": "Längere Videos dauern deutlich länger und brauchen mehr Arbeitsspeicher.",
-   "lengthLongHint": "Lange Videos dauern: Auf einem Mac mini M4 mit 16 GB brauchten 10 s etwa 15 Minuten, 20 s etwa 35; der Speicher bleibt gleich.",
+   "lengthLongHint": "Lange Videos dauern: Auf einem Mac mini M4 mit 16 GB brauchten 10 s etwa 15 Minuten, 20 s etwa 35 in 768 × 512 (LTX-2.5 in 704 × 704: etwa 21 und 52); der Speicher bleibt gleich.",
+   "lengthAuto": "Automatisch",
+   "lengthAutoHint": "Das Modell wählt die Länge nach der Beschreibung, höchstens {max} s.",
+   "lengthUpTo": "bis zu {max} s",
    "frameRate": "Bildrate",
    "resolution": "Auflösung",
    "resolutionHint": "Das Video übernimmt die Proportionen des Startbildes.",
@@ -2056,6 +2060,7 @@
     "qwen": "Nur für Forschung und Evaluierung; kommerzielle Nutzung erfordert eine gesonderte Lizenz von Alibaba (Tongyi Lab).",
     "krea": "Kommerzielle Nutzung nur unter 1 Million USD Unternehmensumsatz; Inhaltsfilter-Maßnahmen erforderlich.",
     "ltx": "Freie Nutzung unter 10 Mio. US-Dollar Jahresumsatz; Unternehmen darüber brauchen eine kostenpflichtige Lizenz von Lightricks. Die Nutzungsbeschränkungen (Anhang A) gelten für das Modell und seine Ausgaben.",
+    "ltx2x": "Freie Nutzung unter 10 Mio. US-Dollar Jahresumsatz; Unternehmen darüber brauchen eine kostenpflichtige Lizenz von Lightricks, außer für Tests, Evaluierung und private, nicht kommerzielle Nutzung (Abschnitt 2.2). Die Nutzungsbeschränkungen (Anhang A) gelten für das Modell und seine Ausgaben; KI-Hinweise, Metadaten und Wasserzeichen in den Ausgaben darfst du nicht entfernen (Abschnitt 6).",
     "gemma": "Die Gemma Prohibited Use Policy gilt; wer das Modell weitergibt, muss die Vereinbarung und eine Notice-Datei mitgeben.",
     "fluxKommunity": "Nutzung des Modells nur nichtkommerziell. Bilder dürfen nur Personen und Unternehmen mit weniger als 5 Millionen USD Jahresumsatz kommerziell nutzen, mit Inhaltsfilter-Maßnahmen und der gesetzlich verlangten KI-Kennzeichnung; alles andere braucht eine Lizenz von Black Forest Labs.",
     "pony": "Modell und Bilder dürfen kommerziell genutzt werden, außer um das Modell als Inferenzdienst oder App anzubieten, durch Unternehmen über 1 Million USD Umsatz oder in professioneller Videoproduktion; dafür braucht es die Erlaubnis von PurpleSmartAI."
@@ -2336,7 +2341,11 @@
    "civitaiDownload": "Der Civitai-Download ist fehlgeschlagen: {detail}",
    "civitaiVerOnly": "nur {types}-Dateien – Formate, die der Mac nicht rechnen kann",
    "civitaiVerNoFile": "keine .safetensors- oder .gguf-Datei – nur {types}",
-   "civitaiVerType": "Modelltyp nicht unterstützt"
+   "civitaiVerType": "Modelltyp nicht unterstützt",
+   "ltxComfy": "Das ist Lightricks' LTX-2-Checkpoint für ComfyUI; VulKara rechnet LTX mit MLX: Importiere stattdessen dgrauet/ltx-2.5-mlx-q4 (LTX-2.5) oder dgrauet/ltx-2.3-mlx-q4 (LTX-2.3).",
+   "ltx25Lacks": "Diesem LTX-2.5-Ordner fehlt {files} (ein unvollständiger Download?).",
+   "ltx23NoDistilled": "Dieser LTX-2.3-Ordner hat keine transformer-distilled.safetensors (das destillierte Modell, das die MLX-Runtime rechnet).",
+   "ltxRepoLacks": "Diesem {version}-Repository fehlt {files}."
   },
   "helpers": {
    "installing": "Eine Runtime wird installiert: Lade Hilfsmodelle herunter, wenn sie fertig ist.",
@@ -2527,8 +2536,10 @@
   "trainBaseBits": "Basismodell in {bits} Bit, {n} Bilder",
   "trainAdapterZimage": "Trainingsadapter für Z-Image Turbo wird heruntergeladen (0,3 GB, einmalig)",
   "trainLoadingArch": "{name} wird geladen und die Bilder werden codiert",
-  "ltxEncoding": "Prompt wird gelesen (Gemma 3 12B)",
-  "ltxMaking": "Video wird erstellt (LTX-2.3, {width} × {height}, {frames} Bilder)",
+  "ltxEncoding": "Prompt wird gelesen ({encoder})",
+  "ltxMaking": "Video wird erstellt ({model}, {width} × {height}, {frames} Bilder)",
+  "ltxMakingAuto": "Video wird erstellt ({model}, {width} × {height}, Länge wählt das Modell)",
+  "ltxAutoLength": "Vom Modell gewählte Länge: {seconds} s",
   "ltxDecoding": "Video wird dekodiert",
   "ltxDecodingSound": "Video und Ton werden dekodiert",
   "shrunkTool": "Das Bild ({w} × {h}) wurde zuerst auf {w2} × {h2} verkleinert: {name} verarbeitet höchstens {max} Pixel an der längeren Seite.",

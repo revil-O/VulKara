@@ -847,24 +847,27 @@ class MlxEngine:
         protocol.result(path)
         return [path]
 
-    def _generate_ltx23(self, d, weights):
-        """A video with sound (ltx23.py): the loaded picture model is freed first; Gemma 3 12B is a helper model,
-        downloaded beforehand at its pinned commit."""
-        import helpers
+    def _generate_ltx23(self, d, weights, arch):
+        """A video with sound (ltx23.py): the loaded picture model is freed first; LTX-2.3's Gemma 3 12B is a helper
+        model, downloaded beforehand at its pinned commit (LTX-2.5 brings Gemma 4 in its own pack)."""
         import ltx23
-        import pinned
         self.unload()
-        h = next(x for x in helpers.catalog() if x["id"] == ltx23.GEMMA_HELPER)
-        gemma = helpers.folder_of(h)
-        if not pinned.ready(h["repo"], gemma):
-            # the MLX engine never downloads (it runs without network): the Video page or Models does that
-            raise ValueError("LTX-2.3's text encoder (Gemma 3 12B) is not downloaded yet: download it on the Video page "
-                             "or on the Models page (Helper models)")
+        gemma = None
+        if arch == "ltx23":
+            import helpers
+            import pinned
+            h = next(x for x in helpers.catalog() if x["id"] == ltx23.GEMMA_HELPER)
+            gemma = helpers.folder_of(h)
+            if not pinned.ready(h["repo"], gemma):
+                # the MLX engine never downloads (it runs without network): the Video page or Models does that
+                raise ValueError("LTX-2.3's text encoder (Gemma 3 12B) is not downloaded yet: download it on the Video "
+                                 "page or on the Models page (Helper models)")
         t0 = time.time()
         stop = (lambda: self.reader.stop_requested()) if self.reader is not None else None
         try:
             path = ltx23.run(d, weights, gemma, IMAGES_DIR, stop=stop, state=self._state,
-                             progress=lambda p: protocol.progress(round(p, 1)), note=protocol.note, log=protocol.log)
+                             progress=lambda p: protocol.progress(round(p, 1)), note=protocol.note, log=protocol.log,
+                             arch=arch)
         except RuntimeError as e:
             if "kIOGPUCommandBuffer" not in str(e):
                 raise
@@ -874,7 +877,7 @@ class MlxEngine:
                                "does not happen") from e
         if path is None:
             raise StopRequested()
-        protocol.log("[mlx] LTX-2.3 video done in %.1fs" % (time.time() - t0))
+        protocol.log("[mlx] %s video done in %.1fs" % (ltx23.LABELS[arch], time.time() - t0))
         protocol.result(path)
         return [path]
 
@@ -886,9 +889,9 @@ class MlxEngine:
             raise ValueError("Model not found, please re-import it")
         with open(os.path.join(model_dir, MANIFEST)) as f:
             m = json.load(f)
-        if m.get("arch") == "ltx23":
+        if m.get("arch") in ("ltx23", "ltx25"):
             weights = m["weights_dir"] if os.path.isabs(m["weights_dir"]) else os.path.join(model_dir, m["weights_dir"])
-            return self._generate_ltx23(d, weights)
+            return self._generate_ltx23(d, weights, m["arch"])
         loras = self._resolve_loras(d.get("loras"), m)
         defaults = m.get("defaults", {})
 

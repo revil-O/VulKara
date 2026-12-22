@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { TURBO, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, emptyForm, removeHelper, removeMethods, offersDepthBase, keepsPicture, maxVideoSeconds, takesFps, takesFaceDetail, formPage, formProblem, lorasFor, noLorasFamily, modelsFor, restoreModels, takesTurbo, takesUpsampler, upsamplerHelper, takesSound, takesTextToVideo, requiredHelper, fixedSampling, type RemoveMethod } from './job_form'
+import { TURBO, aiLabelOf, applyDefaults, applyJob, applyModel, buildJob, buildRemoveJob, emptyForm, removeHelper, removeMethods, offersDepthBase, keepsPicture, maxVideoSeconds, takesFps, takesFaceDetail, formPage, formProblem, lorasFor, noLorasFamily, modelsFor, restoreModels, takesTurbo, takesUpsampler, upsamplerHelper, takesSound, takesTextToVideo, requiredHelper, fixedSampling, takesAutoLength, takes1080p, type RemoveMethod } from './job_form'
 import type { Asset, Job, ModelMeta } from '@shared/types'
 import { EDITION } from '@shared/edition'
 import { LANGS, translate } from '@shared/i18n'
@@ -280,7 +280,8 @@ describe('generate form', () => {
     expect(formProblem('video', { ...form, prompt: ' ' }, ltx, false)).toMatch(/Describe the video/)
     expect(formProblem('video', form, wan, false)).toMatch(/starts with/)  // Wan still starts from a picture
     const job = buildJob('video', form, ltx, [], { inputSize: [1024, 1024] })  // a size left from a removed picture
-    expect([job.width, job.height, job.videoMute]).toEqual([864, 480, undefined])
+    // on LTX's 64 px grid, without the form's steps and guidance (LTX runs 8 + 3 steps without guidance)
+    expect([job.width, job.height, job.videoMute, 'steps' in job, 'guidance' in job]).toEqual([896, 512, undefined, false, false])
     expect(buildJob('video', { ...form, videoSound: false }, ltx, []).videoMute).toBe(true)
     expect(buildJob('video', { ...form, videoSound: false }, wan, []).videoMute).toBeUndefined()  // Wan has no sound
     const back = emptyForm('video')
@@ -300,6 +301,31 @@ describe('generate form', () => {
     const back = emptyForm('video')
     applyJob(back, { ...long, id: '9' }, [ltx], [])
     expect([back.videoSeconds, back.videoFps]).toEqual([20, 30])
+  })
+
+  it('offers 1080p for LTX-2.3 only, not for LTX-2.5 (not measured there yet)', () => {
+    expect([takes1080p(model('a', { arch: 'ltx23' }).meta), takes1080p(model('b', { arch: 'ltx25' }).meta), takes1080p(VIDEO.meta)]).toEqual([true, false, false])
+  })
+
+  it('makes LTX-2.5 videos like LTX-2.3 without the helper model, with the length Automatic on LTX-2.5 only', () => {
+    const meta = { family: 'ltx', runtime: 'mlx', kind: 'video', negativePrompt: false, defaults: { num_steps: 11, guidance_scale: 1, width: 768, height: 512 } } as const
+    const ltx25 = model('ltx25', { ...meta, arch: 'ltx25' })
+    const ltx23 = model('ltx23', { ...meta, arch: 'ltx23' })
+    expect([takesTextToVideo(ltx25.meta), fixedSampling(ltx25.meta), takesFps(ltx25.meta), takesSound(ltx25.meta)]).toEqual([true, true, true, true])
+    expect([requiredHelper(ltx25.meta), takesAutoLength(ltx25.meta), takesAutoLength(ltx23.meta)]).toEqual(['', true, false])
+    expect(emptyForm('video').videoAuto).toBe(false)  // the fixed length stays the default
+    const form = { ...emptyForm('video'), prompt: 'a fox', videoSeconds: 4, videoAuto: true, videoResolution: '1080p' as const }
+    const auto = buildJob('video', form, ltx25, [])
+    expect([auto.videoAuto, 'videoSeconds' in auto, auto.width, auto.height]).toEqual([true, false, 1280, 704])  // 1080p is LTX-2.3's only
+    // another model in the form: Automatic falls away, the fixed length counts
+    const fixed = buildJob('video', form, ltx23, [])
+    expect([fixed.videoAuto, fixed.videoSeconds]).toEqual([undefined, 4])
+    // repeated from the history: Automatic stays, the form keeps its video size
+    const back = { ...emptyForm('video'), width: 640, height: 640 }
+    applyJob(back, { ...auto, id: '9' }, [ltx25], [])
+    expect([back.videoAuto, back.width, back.height]).toEqual([true, 640, 640])
+    applyJob(back, { ...fixed, id: '10' }, [ltx23], [])
+    expect([back.videoAuto, back.videoSeconds]).toEqual([false, 4])
   })
 
   it('builds an illusion job with the pattern as control picture', () => {

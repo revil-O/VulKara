@@ -479,17 +479,23 @@ Makes a short video. Two kinds of models do it (Models → Recommended):
   the prompt; it is a helper model of 8.1 GB, downloaded once with the button next to Generate (or on the Models page).
   On a Mac mini M4 with 16 GB a two-second clip at 896 × 512 took about 5 minutes, a five-second clip about 10; it
   needed 8 to 9.6 GB.
+- **LTX-2.5** (MLX runtime): the newer LTX, also with sound, from the prompt or a start picture, up to 720p. Its text
+  encoder (Gemma 4) comes in the package (30.2 GB), so there is no helper model; the package is gated: accept its
+  licence on Hugging Face first, an access token is needed. On a Mac mini M4 with 16 GB a two-second clip took about
+  5 minutes, a five-second clip 8 to 10, a 20-second clip 35 (768 × 512) to 52 minutes (704 × 704); it needed 9.1 to
+  9.7 GB at every length. Licence: LTX-2.x Community License, free below USD 10 million yearly revenue.
 - **Wan 2.2** (ComfyUI runtime): from a start picture, without sound. On an M2 with 24 GB a one-second clip at 480p
   took about 8 minutes, a five-second clip 110 minutes (Wan 2.2 14B, 4 steps); the engine held 7 to 10 GB.
 
-- **Start picture**: the first frame; the video gets its proportions. Wan needs one, LTX-2.3 also starts from the
-  prompt alone.
-- **Prompt**: what happens, such as movement, camera, mood and, for LTX-2.3, the sound: *a red fox trots through
+- **Start picture**: the first frame; the video gets its proportions. Wan needs one, LTX-2.3 and LTX-2.5 also start from
+  the prompt alone.
+- **Prompt**: what happens, such as movement, camera, mood and, for LTX, the sound: *a red fox trots through
   fresh snow at sunrise, soft crunching footsteps and distant birdsong*.
-- **Length**: 1–5 seconds, with LTX-2.3 up to 20 seconds (on a Mac mini M4 with 16 GB 10 s took about 15 minutes, 20 s about 35; the memory stays the same).
-- **Frame rate** (LTX-2.3): 24 or 30 fps.
-- **Resolution**: 480p or 720p, with LTX-2.3 on a Mac from 24 GB also 1080p (LTX-2.3 rounds the sides to steps of 64 px; on 16 GB 1080p needed all the memory and about an hour for 5 s).
-- **With sound** (LTX-2.3): off makes the video without a sound track.
+- **Length**: 1–5 seconds, with LTX-2.3 and LTX-2.5 up to 20 seconds (on a Mac mini M4 with 16 GB 10 s took about 15 minutes, 20 s about 35 at 768 × 512; LTX-2.5 at 704 × 704 about 21 and 52; the memory stays the same).
+- **Automatic** (LTX-2.5 only, off by default): the model chooses the length from the description, at most the Mac's maximum (20 s); the slider rests meanwhile. In the test it chose 3.7 to 5.7 s for three prompts, about 8 to 11 minutes each.
+- **Frame rate** (LTX-2.3, LTX-2.5): 24 or 30 fps.
+- **Resolution**: 480p or 720p, with LTX-2.3 on a Mac from 24 GB also 1080p (LTX-2.5 up to 720p until it is measured on 24 GB; LTX-2.3 rounds the sides to steps of 64 px; on 16 GB 1080p needed all the memory and about an hour for 5 s).
+- **With sound** (LTX-2.3, LTX-2.5): off makes the video without a sound track.
 
 ## 9. Upscale
 
@@ -1014,6 +1020,7 @@ the memory their plan was made for.
 | AuraFlow, Pony V7 | ComfyUI; the repository Diffusers | on ComfyUI the transformer as GGUF (Pony's Q8_0 / Q4_0); prompts padded to 768 tokens as in Pony's workflow; about 50 s per step at 1024 px on an M2 with 24 GB; the repositories (fal/AuraFlow-v0.3, purplesmartai/pony-v7-base) on Diffusers, there 8 bit on 16 GB; LoRAs for ComfyUI work on both | with conditions (Pony License) |
 | Wan 2.2 5B / 14B (video) | ComfyUI | from a start picture | yes / yes (Apache 2.0) |
 | LTX-2.3 (video with sound) | MLX (ltx-2-mlx) | dgrauet's 4 bit MLX files (20.5 GB) and Gemma 3 12B as a helper model (8.1 GB); from the prompt or a start picture, 1–5 s at 24 fps, distilled to 8 + 3 steps; about 5 minutes for 2 s and 10 for 5 s at 896 × 512 on a Mac mini M4 with 16 GB, 9.6 GB at most | with conditions (below USD 10 million revenue) |
+| LTX-2.5 (video with sound) | MLX (ltx-2-mlx) | dgrauet's 4 bit MLX package (30.2 GB, gated: accept the licence on Hugging Face, access token), the text encoder Gemma 4 inside; from the prompt or a start picture, 1–20 s or Automatic, 24 or 30 fps, up to 720p, distilled to 8 + 3 steps; about 5 minutes for 2 s, 8–10 for 5 s and 35–52 for 20 s (768 × 512 to 704 × 704) on a Mac mini M4 with 16 GB, 9.7 GB at most | with conditions (LTX-2.x Community License, below USD 10 million revenue) |
 
 The Licenses page has the full terms. *Preferred runtime* in Settings decides between Diffusers and MLX where both can
 run a model.
@@ -1073,7 +1080,7 @@ smallest Mac they were tested on) compared to this Mac's memory and their downlo
 
 | Group | Models |
 | --- | --- |
-| **Base models** | Stable Diffusion 1.5 (+ Inpainting), SD 2.1, SDXL 1.0 (+ Inpainting), SDXL Turbo, SD 3.5 Medium / Large, FLUX.1 schnell (4/8 bit), Chroma1-Flash (fast), Z-Image-Turbo, ERNIE-Image-Turbo, MOSS-Image, Ming-Image 0.2 Design, Fibo 2.0 Edit Turbo, FLUX.2 [klein] 4B / 9B, FLUX.2 [klein] 4B (MLX, 4 bit), Z-Image Turbo (MLX, 4 bit), LTX-2.3 (video) |
+| **Base models** | Stable Diffusion 1.5 (+ Inpainting), SD 2.1, SDXL 1.0 (+ Inpainting), SDXL Turbo, SD 3.5 Medium / Large, FLUX.1 schnell (4/8 bit), Chroma1-Flash (fast), Z-Image-Turbo, ERNIE-Image-Turbo, MOSS-Image, Ming-Image 0.2 Design, Fibo 2.0 Edit Turbo, FLUX.2 [klein] 4B / 9B, FLUX.2 [klein] 4B (MLX, 4 bit), Z-Image Turbo (MLX, 4 bit), LTX-2.3 / LTX-2.5 (video) |
 | **Community models** | GonzaLomo Chroma, DreamShaper 8, Realistic Vision 5.1, Counterfeit, DreamShaper XL Turbo, Juggernaut XL v9, RealVisXL V5.0, Animagine XL 4.0, NoobAI-XL 1.1, JANKU Illustrious XL, Anima Turbo, NetaYume Lumina v4, MOSS-Image 8-step (DMD) … |
 | **Explicit models** | only listed when nudity is allowed in Settings |
 

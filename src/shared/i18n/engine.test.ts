@@ -19,6 +19,9 @@ const LINES = [
   'Downloading model file 37%', 'Downloading Qwen3-VL 2B (2135 MB, one-time)', 'Looking for straight lines',
   'Writing the full caption (prompt upsampler)', 'Reading the UNet 10%', 'Reading the VAE', 'Reading the text encoders',
   'Writing the file 80%',
+  'Encoding the prompt (Gemma 3 12B)', 'Encoding the prompt (Gemma 4)', 'Making the video (LTX-2.3, 768 × 512, 49 frames)',
+  'Making the video (LTX-2.5, 704 × 704, 97 frames)', 'Making the video (LTX-2.5, 704 × 704, length chosen by the model)',
+  'Length chosen by the model: 7.4 s',
   'Extended with FLUX.2 [klein] 4B and its outpaint LoRA',
   'ObjectClear kept the object: filled again without it',
   'Downloading SeedVR2 (7.3 GB, one-time) 40%', 'Downloading the Z-Image Turbo training adapter (0.3 GB, one-time) 12%', 'Upscaling (SeedVR2)', 'Decoding (SeedVR2)',
@@ -94,5 +97,31 @@ describe('engine status lines in German', () => {
     expect(engineText('de', 'Prompt written by the upsampler: first line\nsecond line')).toBe('Prompt vom Upsampler geschrieben: first line\nsecond line')
     expect(engineText('de', 'Filled by LaMa (12 % of the picture)')).toBe('Mit LaMa gefüllt (12 % des Bildes)')
     expect(engineText('de', 'This Mac has less memory than the text encoder needs: reading the prompt may use the swap and take longer, the picture itself runs as usual')).toMatch(/^Dieser Mac/)
+  })
+})
+
+describe('LTX status lines and notes', () => {
+  it('are translated for LTX-2.3 as before and for LTX-2.5, in every language', () => {
+    // LTX-2.3 word for word as before the rules took the model and the encoder as values
+    const before = {
+      de: ['Prompt wird gelesen (Gemma 3 12B)', 'Video wird erstellt (LTX-2.3, 768 × 512, 49 Bilder)'],
+      es: ['Leyendo el prompt (Gemma 3 12B)', 'Creando el vídeo (LTX-2.3, 768 × 512, 49 fotogramas)'],
+      'pt-BR': ['Lendo o prompt (Gemma 3 12B)', 'Criando o vídeo (LTX-2.3, 768 × 512, 49 quadros)'],
+      'pt-PT': ['A ler o prompt (Gemma 3 12B)', 'A criar o vídeo (LTX-2.3, 768 × 512, 49 fotogramas)'],
+    } as const
+    for (const [lang, [encoding, making]] of Object.entries(before) as [keyof typeof before, readonly string[]][]) {
+      expect(engineText(lang, 'Encoding the prompt (Gemma 3 12B)')).toBe(encoding)
+      expect(engineText(lang, 'Making the video (LTX-2.3, 768 × 512, 49 frames)')).toBe(making)
+    }
+    expect(engineText('de', 'Encoding the prompt (Gemma 4)')).toBe('Prompt wird gelesen (Gemma 4)')
+    expect(engineText('de', 'Making the video (LTX-2.5, 704 × 704, 97 frames)')).toBe('Video wird erstellt (LTX-2.5, 704 × 704, 97 Bilder)')
+    expect(engineText('de', 'Length chosen by the model: 7.4 s')).toBe('Vom Modell gewählte Länge: 7,4 s')
+    for (const lang of ['de', 'es', 'pt-BR', 'pt-PT'] as const) {
+      for (const [line, kept] of [['Making the video (LTX-2.5, 704 × 704, length chosen by the model)', 'LTX-2.5, 704 × 704'], ['Length chosen by the model: 7.4 s', '7,4 s']]) {
+        const out = engineText(lang, line)
+        expect(out, lang + line).not.toBe(line)
+        expect(out, lang + line).toContain(kept)
+      }
+    }
   })
 })

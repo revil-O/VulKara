@@ -22,6 +22,10 @@ describe('format', () => {
     const restored = job()
     restored.job.restore = { correct: true, repair: false, colorize: false, colorStrength: 1, sharpen: false, sharpness: 0.3, lock: true, maxChange: 0.06, rules: [], checkFaces: true }
     expect(jobFacts(restored)).toBe('768×512')
+    expect(jobFacts(job({ job: { ...job().job, page: 'video', steps: undefined, videoSeconds: 4 } }))).toBe('768×512 · 4 s · seed 5')
+    expect(jobFacts(job({ job: { ...job().job, page: 'video', steps: undefined, videoAuto: true } }))).toBe('768×512 · automatic length · seed 5')
+    // both set (a job from elsewhere): one length, Automatic wins
+    expect(jobFacts(job({ job: { ...job().job, page: 'video', steps: undefined, videoSeconds: 4, videoAuto: true } }))).toBe('768×512 · automatic length · seed 5')
     expect(jobProgress(job({ status: 'Loading model' }))).toBe('Loading model')
     expect(jobProgress(job({ progress: 42, eta: 70, secondsPerStep: 2.1 }))).toBe('42 % · 1:10 min left · 2.1 s/step')
     expect(jobProgress(job({ state: 'waiting' }))).toBe('Waiting')

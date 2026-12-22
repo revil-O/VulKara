@@ -14,7 +14,7 @@ import { useHandoffStore } from '../stores/handoff'
 import { cleanError } from '../stores/runtimes'
 import { durationText, pageName } from '../util/format'
 import { formPage } from '../util/job_form'
-import { dateLocale, t, type PlainKey } from '../i18n'
+import { dateLocale, engineNote, t, type PlainKey } from '../i18n'
 import { viewerOverlay } from '../viewer_overlay'
 import { canCopyImage, canShare, copyPicture, sharePicture } from '../share'
 import { styleLabel, jobLabel } from '../util/labels'
@@ -160,14 +160,15 @@ const facts = computed(() => {
   if (j.guidance !== undefined) rows.push(['library.facts.guidance', String(j.guidance)])
   if (j.sampler) rows.push(['library.facts.sampler', j.sigmaSchedule ? `${j.sampler} · ${j.sigmaSchedule}` : j.sampler])
   if (j.strength !== undefined) rows.push(['library.facts.strength', String(j.strength)])
-  if (j.videoSeconds) rows.push(['library.facts.length', `${j.videoSeconds} s`])
+  if (j.videoAuto) rows.push(['library.facts.length', t('generate.panel.lengthAuto')])
+  else if (j.videoSeconds) rows.push(['library.facts.length', `${j.videoSeconds} s`])
   if (e.seconds !== undefined) {
     rows.push(['library.facts.duration', durationText(e)])
   }
   if (j.loras?.length) rows.push(['library.facts.loras', j.loras.map((l) => `${l.path.split('/').pop()} (${l.scale})`).join(', ')])
   if (j.controlnet) rows.push(['library.facts.controlnet', `${j.controlnet.type} (${j.controlnet.weight})`])
   if (j.label) rows.push(['library.facts.label', jobLabel(j.label)])
-  if (j.note) rows.push(['library.facts.note', j.note])
+  if (j.note) rows.push(['library.facts.note', engineNote(j.note)])
   return rows
 })
 

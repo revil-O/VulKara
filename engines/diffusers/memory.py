@@ -219,7 +219,8 @@ def _gb(params_b, quant):
 
 def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=None, allow_staging=True,
          activations_gb=None, text_quant_opts=None, staging_frees_denoiser=False,
-         full_precision_margin_gb=FULL_PRECISION_MARGIN_GB, denoiser_q4=False, encode_extra_gb=0.0, encode_load_gb=0.0):
+         full_precision_margin_gb=FULL_PRECISION_MARGIN_GB, denoiser_q4=False, encode_extra_gb=0.0, encode_load_gb=0.0,
+         encode_alone=False):
     """
     components:  {component_name: params_in_billion}
     denoiser:    name of the denoiser component ("unet" / "transformer")
@@ -236,6 +237,7 @@ def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=N
     encode_extra_gb: what a model measurably takes above its plan while a new prompt is encoded in stages
     encode_load_gb:  the same, but only reported (encode_peak_gb, tight), not chosen by: counting it would force a
                      4 bit text encoder (Qwen-Image 2.1 on 16 and 24 GB, decision 2026-12-06)
+    encode_alone:    staged, the text encoder is the only model loaded while encoding (VAEs etc. load after it is freed)
 
     Returns a dict with quant per component, staged flag, peak estimate, fit and min RAM.
     """
@@ -277,7 +279,7 @@ def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=N
         te_gb = small_te_gb + sum(_gb(components[n], tq) for n in big_te)
         # freeing the denoiser leaves a second one (Ideogram 4's unconditional transformer) loaded
         held = seconds_gb(dq) if staging_frees_denoiser else denoiser_gb(dq)
-        return te_gb + held + other_gb + RUNTIME_OVERHEAD_GB + encode_extra_gb
+        return te_gb + held + (0 if encode_alone else other_gb) + RUNTIME_OVERHEAD_GB + encode_extra_gb
 
     def evaluate(dq, tq, staged):
         if staged:

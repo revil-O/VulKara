@@ -183,6 +183,10 @@ export default {
     civitaiVerOnly: 'only {types} files – formats the Mac can not compute',
     civitaiVerNoFile: 'no .safetensors or .gguf file – only {types}',
     civitaiVerType: 'model type not supported',
+    ltxComfy: "This is Lightricks' LTX-2 checkpoint for ComfyUI; VulKara runs LTX with MLX: import dgrauet/ltx-2.5-mlx-q4 (LTX-2.5) or dgrauet/ltx-2.3-mlx-q4 (LTX-2.3) instead",
+    ltx25Lacks: 'This LTX-2.5 folder lacks {files} (an unfinished download?)',
+    ltx23NoDistilled: 'This LTX-2.3 folder has no transformer-distilled.safetensors (the distilled model the MLX runtime runs)',
+    ltxRepoLacks: 'This {version} repo lacks {files}',
   },
   helpers: {
     installing: 'A runtime is being installed: download helper models when it is finished.',

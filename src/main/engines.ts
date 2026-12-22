@@ -26,7 +26,7 @@ import { EDITION } from '@shared/edition'
 const EVENT_PREFIX = '@vk '
 
 // only the MLX runtime loads these checkpoints
-const MLX_ONLY = ['krea2', 'ideogram4', 'flux3_klein', 'ernie_image', 'fibo2_mlx', 'ltx23', 'flux2_klein_mlx', 'z_image_mlx']
+const MLX_ONLY = ['krea2', 'ideogram4', 'flux3_klein', 'ernie_image', 'fibo2_mlx', 'ltx23', 'ltx25', 'flux2_klein_mlx', 'z_image_mlx']
 // what MLX runs as well as Diffusers (models in repository layout, text to image)
 const MLX_ALSO = ['flux1_schnell', 'flux1_dev', 'flux2_klein', 'z_image', 'qwen_image21']
 

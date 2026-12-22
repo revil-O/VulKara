@@ -164,6 +164,37 @@ describe('imports', () => {
     }
   })
 
+  it('puts the LTX refusals of the importer into the app language and keeps the names in them', () => {
+    // engines/diffusers registry.py and importer.py word for word
+    const lines: [string, string[]][] = [
+      ["This is Lightricks' LTX-2 checkpoint for ComfyUI; VulKara runs LTX with MLX: import dgrauet/ltx-2.5-mlx-q4 (LTX-2.5) or dgrauet/ltx-2.3-mlx-q4 (LTX-2.3) instead",
+        ['dgrauet/ltx-2.5-mlx-q4 (LTX-2.5)', 'dgrauet/ltx-2.3-mlx-q4 (LTX-2.3)', 'ComfyUI', 'MLX']],
+      ['This LTX-2.5 folder lacks vocoder.safetensors, text_encoder_config.json (an unfinished download?)', ['LTX-2.5', 'vocoder.safetensors, text_encoder_config.json']],
+      ['This LTX-2.3 folder has no transformer-distilled.safetensors (the distilled model the MLX runtime runs)', ['LTX-2.3', 'transformer-distilled.safetensors', 'MLX']],
+      ['This LTX-2.3 repo lacks transformer-distilled.safetensors', ['LTX-2.3', 'transformer-distilled.safetensors']],
+      ['This LTX-2.5 repo lacks duration_head.safetensors', ['LTX-2.5', 'duration_head.safetensors']],
+    ]
+    for (const [line] of lines) expect(reason('UnsupportedModel', line)).toBe(line)
+    const pick = 'This repository has no diffusers layout. Pick one of its model files: a.gguf (4.3 GB), b.gguf (6.1 GB)'
+    try {
+      for (const lang of ['de', 'es', 'pt-BR', 'pt-PT'] as const) {
+        setMainLang(lang, lang)
+        for (const [line, kept] of lines) {
+          const out = reason('UnsupportedModel', line)
+          expect(out, lang + line).not.toBe(line)
+          for (const k of kept) expect(out, lang + line).toContain(k)
+        }
+        // the Models page reads the file list out of this English sentence (repoFiles)
+        expect(reason('UnsupportedModel', pick)).toBe(pick)
+      }
+      setMainLang('de', 'de-DE')
+      expect(reason('UnsupportedModel', lines[3][0])).toBe('Diesem LTX-2.3-Repository fehlt transformer-distilled.safetensors.')
+      expect(reason('UnsupportedModel', lines[4][0])).toBe('Diesem LTX-2.5-Repository fehlt duration_head.safetensors.')
+    } finally {
+      setMainLang('en', 'en-US')
+    }
+  })
+
   it('translates the dry run of the importer', async () => {
     expect(toInfo({ arch: 'sdxl', label: 'SDXL', download_gb: 6.9, gated: false, plan: { fits: true, min_ram_gb: 12, quant: { unet: 'none' } } }))
       .toEqual({ kind: 'model', label: 'SDXL', arch: 'sdxl', downloadGb: 6.9, gated: false, fits: true, minRamGb: 12, streamed: false, textMaySwap: false, quant: undefined, inPlace: false, note: undefined, triggerWords: undefined })

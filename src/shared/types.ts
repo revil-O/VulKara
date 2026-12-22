@@ -183,6 +183,8 @@ export interface Job {
   /** depthModel 'base': the finer Depth Anything V2 Base makes the depth control picture (default Small) */
   controlnet?: { type: string; image: string; weight: number; preprocess: boolean; depthModel?: 'base' }
   videoSeconds?: number
+  /** LTX-2.5: the model chooses the length from the prompt, at most maxVideoSecondsFor (no videoSeconds then) */
+  videoAuto?: boolean
   /** frames per second of an LTX-2.3 video (24 or 30; default 24) */
   videoFps?: 24 | 30
   /** a video without sound (models that make one with sound) */

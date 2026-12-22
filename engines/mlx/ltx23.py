@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 Oliver Schmidt
-"""LTX-2.3 (Lightricks, LTX-2 Community License): video with sound from a prompt, or from a start picture, on MLX.
+"""LTX-2.3 and LTX-2.5 (Lightricks, LTX-2 Community License): video with sound from a prompt, or from a start picture,
+on MLX.
 
 The distilled two-stage path of ltx-2-mlx (dgrauet, MIT; pinned commit, installed with the MLX runtime as a GitHub
 extension, src/main/runtimes.ts): 8 steps at half size, the latent ×2 with the spatial upscaler, 3 refining steps,
-no guidance. Text is encoded by Gemma 3 12B (MLX 4 bit, a helper model) and freed before the transformer loads. The
+no guidance. Text is encoded by Gemma 3 12B (MLX 4 bit, a helper model; 2.5: Gemma 4 from its own pack) and freed
+before the transformer loads; 2.5 can choose the clip length itself (its DurationHead). The
 transformer blocks stream from the mapped file (low_ram_streaming: same clip, a little faster, MEASUREMENTS 7cp).
 ltx-2-mlx calls the ffmpeg program, which Macs do not have, to save and to compress the start picture: the frames and
 the sound are taken from its decoders here and written with PyAV (H.264 with Apple's encoder + AAC), with the AI notice
@@ -22,12 +24,23 @@ GRID = 64  # two stages: the half size must be a multiple of the VAE's 32 px (lt
 SAMPLE_RATE = 48000
 BITS_PER_PIXEL = 0.4  # about 3.8 Mbit/s at 768 × 512, 24 fps
 GEMMA_HELPER = "ltx23_gemma"  # engines/diffusers/helpers.json
+LTX25_MAX_SECONDS = 20  # mirrors src/shared/video_limits.ts; final value after the 16 GB measurements
+LABELS = {"ltx23": "LTX-2.3", "ltx25": "LTX-2.5"}
 
 
 def frames_for(seconds, fps=FPS):
     """The frame count nearest to a clip length: LTX takes 8n + 1 frames."""
     n = max(1, round(float(seconds) * fps))
     return max(1, round((n - 1) / 8)) * 8 + 1
+
+
+def frames_request(job, fps, arch):
+    """The frames to make: the asked length, or with video_auto on LTX-2.5 the length the model chooses, at most
+    LTX25_MAX_SECONDS (ltx-2-mlx's AutoDuration, put on the 8n + 1 grid there)."""
+    if job.get("video_auto") and arch == "ltx25":
+        from ltx_pipelines_mlx.utils.types import AutoDuration
+        return AutoDuration(min_seconds=1.0, max_seconds=LTX25_MAX_SECONDS)
+    return frames_for(float(job.get("video_seconds") or 2), fps)
 
 
 def snap(width, height):
@@ -47,8 +60,9 @@ def _import_ltx():
             sys.path.insert(0, p)
     try:
         from ltx_pipelines_mlx.distilled import DistilledPipeline
+        from ltx_pipelines_mlx.utils.types import AutoDuration  # noqa: F401 (frames_request; older pins lack it)
     except ImportError as e:
-        raise RuntimeError("The MLX runtime has no LTX-2.3 yet: update it in Settings → Runtimes (%s)" % e)
+        raise RuntimeError("The MLX runtime has no LTX yet: update it in Settings → Runtimes (%s)" % e)
     return DistilledPipeline
 
 
@@ -203,8 +217,9 @@ def written(path, write):
             os.remove(part)
 
 
-def run(job, model_dir, gemma_dir, images_dir, stop=None, state=None, progress=None, note=None, log=None):
-    """A video job: the mp4's path, or None when stopped. stop: () -> bool, asked at every denoising step."""
+def run(job, model_dir, gemma_dir, images_dir, stop=None, state=None, progress=None, note=None, log=None, *, arch):
+    """A video job: the mp4's path, or None when stopped. stop: () -> bool, asked at every denoising step. arch from
+    the model's manifest; gemma_dir is None for "ltx25" (Gemma 4 comes with the pack)."""
     import mlx.core as mx
     state = state or (lambda s: None)
     progress = progress or (lambda p: None)
@@ -217,9 +232,10 @@ def run(job, model_dir, gemma_dir, images_dir, stop=None, state=None, progress=N
     media_io.encode_single_frame, media_io.decode_single_frame = encode_single_frame, decode_single_frame
     from ltx_core_mlx.model.video_vae.video_vae import _compute_decode_tiling
 
-    seconds = float(job.get("video_seconds") or 2)
+    label = LABELS[arch]
     fps = 30 if int(job.get("video_fps") or FPS) == 30 else FPS  # 24 or 30 (MEASUREMENTS 7cy: the same peak)
-    num_frames = frames_for(seconds, fps)
+    num_frames = frames_request(job, fps, arch)
+    auto = not isinstance(num_frames, int)
     width, height = snap(int(job.get("width") or 768), int(job.get("height") or 512))
     with_sound = job.get("audio", True) is not False
     total, done = 8 + 3, [0]
@@ -239,14 +255,15 @@ def run(job, model_dir, gemma_dir, images_dir, stop=None, state=None, progress=N
                 # upright as the app shows it, in sRGB whatever profile it carries
                 start = os.path.join(work, "start.png")
                 colour.open_rgb(job["input_image"]).save(start)
-            state("Encoding the prompt (Gemma 3 12B)")
+            state("Encoding the prompt (%s)" % ("Gemma 4" if arch == "ltx25" else "Gemma 3 12B"))
             progress(-1)
             pipe = DistilledPipeline(model_dir, gemma_model_id=gemma_dir, low_memory=True, low_ram_streaming=True)
             pipe.verbose = False
             pipe.generate_audio = with_sound
             pipe.prompt_encoder.encode = lambda prompt: staged_encode(pipe.prompt_encoder, prompt)
             samplers.tqdm, _Steps.on_step = _Steps, staticmethod(on_step)
-            state("Making the video (LTX-2.3, %d × %d, %d frames)" % (width, height, num_frames))
+            state("Making the video (%s, %d × %d, %s)" % (label, width, height, "length chosen by the model" if auto
+                                                           else "%d frames" % num_frames))
             video, audio = pipe.generate_two_stage(job.get("prompt") or "", height=height, width=width,
                                                    num_frames=num_frames, frame_rate=fps, seed=int(job.get("seed") or 0),
                                                    image=start)
@@ -265,14 +282,16 @@ def run(job, model_dir, gemma_dir, images_dir, stop=None, state=None, progress=N
                 pipe.audio_decoder_block.free()
             decoder = pipe.video_decoder_block.load()
             tiling = _compute_decode_tiling(video.shape, frame_rate=fps)
-            name = "ltx23_%s.mp4" % uuid.uuid4().hex[:12]
+            name = "%s_%s.mp4" % (arch, uuid.uuid4().hex[:12])
             path = os.path.join(images_dir, name)
             os.makedirs(images_dir, exist_ok=True)
-            notice = "AI generated with VulKara (model: LTX-2.3)"
+            notice = "AI generated with VulKara (model: %s)" % label
             chunks = (c.astype(mx.float32) for c in decoder.tiled_decode(video, tiling))
             frames = written(path, lambda part: write_mp4(part, chunks, waveform, fps, notice))
-            log("[ltx23] %d × %d, %d frames%s in %.0fs" % (width, height, frames, " with sound" if with_sound else "",
-                                                          time.time() - t0))
+            log("[%s] %d × %d, %d frames%s in %.0fs" % (arch, width, height, frames, " with sound" if with_sound else "",
+                                                       time.time() - t0))
+            if auto and note:
+                note("Length chosen by the model: %.1f s" % (frames / fps))
             return path
     except Stopped:
         return None

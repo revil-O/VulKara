@@ -21,6 +21,10 @@ describe('the engine job', () => {
     expect(toEngineJob({ ...job, videoMute: true }).audio).toBe(false)
     expect('audio' in toEngineJob(job)).toBe(false)
     expect(toEngineJob(job).video_seconds).toBe(2)
+    expect(toEngineJob({ ...job, videoSeconds: undefined, videoAuto: true }).video_auto).toBe(true)
+    expect('video_auto' in toEngineJob(job)).toBe(false)
+    // the remote web UI may send anything: only true asks for the automatic length
+    expect('video_auto' in toEngineJob({ ...job, videoAuto: 'yes' as unknown as boolean })).toBe(false)
   })
 
   it('passes 30 fps and the finer depth model on, and nothing for the defaults', () => {

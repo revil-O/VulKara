@@ -23,11 +23,10 @@ SIZES = {"transformer-distilled.safetensors": 11322002285, "connector.safetensor
 
 
 def test_an_ltx_2_3_folder_is_recognised_by_its_split_format():
-    assert registry.detect_ltx23(SPLIT, list(SIZES)) == "ltx23"
-    assert registry.detect_ltx23({"format": "split", "model_version": "2.5.0"}) is None
-    assert registry.detect_ltx23({"format": "flux3-mlx"}) is None
+    assert registry.detect_ltx(SPLIT, list(SIZES)) == "ltx23"
+    assert registry.detect_ltx({"format": "flux3-mlx"}) is None
     with pytest.raises(registry.UnsupportedModel):
-        registry.detect_ltx23(SPLIT, ["transformer-dev.safetensors"])
+        registry.detect_ltx(SPLIT, ["transformer-dev.safetensors"])
 
 
 def test_a_local_folder_is_inspected_as_ltx23(tmp_path):
@@ -35,9 +34,9 @@ def test_a_local_folder_is_inspected_as_ltx23(tmp_path):
     for name in SIZES:
         (tmp_path / name).write_bytes(b"0")
     (tmp_path / "._split_model.json").write_bytes(b"exfat")
-    info = importer.inspect_ltx23("dir", str(tmp_path))
+    info = importer.inspect_ltx("dir", str(tmp_path))
     assert info["arch"] == "ltx23" and info["layout"] == "folder" and info["download_bytes"] == 0
-    assert importer.inspect_ltx23("dir", str(tmp_path / "nothing")) is None
+    assert importer.inspect_ltx("dir", str(tmp_path / "nothing")) is None
 
 
 def test_only_what_the_distilled_path_reads_is_downloaded(monkeypatch):
@@ -46,15 +45,111 @@ def test_only_what_the_distilled_path_reads_is_downloaded(monkeypatch):
     monkeypatch.setattr(importer, "_hf_json", lambda ref, name, token=None: SPLIT)
     monkeypatch.setattr(importer, "_hf_repo_info", lambda ref, token=None: (None, repo))
     monkeypatch.setattr(importer, "_hashes", lambda ref, files: {})
-    info = importer.inspect_ltx23("hf", "dgrauet/ltx-2.3-mlx-q4")
+    info = importer.inspect_ltx("hf", "dgrauet/ltx-2.3-mlx-q4")
     assert "transformer-dev.safetensors" not in info["files"]
     assert not any("lora" in f for f in info["files"])
     assert set(SIZES) <= set(info["files"]) and "LICENSE" in info["files"]
     assert round(info["download_bytes"] / 1e9, 1) == 20.5
 
 
+# split_model.json and file sizes of dgrauet/ltx-2.5-mlx-q4 as downloaded (2026-12-19): no "format" or
+# "model_version", the recipe names the version
+SPLIT25 = {"recipe": "ltx-2.5", "source": "Lightricks/LTX-2.5", "license": "other",
+           "license_name": "ltx-2-community-license-agreement", "gated": True,
+           "transformer_variants": ["dev", "distilled"], "quantized": True, "quantization_bits": 4,
+           "lora": ["ltx-2.5-22b-distilled-lora-450-bf16.safetensors"]}
+SIZES25 = {"transformer-distilled.safetensors": 11320034990, "connector.safetensors": 4032375032,
+           "text_encoder.safetensors": 10563078719, "vae_decoder_av.safetensors": 834306031,
+           "vae_decoder_conv.safetensors": 814351176, "vae_encoder_av.safetensors": 637886990,
+           "vae_encoder_conv.safetensors": 637887026, "audio_vae.safetensors": 106510725,
+           "vocoder.safetensors": 258315820, "spatial_upscaler_x2_v1_0.safetensors": 995745333,
+           "duration_head.safetensors": 3808462}
+TEXT25 = {"split_model.json": 1028, "embedded_config.json": 2557, "quantize_config.json": 213,
+          "text_encoder_config.json": 4377, "tokenizer.json": 32169626, "tokenizer_config.json": 2749,
+          "chat_template.jinja": 17466, "processor_config.json": 1382, "generation_config.json": 255,
+          "spatial_upscaler_x2_v1_0_config.json": 275, "LICENSE": 30399, "README.md": 2409}
+
+
+def test_ltx25_pack_is_recognised():
+    assert registry.detect_ltx({"format": "split", "model_version": "2.5.0"}, list(registry.LTX25_FILES)
+                               + ["text_encoder_config.json"]) == "ltx25"
+    assert registry.detect_ltx(SPLIT25, list(SIZES25) + list(TEXT25)) == "ltx25"
+    assert registry.detect_ltx({"format": "split", "model_version": "2.3.0"}, list(registry.LTX23_FILES)) == "ltx23"
+    assert registry.ARCHS["ltx25"]["base_repo"] == "dgrauet/ltx-2.5-mlx-q4" and registry.ARCHS["ltx25"]["gated"]
+
+
+def test_ltx25_names_its_own_licence():
+    a = registry.ARCHS["ltx25"]
+    assert a["license"] == "LTX-2.x Community License"
+    assert a["licence"] == {"name": "LTX-2.x Community License Agreement",
+                            "url": "https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x"}
+    assert registry.ARCHS["ltx23"]["licence"]["url"].endswith("/LICENSE-2")
+
+
+def test_ltx25_without_text_encoder_says_so(tmp_path):
+    files = [f for f in list(SIZES25) + list(TEXT25) if f != "text_encoder.safetensors"]
+    with pytest.raises(registry.UnsupportedModel, match="text_encoder.safetensors"):
+        registry.detect_ltx(SPLIT25, files)
+    for name in files:  # an unfinished download: no crash on loading
+        (tmp_path / name).write_bytes(b"0")
+    (tmp_path / "split_model.json").write_text(json.dumps(SPLIT25))
+    with pytest.raises(registry.UnsupportedModel, match="text_encoder.safetensors"):
+        importer.inspect_ltx("dir", str(tmp_path))
+
+
+def test_ltx25_import_takes_the_distilled_files_only(monkeypatch):
+    left_out = {"transformer-dev.safetensors": 11320034990, "ltx-2.5-22b-distilled-lora-450-bf16.safetensors": 8900000000,
+                "temporal_upscaler_x2_v1_0.safetensors": 260000000, "temporal_upscaler_x2_v1_0_config.json": 275}
+    repo = dict(SIZES25, **TEXT25, **left_out)
+    monkeypatch.setattr(importer, "_hf_json", lambda ref, name, token=None: SPLIT25)
+    monkeypatch.setattr(importer, "_hf_repo_info", lambda ref, token=None: (None, repo))
+    monkeypatch.setattr(importer, "_hashes", lambda ref, files: {})
+    info = importer.inspect_ltx("hf", "dgrauet/ltx-2.5-mlx-q4")
+    assert info["arch"] == "ltx25"
+    assert not set(left_out) & set(info["files"])
+    assert set(SIZES25) | set(TEXT25) == set(info["files"])
+    assert round(info["download_bytes"] / 1e9, 1) == round(sum(SIZES25.values()) / 1e9, 1) == 30.2
+    assert info["components"]["text_encoder"] == pytest.approx(5.28, abs=0.01)  # Gemma 4 from the pack, then the connector
+
+
+def test_ltx2_comfy_file_points_to_the_mlx_pack():
+    keys = ["model.diffusion_model.adaln_single.linear.weight", "model.diffusion_model.audio_adaln_single.linear.weight",
+            "model.diffusion_model.transformer_blocks.0.attn1.to_q.weight"]
+    for shapes in ({k: [4096, 4096] for k in keys}, {k.split("model.diffusion_model.")[1]: [4096, 4096] for k in keys}):
+        with pytest.raises(registry.UnsupportedModel, match="dgrauet/ltx-2.5-mlx-q4"):
+            registry.detect_from_single_file(shapes)
+    # PixArt and LTX-Video 0.9 share adaln_single + transformer_blocks but have no sound branch
+    video_only = {"adaln_single.linear.weight": [4096, 4096], "transformer_blocks.0.attn1.to_q.weight": [4096, 4096]}
+    with pytest.raises(registry.UnsupportedModel, match="Could not recognise"):
+        registry.detect_from_single_file(video_only)
+
+
+def test_ltx25_recipe_alone_is_recognised_and_a_full_folder_imports(tmp_path):
+    assert registry.detect_ltx({"recipe": "ltx-2.5"}, list(SIZES25) + list(TEXT25)) == "ltx25"
+    assert registry.detect_ltx({"recipe": "ltx-2.3"}) is None  # 2.3 only by format + model_version, as before
+    for name in list(SIZES25) + list(TEXT25):
+        (tmp_path / name).write_bytes(b"0")
+    (tmp_path / "split_model.json").write_text(json.dumps(SPLIT25))
+    info = importer.inspect_ltx("dir", str(tmp_path))
+    assert info["arch"] == "ltx25" and info["layout"] == "folder" and info["download_bytes"] == 0
+
+
+def test_the_plans_on_16_and_24_gb():
+    """LTX-2.5 encodes with Gemma 4 alone (staged_encode frees it before the rest loads): 9.0 GB peak on 16 GB (7dr).
+    LTX-2.3's plan stays as before."""
+    def plan(sizes, arch, ram):
+        p = importer.make_plan({"arch": arch, "components": importer._ltx_components(sizes, arch),
+                                "denoiser": "transformer"}, ram_gb=ram)
+        return p["fits"], p["min_ram_gb"], p["est_peak_gb"]
+    assert plan(SIZES, "ltx23", 16) == (True, 16, 11.8)  # as before LTX-2.5 (52965fc)
+    assert plan(SIZES, "ltx23", 24) == (True, 16, 15.6)
+    fits, min_ram, peak = plan(SIZES25, "ltx25", 16)
+    assert fits and min_ram <= 16 and 9.0 <= peak
+    assert plan(SIZES25, "ltx25", 24)[0]
+
+
 def test_it_fits_a_16_gb_mac_and_the_plan_stays_above_the_measured_peak():
-    info = {"arch": "ltx23", "components": importer._ltx23_components(SIZES), "denoiser": "transformer"}
+    info = {"arch": "ltx23", "components": importer._ltx_components(SIZES, "ltx23"), "denoiser": "transformer"}
     plan = importer.make_plan(info, ram_gb=16)
     assert plan["fits"]
     assert 8.0 <= plan["est_peak_gb"] <= plan["budget_gb"]  # 7cp: 8.0 GB measured in all
@@ -75,7 +170,81 @@ def test_the_runtime_extension_is_found_beside_the_venv(tmp_path):
     assert [os.path.basename(os.path.dirname(p)) for p in paths] == ["ltx-core-mlx", "ltx-pipelines-mlx"]
 
 
-def test_gemma_is_freed_before_the_connector_loads(monkeypatch):
+@pytest.fixture
+def auto_duration(monkeypatch):
+    """ltx-2-mlx's AutoDuration (ltx_pipelines_mlx.utils.types) as a stand-in."""
+    class AutoDuration:
+        def __init__(self, min_seconds=1.0, max_seconds=20.0):
+            self.min_seconds, self.max_seconds = min_seconds, max_seconds
+    for name in ("ltx_pipelines_mlx", "ltx_pipelines_mlx.utils"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "ltx_pipelines_mlx.utils.types", types.SimpleNamespace(AutoDuration=AutoDuration))
+    return AutoDuration
+
+
+def test_auto_length_only_for_ltx25_and_clamped(auto_duration):
+    auto = ltx23.frames_request({"video_auto": True, "video_seconds": 5}, 24, "ltx25")
+    assert isinstance(auto, auto_duration) and (auto.min_seconds, auto.max_seconds) == (1.0, ltx23.LTX25_MAX_SECONDS)
+    # 30 fps: the same clamp in seconds (ltx-2-mlx turns it into frames on the 8k + 1 grid)
+    assert ltx23.frames_request({"video_auto": True}, 30, "ltx25").max_seconds == ltx23.LTX25_MAX_SECONDS
+    # an LTX-2.3 job keeps its fixed length even with video_auto set
+    assert ltx23.frames_request({"video_auto": True, "video_seconds": 5}, 24, "ltx23") == ltx23.frames_for(5, 24)
+    assert ltx23.frames_request({"video_seconds": 5}, 24, "ltx25") == ltx23.frames_for(5, 24)
+    assert ltx23.frames_request({}, 24, "ltx23") == ltx23.frames_for(2, 24)  # the engine's default length
+
+
+def _mlx_engine(monkeypatch, tmp_path, arch):
+    """The MLX engine (loaded by path: the Diffusers engine has a main.py too) with a model.json of arch."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mlx_main_ltx", os.path.join(os.path.dirname(__file__), "..", "..",
+                                                                               "mlx", "main.py"))
+    mlx_main = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mlx_main)
+    monkeypatch.setattr(mlx_main.protocol, "log", lambda *a: None)
+    monkeypatch.setattr(mlx_main.protocol, "result", lambda *a: None)
+    (tmp_path / "weights").mkdir()
+    (tmp_path / "model.json").write_text(json.dumps({"arch": arch, "weights_dir": "weights"}))
+    eng = mlx_main.MlxEngine.__new__(mlx_main.MlxEngine)
+    eng.reader, eng.unload, eng._state = None, lambda: None, lambda s: None
+    return eng
+
+
+def test_ltx25_runs_without_the_gemma_helper(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(ltx23, "run", lambda job, weights, gemma, images, **kw: calls.append((weights, gemma, kw["arch"]))
+                        or "v.mp4")
+    for name in ("helpers", "pinned"):  # the Gemma 3 helper belongs to LTX-2.3 only
+        monkeypatch.setitem(sys.modules, name, types.SimpleNamespace(
+            catalog=lambda: pytest.fail("helper looked up"), ready=lambda *a: pytest.fail("helper checked")))
+    eng = _mlx_engine(monkeypatch, tmp_path, "ltx25")
+    assert eng.generate({"model_dir": str(tmp_path), "prompt": "a fox"}) == ["v.mp4"]
+    assert calls == [(str(tmp_path / "weights"), None, "ltx25")]
+
+
+def test_ltx23_still_takes_the_gemma_helper(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(ltx23, "run", lambda job, weights, gemma, images, **kw: calls.append((gemma, kw["arch"])) or "v.mp4")
+    monkeypatch.setitem(sys.modules, "helpers", types.SimpleNamespace(
+        catalog=lambda: [{"id": ltx23.GEMMA_HELPER, "repo": "r"}], folder_of=lambda h: "/gemma"))
+    monkeypatch.setitem(sys.modules, "pinned", types.SimpleNamespace(ready=lambda repo, folder: True))
+    eng = _mlx_engine(monkeypatch, tmp_path, "ltx23")
+    assert eng.generate({"model_dir": str(tmp_path)}) == ["v.mp4"] and calls == [("/gemma", "ltx23")]
+
+
+def test_a_gpu_timeout_while_encoding_is_said_plainly(monkeypatch, tmp_path):
+    # the measurement series' one-off (2026-12-20): Metal's watchdog during Gemma 4's eval in staged_encode
+    def timeout(*a, **kw):
+        raise RuntimeError("[METAL] Command buffer execution failed: Caused GPU Timeout Error "
+                           "(00000002:kIOGPUCommandBufferCallbackErrorTimeout).")
+    monkeypatch.setattr(ltx23, "run", timeout)
+    eng = _mlx_engine(monkeypatch, tmp_path, "ltx25")
+    with pytest.raises(RuntimeError, match="^macOS stopped the video .* Try again"):
+        eng.generate({"model_dir": str(tmp_path), "prompt": "a chef chops onions", "video_auto": True})
+
+
+@pytest.mark.parametrize("kind", ["gemma3", "gemma4"])
+def test_gemma_is_freed_before_the_connector_loads(monkeypatch, kind):
+    """kind gemma4: the 2.5 pack's own text encoder (ltx-2-mlx's PromptEncoder picks it in load())."""
     events = []
     monkeypatch.setitem(sys.modules, "mlx", types.ModuleType("mlx"))
     core = types.ModuleType("mlx.core")
@@ -91,6 +260,7 @@ def test_gemma_is_freed_before_the_connector_loads(monkeypatch):
         _text_encoder = _feature_extractor = None
 
         def load(self):  # as ltx-2-mlx's PromptEncoder.load: each part only when it is missing
+            self._encoder_kind = kind
             if self._text_encoder is None:
                 events.append("load gemma")
                 self._text_encoder = types.SimpleNamespace(encode_all_layers=lambda p, max_length: (["h"], "m"))
@@ -219,3 +389,21 @@ def test_streamed_forwards_keep_the_adaln_lazy_with_the_eager_block(monkeypatch)
     assert s("x") == "out" and seen == [(True, True)]
     assert object.__getattribute__(s, "_compiled_block") == "eager"
     assert (model._ADALN_DEDUPE, model._ADALN_LAZY) == (True, True)
+
+
+def test_a_repo_missing_files_names_its_ltx_version(monkeypatch):
+    sizes = {f: 1 for f in registry.LTX25_FILES if f != "vocoder.safetensors"}
+    sizes["text_encoder_config.json"] = 1
+    monkeypatch.setattr(importer, "_hf_json", lambda ref, name, token=None: {"recipe": "ltx-2.5"})
+    monkeypatch.setattr(importer, "_hf_repo_info", lambda ref, token=None: (None, sizes))
+    with pytest.raises(registry.UnsupportedModel, match="LTX-2.5 folder lacks vocoder"):
+        importer.inspect_ltx("hf", "x/y")  # the folder check comes first: files is the repo list
+    monkeypatch.setattr(registry, "detect_ltx", lambda split, files=None: "ltx25")
+    with pytest.raises(registry.UnsupportedModel, match=r"^This LTX-2\.5 repo lacks vocoder\.safetensors$"):
+        importer.inspect_ltx("hf", "x/y")
+
+
+def test_split_model_json_that_is_no_object_is_no_ltx():
+    for split in ([1, 2], "2.5", 3, None):
+        assert registry.detect_ltx(split, []) is None
+

@@ -87,6 +87,7 @@
   },
   "upscaleTo": "{from} para {to}",
   "steps": "{n} passos",
+  "lengthAuto": "duração automática",
   "seed": "seed {seed}",
   "waiting": "Aguardando",
   "done": "Concluída",
@@ -141,7 +142,7 @@
    },
    "video": {
     "title": "Vídeo",
-    "subtitle": "Um vídeo curto a partir de uma imagem ou, com o LTX-2.3, só da descrição",
+    "subtitle": "Um vídeo curto a partir de uma imagem ou, com o LTX, só da descrição",
     "prompt": "Descreva o que acontece: movimento, câmera, clima, som"
    },
    "illusion": {
@@ -245,7 +246,10 @@
    "style": "Estilo",
    "length": "Duração",
    "lengthHint": "Vídeos mais longos demoram muito mais e precisam de mais memória.",
-   "lengthLongHint": "Vídeos longos demoram: num Mac mini M4 com 16 GB, 10 s levaram cerca de 15 minutos e 20 s cerca de 35; a memória continua a mesma.",
+   "lengthLongHint": "Vídeos longos demoram: num Mac mini M4 com 16 GB, 10 s levaram cerca de 15 minutos e 20 s cerca de 35 em 768 × 512 (LTX-2.5 em 704 × 704: cerca de 21 e 52); a memória continua a mesma.",
+   "lengthAuto": "Automática",
+   "lengthAutoHint": "O modelo escolhe a duração a partir da descrição, no máximo {max} s.",
+   "lengthUpTo": "até {max} s",
    "frameRate": "Quadros por segundo",
    "resolution": "Resolução",
    "resolutionHint": "O vídeo recebe as proporções da imagem inicial.",
@@ -2056,6 +2060,7 @@
     "qwen": "Apenas pesquisa e avaliação; o uso comercial requer uma licença separada da Alibaba (Tongyi Lab).",
     "krea": "Uso comercial apenas abaixo de USD 1 milhão de receita da empresa; medidas de filtro de conteúdo obrigatórias.",
     "ltx": "Uso livre abaixo de US$ 10 milhões de receita anual; empresas acima disso precisam de uma licença paga da Lightricks. As restrições de uso (Anexo A) valem para o modelo e seus resultados.",
+    "ltx2x": "Uso livre abaixo de US$ 10 milhões de receita anual; empresas acima disso precisam de uma licença paga da Lightricks, exceto para testes, avaliação e uso privado não comercial (seção 2.2). As restrições de uso (Anexo A) valem para o modelo e seus resultados; avisos de IA, metadados e marcas d'água nos resultados não podem ser removidos (seção 6).",
     "gemma": "Vale a Gemma Prohibited Use Policy; quem redistribuir o modelo deve incluir o acordo e um arquivo Notice.",
     "fluxKommunity": "Uso do modelo apenas não comercial. As imagens só podem ser usadas comercialmente por pessoas e empresas com menos de 5 milhões de USD de receita anual, com medidas de filtragem de conteúdo e a indicação de IA exigida por lei; todo o resto precisa de uma licença da Black Forest Labs.",
     "pony": "O modelo e as imagens podem ser usados comercialmente, exceto para oferecer o modelo como serviço de inferência ou app, por empresas com receita acima de 1 milhão de USD ou em produção profissional de vídeo; para isso é preciso a permissão da PurpleSmartAI."
@@ -2336,7 +2341,11 @@
    "civitaiDownload": "O download do Civitai falhou: {detail}",
    "civitaiVerOnly": "só arquivos {types} – formatos que o Mac não consegue calcular",
    "civitaiVerNoFile": "sem arquivo .safetensors ou .gguf – só {types}",
-   "civitaiVerType": "tipo de modelo não suportado"
+   "civitaiVerType": "tipo de modelo não suportado",
+   "ltxComfy": "Este é o checkpoint LTX-2 da Lightricks para ComfyUI; o VulKara roda o LTX com MLX: importe em vez disso dgrauet/ltx-2.5-mlx-q4 (LTX-2.5) ou dgrauet/ltx-2.3-mlx-q4 (LTX-2.3).",
+   "ltx25Lacks": "Falta {files} nesta pasta do LTX-2.5 (um download incompleto?).",
+   "ltx23NoDistilled": "Esta pasta do LTX-2.3 não tem transformer-distilled.safetensors (o modelo destilado que o runtime MLX roda).",
+   "ltxRepoLacks": "Falta {files} neste repositório do {version}."
   },
   "helpers": {
    "installing": "Um runtime está sendo instalado: baixe modelos auxiliares quando terminar.",
@@ -2527,8 +2536,10 @@
   "trainBaseBits": "Modelo base em {bits} bits, {n} imagens",
   "trainAdapterZimage": "Baixando o adaptador de treino do Z-Image Turbo (0,3 GB, uma única vez)",
   "trainLoadingArch": "Carregando {name} e codificando as imagens",
-  "ltxEncoding": "Lendo o prompt (Gemma 3 12B)",
-  "ltxMaking": "Criando o vídeo (LTX-2.3, {width} × {height}, {frames} quadros)",
+  "ltxEncoding": "Lendo o prompt ({encoder})",
+  "ltxMaking": "Criando o vídeo ({model}, {width} × {height}, {frames} quadros)",
+  "ltxMakingAuto": "Criando o vídeo ({model}, {width} × {height}, duração escolhida pelo modelo)",
+  "ltxAutoLength": "Duração escolhida pelo modelo: {seconds} s",
   "ltxDecoding": "Decodificando o vídeo",
   "ltxDecodingSound": "Decodificando o vídeo e o som",
   "shrunkTool": "A imagem ({w} × {h}) foi reduzida primeiro para {w2} × {h2}: {name} aceita no máximo {max} pixels no lado mais longo.",

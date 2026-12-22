@@ -6,7 +6,7 @@
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { TERMS, type Allowed } from '@shared/licence_terms'
+import { TERMS, stricter, type Allowed } from '@shared/licence_terms'
 import type { AssetLicence } from '@shared/api'
 import { infoSource } from './lora_info'
 
@@ -52,8 +52,12 @@ export function fromHuggingFace(repo: string, api: Raw): AssetLicence {
   const tag = (Array.isArray(api.tags) ? (api.tags as unknown[]).map(String) : []).find((t) => t.startsWith('license:'))?.slice(8)
   const id = String(card.license ?? tag ?? '').toLowerCase()
   const name = typeof card.license_name === 'string' ? card.license_name.toLowerCase() : ''
-  const terms = TERMS[id] ?? TERMS[name]
   const link = typeof card.license_link === 'string' ? card.license_link : undefined
+  // repackagers keep an older name with a newer licence's link: the link wins over the name, but never loosens it
+  const named = TERMS[name]
+  const linked = Object.values(TERMS).find((t) => t.url === link)
+  const strict = linked && (!named || (stricter(linked.model, named.model) === linked.model && stricter(linked.outputs, named.outputs) === linked.outputs))
+  const terms = TERMS[id] ?? (strict ? linked : named)
   const base = Array.isArray(card.base_model) ? String(card.base_model[0] ?? '') : typeof card.base_model === 'string' ? card.base_model : undefined
   return {
     source: 'huggingface', page: `https://huggingface.co/${repo}`, name: repo.split('/').pop(),

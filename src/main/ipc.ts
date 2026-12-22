@@ -717,7 +717,7 @@ export function registerIpc(): void {
       throw new Error(t('main.queue.incomplete'))
     // the form keeps these limits, but the remote web UI and the history send jobs around it
     const manifest = readManifest(job.modelDir)
-    const problem = videoLimitProblem(job, manifest?.arch, Math.round(totalmem() / 1024 ** 3), job.videoSeconds !== undefined || manifest?.kind === 'video')
+    const problem = videoLimitProblem(job, manifest?.arch, Math.round(totalmem() / 1024 ** 3), manifest?.kind === 'video')
     if (problem === 'tooLong') throw new Error(t('main.queue.videoTooLong', { max: maxVideoSecondsFor(manifest?.arch) }))
     if (problem === '1080p') throw new Error(t('main.queue.video1080p'))
     if (EDITION.commercialModelsOnly && usesNonCommercialHelper(job)) throw new Error(t('main.queue.notCommercial'))

@@ -86,6 +86,10 @@ LICENSES = {
         name="LTX-2 Community License Agreement", url="https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2",
         model="limited", outputs="limited",
         note="Free use below USD 10 million annual revenue; companies above need a paid commercial licence from Lightricks. The use restrictions of Attachment A apply to the model and its outputs; Lightricks claims no rights in the outputs."),
+    "ltx-2.x-community-license-agreement": dict(
+        name="LTX-2.x Community License Agreement", url="https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x",
+        model="limited", outputs="limited",
+        note="Free use below USD 10 million annual revenue; companies above need a paid commercial licence from Lightricks, except for testing, evaluation and private non-commercial use (Section 2.2). The use restrictions of Attachment A apply to the model and its outputs; Lightricks claims no rights in the outputs. AI disclosures, metadata and watermarks in the outputs must not be removed (Section 6)."),
     "gemma": dict(
         name="Gemma Terms of Use", url="https://gemma.ai/resources/terms/", model="yes", outputs="yes",
         note="The Gemma Prohibited Use Policy applies; Google may restrict usage. Passing the model on needs the agreement and a Notice file; Google claims no rights in outputs."),
@@ -95,6 +99,8 @@ LICENSES = {
         model="limited", outputs="limited",
         note="Not in websites or apps that earn revenue or donations; outputs commercially only in teams of 10 or less."),
 }
+
+RANK = {"no": 0, "limited": 1, "unknown": 2, "yes": 3}
 
 # models the app downloads by itself, besides the recommended list
 EXTRA = [
@@ -113,6 +119,7 @@ EXTRA = [
     ("Video", "Wan-AI/Wan2.2-I2V-A14B", "Wan 2.2 I2V A14B (original weights)"),
     ("Video", "Wan-AI/Wan2.2-TI2V-5B", "Wan 2.2 TI2V 5B (original weights)"),
     ("Video", "Lightricks/LTX-2.3", "LTX-2.3 (original weights)"),
+    ("Video", "Lightricks/LTX-2.5", "LTX-2.5 (original weights)"),
     ("ControlNet", "xinsir/controlnet-union-sdxl-1.0", "ControlNet Union SDXL (xinsir)"),
     ("ControlNet", "Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0", "ControlNet Union Pro 2.0 for FLUX.1 (Shakker Labs)"),
     ("ControlNet", "lllyasviel/control_v11p_sd15_openpose", "ControlNet 1.1 for SD 1.5 (pose, depth, canny, lineart, scribble)"),
@@ -145,7 +152,7 @@ SOFTWARE = [
     ("Runtimes (installed on demand)", "ComfyUI (runs as a separate process)", "GPL-3.0",
      "https://github.com/comfyanonymous/ComfyUI/blob/master/LICENSE"),
     ("Runtimes (installed on demand)", "ComfyUI-GGUF", "Apache-2.0", "https://github.com/city96/ComfyUI-GGUF/blob/main/LICENSE"),
-    ("Runtimes (installed on demand)", "ltx-2-mlx (LTX-2.3 on MLX)", "MIT", "https://github.com/dgrauet/ltx-2-mlx/blob/main/LICENSE"),
+    ("Runtimes (installed on demand)", "ltx-2-mlx (LTX-2.3 and LTX-2.5 on MLX)", "MIT", "https://github.com/dgrauet/ltx-2-mlx/blob/main/LICENSE"),
     ("Runtimes (installed on demand)", "mlx-arsenal", "Apache-2.0", "https://pypi.org/project/mlx-arsenal/"),
     ("Runtimes (installed on demand)", "PyAV (writes videos; its wheels bring FFmpeg's libraries, LGPL/GPL)", "BSD-3-Clause",
      "https://github.com/PyAV-Org/PyAV/blob/main/LICENSE.txt"),
@@ -171,7 +178,13 @@ def hf_entry(group, repo, title, model_id=None):
     key = card.get("license_name") or card.get("license") or ""
     if repo.startswith("dreamlike-art/"):
         key = "dreamlike"
-    lic = LICENSES.get(key)
+    # as fromHuggingFace in licence_info.ts: the id first, then the link, but a link never loosens the name
+    lic = LICENSES.get("dreamlike" if key == "dreamlike" else card.get("license"))
+    if lic is None:
+        named = LICENSES.get(key)
+        linked = next((l for l in LICENSES.values() if l["url"] == card.get("license_link")), None)
+        strict = linked and (named is None or all(RANK[linked[k]] <= RANK[named[k]] for k in ("model", "outputs")))
+        lic = linked if strict else named
     if lic is None:
         raise SystemExit("unknown license %r of %s: describe it in LICENSES" % (key, repo))
     return dict(group=group, id=model_id, title=title, source="https://huggingface.co/" + repo, license=lic["name"],
@@ -262,7 +275,11 @@ OVERRIDES = {
         note="Ming-Image 0.2 Design by inclusionAI, repackaged for ComfyUI by Comfy-Org."),
     "MOSS-Image-8step-DMD": dict(note="lodestones' 8-step DMD LoRA (Apache 2.0) merged into MOSS-Image SFT."),
     "LTX-2.3-MLX-4bit": dict(source="https://huggingface.co/Lightricks/LTX-2.3",
-                             note="Free use below USD 10 million annual revenue; companies above need a paid commercial licence from Lightricks. The use restrictions of Attachment A apply to the model and its outputs; Lightricks claims no rights in the outputs. Quantized to 4 bit for MLX by dgrauet (ltx-2.3-mlx-q4)."),
+                             note=LICENSES["ltx-2-community-license-agreement"]["note"]
+                             + " Quantized to 4 bit for MLX by dgrauet (ltx-2.3-mlx-q4)."),
+    "LTX-2.5-MLX-4bit": dict(source="https://huggingface.co/Lightricks/LTX-2.5",
+                             note=LICENSES["ltx-2.x-community-license-agreement"]["note"]
+                             + " Quantized to 4 bit for MLX by dgrauet (ltx-2.5-mlx-q4)."),
     "Fibo-2.0-Edit-Turbo-MLX": dict(source="https://huggingface.co/briaai/Fibo-2.0-edit-turbo",
                                     note="Model and pictures for non-commercial use only; commercial use needs an "
                                          "agreement with Bria AI. Saved in 8 bit for mflux by mflux-community."),

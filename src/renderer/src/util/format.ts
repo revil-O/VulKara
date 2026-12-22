@@ -42,7 +42,8 @@ export function jobFacts(q: QueuedJob): string {
   const parts = [`${j.width}×${j.height}`]
   // Restore without the AI repair and removing an object use no model: steps and seed mean nothing there
   if ((j.restore && !j.restore.repair) || j.removeObject) return parts[0]
-  if (j.videoSeconds) parts.push(`${j.videoSeconds} s`)
+  if (j.videoAuto) parts.push(t('jobs.lengthAuto'))
+  else if (j.videoSeconds) parts.push(`${j.videoSeconds} s`)
   if (j.steps) parts.push(t('jobs.steps', { n: j.steps }))
   if (j.style) parts.push(styleLabel(j.style))
   parts.push(t('jobs.seed', { seed: j.seed }))

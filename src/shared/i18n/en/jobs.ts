@@ -17,6 +17,7 @@ export default {
   },
   upscaleTo: '{from} to {to}',
   steps: '{n} steps',
+  lengthAuto: 'automatic length',
   seed: 'seed {seed}',
   waiting: 'Waiting',
   done: 'Done',
