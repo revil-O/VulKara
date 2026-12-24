@@ -2156,6 +2156,7 @@ class DiffusersEngine:
             return kwargs
 
         generator = torch.Generator("cpu").manual_seed(seed)
+        samplers.seed_noise(getattr(pipe, "scheduler", None), seed)
         t0 = time.time()
         decode_self = model is not None and model.decode_self
         denoiser = getattr(pipe, model.m["denoiser"], None) if model is not None else None

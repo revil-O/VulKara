@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 Oliver Schmidt
 """Step caching (step_cache.py) on a tiny FLUX transformer, also together with SSD streaming."""
+import contextlib
+
 import torch
 
 import step_cache
@@ -36,6 +38,33 @@ def test_a_model_without_known_blocks_is_left_alone():
             self.down_blocks = torch.nn.ModuleList([torch.nn.Linear(2, 2) for _ in range(3)])
     assert not step_cache.supported(Unet())
     assert step_cache.attach(Unet(), 0.1) is None
+
+
+def test_a_model_whose_first_and_last_block_return_different_outputs_is_left_alone():
+    """FLUX.2 in diffusers 0.43: its double block (first) returns two tensors, its single block (last) one; the
+    cache subtracts the one from the other and fails (Tensor - list)."""
+    from diffusers.hooks._helpers import TransformerBlockMetadata, TransformerBlockRegistry
+
+    class Double(torch.nn.Linear):
+        pass
+
+    class Single(torch.nn.Linear):
+        pass
+    TransformerBlockRegistry.register(Double, TransformerBlockMetadata(return_hidden_states_index=1,
+                                                                       return_encoder_hidden_states_index=0))
+    TransformerBlockRegistry.register(Single, TransformerBlockMetadata(return_hidden_states_index=0,
+                                                                       return_encoder_hidden_states_index=None))
+
+    class Denoiser(torch.nn.Module):
+        def __init__(self, single):
+            super().__init__()
+            self.transformer_blocks = torch.nn.ModuleList([Double(2, 2) for _ in range(2)])
+            self.single_transformer_blocks = torch.nn.ModuleList([(Single if single else Double)(2, 2) for _ in range(2)])
+
+        def cache_context(self, name):
+            return contextlib.nullcontext()
+    assert step_cache.supported(Denoiser(single=False))
+    assert not step_cache.supported(Denoiser(single=True))
 
 
 def test_an_unchanged_step_is_reused_and_a_changed_one_computed():

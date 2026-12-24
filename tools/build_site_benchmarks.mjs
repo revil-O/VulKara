@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7dr). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7ds). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -1075,7 +1075,22 @@ const MORE = [
       ['10 s, 704 × 704', '241 frames', 1274, ['1274', '9.43 GB', '0']],
       ['10 s, 768 × 512', '241 frames', 942, ['942', '9.72 GB', '0']],
       ['20 s, 704 × 704', '481 frames', 3125, ['3125', '9.29 GB', '0']],
-      ['20 s, 768 × 512', '481 frames', 2123, ['2123', '9.48 GB', '0']]] }] },
+      ['20 s, 768 × 512', '481 frames', 2123, ['2123', '9.48 GB', '0']]] }] },,
+  { id: 'security-0116', tip: '7ds', title: 'Security update of 0.11.16: before and after',
+    sub: 'Every family of the Diffusers and ComfyUI runtimes on a Mac mini M4 with 16 GB, before (0.11.15: diffusers 0.41.0, transformers 5.18.0) and after the security update (0.11.16: diffusers 0.43.0, transformers 5.27.1, huggingface-hub 2.8.0), one text job each with the maker\'s settings, seed 7, step caching off. 11 of 12 pictures are bit-identical and every model runs at the same speed per step; longer times before come from a one-time rebuild of the quantized text encoder. RealVisXL differed because its sampler DPM++ SDE ignored the seed, fixed in 0.11.16. The bars are the seconds per step after the update.',
+    tables: [{ bar: true, heads: ['Model', 'picture', 's/step', 'before', 'peak after'], rows: [
+      ['DreamShaper 8 (SD 1.5)', 'bit-identical', 0.51, ['0.51', '0.51', '3.8 GB']],
+      ['RealVisXL V5.0 (SDXL)', 'DPM++ SDE, see note', 7.55, ['7.55', '7.55', '8.8 GB']],
+      ['SD 3.5 Medium', 'bit-identical', 7.95, ['7.95', '7.96', '7.6 GB']],
+      ['FLUX.1 [schnell] Q4', 'bit-identical', 29.28, ['29.28', '29.27', '11.6 GB']],
+      ['FLUX.2 [klein] 4B', 'bit-identical', 10.95, ['10.95', '10.95', '6.9 GB']],
+      ['Z-Image Turbo', 'bit-identical', 17.2, ['17.20', '17.20', '11.9 GB']],
+      ['Qwen-Image 2.1', 'bit-identical', 21.42, ['21.42', '21.41', '10.0 GB']],
+      ['Chroma (streamed)', 'bit-identical', 55.91, ['55.91', '55.69', '8.7 GB']],
+      ['Anima Turbo (ComfyUI)', 'bit-identical', 5.84, ['5.84', '5.85', '7.9 GB']],
+      ['NetaYume Lumina v4 (ComfyUI)', 'bit-identical', 13.82, ['13.82', '13.83', '9.1 GB']],
+      ['Ming-Image 0.2 (ComfyUI)', 'bit-identical', 21.29, ['21.29', '21.30', '10.2 GB']],
+      ['MOSS-Image (ComfyUI)', 'bit-identical', 18.41, ['18.41', '18.40', '8.9 GB']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {

@@ -115,6 +115,14 @@ def make(sampler, sigmas, base_config, family):
     return _build(cls, base_config, overrides, sigmas)
 
 
+def seed_noise(scheduler, seed):
+    """DPM++ SDE takes its noise from its own Brownian tree, not from the pipeline's generator: seeded with the
+    picture's seed, the same seed gives the same picture (unseeded it was another one every run)."""
+    if hasattr(scheduler, "noise_sampler_seed"):
+        scheduler.noise_sampler_seed = seed
+        scheduler.noise_sampler = None
+
+
 def _build(cls, base_config, overrides, sigmas):
     import inspect
     params = inspect.signature(cls.__init__).parameters

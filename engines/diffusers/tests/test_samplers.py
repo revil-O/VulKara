@@ -74,3 +74,21 @@ def test_chosen_sigmas_override_model_config(chosen):
 def test_default_keeps_model_sigmas():
     cls, cfg = _dpm_cfg()
     assert samplers._build(cls, cfg, {}, "default").config["use_karras_sigmas"] is True
+
+
+def _sde_step(seed):
+    import torch
+    s = samplers.make("DPM++ SDE", "Karras", {"_class_name": "EulerDiscreteScheduler", "num_train_timesteps": 1000}, "sdxl")
+    samplers.seed_noise(s, seed)  # as the engine does: before the pipeline sets the time steps
+    s.set_timesteps(4)
+    x = torch.ones(1, 4, 8, 8)
+    return s.step(torch.zeros_like(x), s.timesteps[0], x).prev_sample
+
+
+def test_dpm_sde_noise_follows_the_seed():
+    """DPM++ SDE draws its noise from its own Brownian tree: without the picture's seed it was random (another
+    picture every run, RealVisXL's default)."""
+    pytest.importorskip("torchsde")
+    import torch
+    assert torch.equal(_sde_step(7), _sde_step(7))
+    assert not torch.equal(_sde_step(7), _sde_step(8))

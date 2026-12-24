@@ -7,8 +7,8 @@ how much its output changed against the step before. Below a threshold the other
 change is added again. With SSD streaming the skipped blocks are not even read (streaming.py asks `_stream_needed`).
 
 Only for denoisers whose blocks diffusers' block registry knows: FLUX.1 (measured, MEASUREMENTS.md) and some others
-of diffusers; FLUX.2, Qwen-Image 2.1 and Z-Image are not among them (diffusers 0.41, checked 2026-10-11), and a UNet
-(SD 1.x, SDXL) and Chroma's blocks are left as they are. The pictures differ slightly from a full run.
+of diffusers. FLUX.2 is registered since diffusers 0.43 but its first and last block return different parts, so it is
+left as it is, like a UNet (SD 1.x, SDXL) and Chroma's blocks. The pictures differ slightly from a full run.
 """
 import contextlib
 import os
@@ -42,12 +42,12 @@ def supported(denoiser):
     if not lists or sum(len(lst) for _, lst in lists) < 3:
         return False
     try:
-        for _, lst in lists:
-            for block in lst:
-                TransformerBlockRegistry.get(type(block))
+        meta = [TransformerBlockRegistry.get(type(block)) for _, lst in lists for block in lst]
     except Exception:
         return False
-    return True
+    # the cache subtracts the first block's output from the last one's: both have to return the same parts (FLUX.2 in
+    # diffusers 0.43: a double block first with two, a single block last with one, which fails with Tensor - list)
+    return (meta[0].return_encoder_hidden_states_index is None) == (meta[-1].return_encoder_hidden_states_index is None)
 
 
 class Tracker:

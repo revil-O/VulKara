@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.16 – 2026-12-24
+
+- **Security: transformers 5.27.1 in the Diffusers and ComfyUI runtimes** (was 5.18.0; GHSA-p9cj-vqc4-6qf6, "high":
+  `transformers serve` could load other models than the pinned one; VulKara does not use `transformers serve`). It
+  needs huggingface-hub 2, so these runtimes move to huggingface-hub 2.8.0 (network through httpx2) and the Diffusers
+  runtime to diffusers 0.43.0 (0.41 did not allow huggingface-hub 2). An installed runtime is brought to the new set by
+  itself at the next start. The MLX runtime stays on transformers 5.18.0 until mflux allows huggingface-hub 2.
+  Pictures and speed stay the same (11 of 12 families gave bit-identical pictures before and after on a Mac mini M4
+  16 GB); only the first picture of a model with a quantized text encoder takes about 1–1.5 minutes longer once, while
+  that encoder is written again for the new packages.
+- **DPM++ SDE keeps to the seed.** With the sampler DPM++ SDE (e.g. RealVisXL's default) the same seed gave another
+  picture every run: its noise now follows the picture's seed too.
+- **Step caching leaves FLUX.2 alone.** diffusers 0.43 offers its step cache for FLUX.2 [klein] too, but fails there
+  ("unsupported operand type(s) for -: 'Tensor' and 'list'"): with Step caching on, FLUX.2 runs without it, as before.
+
 ## 0.11.15 – 2026-12-22
 
 - **LTX-2.5: the newer video model with sound** (Models → Recommended, MLX runtime): from the prompt or a start picture,

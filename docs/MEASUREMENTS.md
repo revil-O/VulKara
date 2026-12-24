@@ -4162,3 +4162,43 @@ dialogue prompt loud (-23.5 dB): the loudness depends on the prompt.
 
 Result: the limits held at every length and both sizes (peak at most 9.72 GB, swap growth at most 0.72 GB), so the
 20 s maximum stays for LTX-2.5 on 16 GB. 1080p stays locked for LTX-2.5 until it is measured on the M2 with 24 GB.
+
+## 7ds. Security update of 0.11.16 before and after: every Diffusers and ComfyUI family (2026-12-24, Mac mini M4 16 GB)
+
+Question (security release 0.11.16): do transformers 5.27.1, huggingface-hub 2.8.0 and diffusers 0.43.0 (before:
+5.18.0, 1.33.0, 0.41.0) change the pictures, the speed or the memory of the families that run on the Diffusers and
+ComfyUI runtimes?
+
+Setup: Mac mini M4, 16 GB, under the shared test queue lock. Before = the 0.11.15 test build on the installed runtimes
+(diffusers 0.41.0); after = the 0.11.16 test build on freshly installed runtimes in a separate runtimes folder
+(diffusers 0.43.0); the same model folders. One text job per model through the app queue with the maker's settings from
+the model's `model.json` (steps, guidance, sampler, negative prompt), 1024² (SD 1.5: 512²), seed 7, the fox prompt,
+step caching off. Time = start to saved picture; s/step and peak (footprint) as the queue reports them.
+
+| Model | before: s | after: s | before: s/step | after: s/step | before: peak | after: peak | picture |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| DreamShaper 8 (SD 1.5, 25 steps) | 21 | 25 | 0.51 | 0.51 | 3.8 GB | 3.8 GB | bit-identical |
+| RealVisXL V5.0 (SDXL, 30, DPM++ SDE Karras) | 249 | 246 | 7.55 | 7.55 | 8.9 GB | 8.8 GB | other (see below) |
+| SD 3.5 Medium (40) | 439 ¹ | 331 | 7.96 | 7.95 | 9.9 GB ¹ | 7.6 GB | bit-identical |
+| FLUX.1 [schnell] Q4 (4) | 244 ¹ | 242 ¹ | 29.27 | 29.28 | 11.8 GB | 11.6 GB | bit-identical |
+| FLUX.2 [klein] 4B (4) | 60 | 60 | 10.95 | 10.95 | 6.9 GB | 6.9 GB | bit-identical |
+| Z-Image Turbo (9) | 181 | 183 | 17.20 | 17.20 | 11.9 GB | 11.9 GB | bit-identical |
+| Qwen-Image 2.1 (40) | 1044 ¹ | 904 | 21.41 | 21.42 | 12.3 GB ¹ | 10.0 GB | bit-identical |
+| Chroma (GonzaLomo, 11, streamed) | 724 | 637 | 55.69 | 55.91 | 9.7 GB | 8.7 GB | bit-identical |
+| Anima Turbo (ComfyUI, 10) | 100 | 97 | 5.85 | 5.84 | 7.0 GB | 7.9 GB | bit-identical |
+| NetaYume Lumina v4 (ComfyUI, 45) | 670 | 665 | 13.83 | 13.82 | 9.7 GB | 9.1 GB | bit-identical |
+| Ming-Image 0.2 int8 (ComfyUI, 12) | 411 | 409 | 21.30 | 21.29 | 10.2 GB | 10.2 GB | bit-identical |
+| MOSS-Image 8-step DMD (ComfyUI, 8) | 204 | 203 | 18.40 | 18.41 | 9.0 GB | 8.9 GB | bit-identical |
+
+¹ The run rebuilt the quantized text encoder ("quantized cache of text_encoder… is outdated, rebuilding"): its key
+holds the versions of transformers and diffusers (`quant_cache.py`), so after an update the first picture of such a
+model writes it once again (about 1-1.5 min more, a higher peak).
+
+LTX-2.3 (MLX, unchanged) as a check on 0.11.16: 2 s, 704×704, 387 s, peak 7.95 GB (0.11.15: 375 s, 7.97 GB).
+
+Result: 11 of 12 pictures bit-identical and the same speed per step; the differences in time and peak come from the
+one-time rebuild and the SSD stream. RealVisXL differed because DPM++ SDE was not reproducible at all: diffusers'
+`DPMSolverSDEScheduler` draws its noise from a Brownian tree seeded with `noise_sampler_seed`, which VulKara did not set,
+so even two runs on the same version gave different pictures. Since 0.11.16 the scheduler gets the picture's seed; two
+runs on 0.11.16 then gave bit-identical pictures (250-255 s, 7.53 s/step). Found in the same test: diffusers 0.43
+offers its First Block Cache for FLUX.2, which fails there ("Tensor - list"); step caching leaves FLUX.2 alone.

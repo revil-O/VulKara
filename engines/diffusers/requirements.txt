@@ -1,10 +1,10 @@
 # diffusers engine (SDXL, SD 3.5, FLUX.1, FLUX.2, Qwen-Image); runs in its own venv, see docs/DEVELOPMENT.md
 torch==2.14.1
 torchvision==0.29.1  # the Qwen3-VL processor of Qwen-Image 2.1
-diffusers==0.41.0  # 0.41: Qwen-Image 2.1; 1.0 drops QuantoConfig, which the 8-bit loading and its cache rely on
-transformers==5.18.0
+diffusers==0.43.0  # 0.42+: huggingface-hub 2 (0.41 kept it below 2); 1.0 drops QuantoConfig, which the 8-bit loading and its cache rely on
+transformers==5.27.1  # 5.25+: GHSA-p9cj-vqc4-6qf6 (transformers serve, unused here)
 accelerate==1.15.0
-huggingface_hub==1.33.0
+huggingface_hub==2.8.0
 safetensors==0.8.0
 gguf==0.19.0
 optimum-quanto==0.2.7
