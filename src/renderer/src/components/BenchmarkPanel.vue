@@ -12,6 +12,7 @@ import { dateLocale, num, t } from '../i18n'
 import { modelsFor } from '../util/job_form'
 import { benchmarkJob, benchmarkTable, swapGrowth } from '../util/benchmark'
 import { formatDuration } from '../util/format'
+import { modelLabel } from '../util/data_texts'
 
 const assets = useAssetsStore()
 const system = useSystemStore()
@@ -74,7 +75,7 @@ const STATES = { waiting: 'jobs.waiting', running: 'hardware.bench.running', don
         <label class="field">
           <span>{{ t('hardware.bench.model') }}</span>
           <select :value="model?.id" @change="modelId = ($event.target as HTMLSelectElement).value">
-            <option v-for="m in models" :key="m.id" :value="m.id">{{ m.title }}</option>
+            <option v-for="m in models" :key="m.id" :value="m.id">{{ modelLabel(m.title) }}</option>
           </select>
         </label>
         <label class="field">

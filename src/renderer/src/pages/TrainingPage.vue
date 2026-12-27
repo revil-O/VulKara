@@ -13,6 +13,7 @@ import { useHandoffStore } from '../stores/handoff'
 import { useQueueStore } from '../stores/queue'
 import { cleanError } from '../stores/runtimes'
 import { formatDuration } from '../util/format'
+import { modelLabel } from '../util/data_texts'
 import type { TrainingImage, TrainingState } from '@shared/api'
 import { t, type PlainKey } from '../i18n'
 
@@ -150,7 +151,7 @@ const url = (path: string): string => window.vk.files.url(path)
       <label class="field">
         <span>{{ t('training.model') }}</span>
         <select v-model="baseId" :disabled="state.running">
-          <option v-for="m in baseModels" :key="m.id" :value="m.id">{{ m.title }} ({{ m.meta.label }} · {{ m.meta.arch === 'sdxl' ? 'Diffusers' : 'MLX' }})</option>
+          <option v-for="m in baseModels" :key="m.id" :value="m.id">{{ modelLabel(m.title) }} ({{ modelLabel(m.meta.label) }} · {{ m.meta.arch === 'sdxl' ? 'Diffusers' : 'MLX' }})</option>
         </select>
         <small v-if="!baseModels.length" class="warn">{{ t('training.noModel') }}</small>
         <small v-if="turbo" class="dim turbo">{{ t('training.turbo') }} <HintBadge :text="t('training.turboHint')" :notice="steps > 500" /></small>

@@ -3,7 +3,7 @@
 // Licences: of the app, of the software it contains or installs, and of every model it can download, with what
 // each licence allows commercially. An installed model is matched to its entry by its source; one that is not in
 // the list gets the licence its origin states (read once, kept in its folder) and that of its base model.
-import { licenceListText } from '../util/data_texts'
+import { licenceListText, modelLabel } from '../util/data_texts'
 import { computed, onActivated, reactive, ref, watch } from 'vue'
 import { ExternalLink, RefreshCw, Search } from '@lucide/vue'
 import PageFrame from '../components/PageFrame.vue'
@@ -169,7 +169,7 @@ onActivated(() => void assets.refresh())
           <div class="table card">
             <div class="row head"><span>{{ t('app.licenses.model') }}</span><span>{{ t('app.licenses.licence') }}</span><span>{{ t('app.licenses.model') }}</span><span>{{ t('app.licenses.pictures') }}</span></div>
             <div v-for="m in g.models" :key="m.source + m.title" class="row">
-              <span><a href="#" @click.prevent="open(m.source)">{{ m.title }}</a></span>
+              <span><a href="#" @click.prevent="open(m.source)">{{ modelLabel(m.title) }}</a></span>
               <span>
                 <a href="#" @click.prevent="open(m.license_url)">{{ m.license }}</a>
                 <small v-if="m.note" class="dim">{{ noteText(m.note) }}</small>
@@ -191,7 +191,7 @@ onActivated(() => void assets.refresh())
         <div class="table card">
           <div class="row head"><span>{{ t('app.licenses.installed') }}</span><span>{{ t('app.licenses.licence') }}</span><span>{{ t('app.licenses.model') }}</span><span>{{ t('app.licenses.pictures') }}</span></div>
           <div v-for="i in installed" :key="i.asset.id" class="row">
-            <span>{{ i.asset.title }} <small class="dim">{{ i.asset.type === 'lora' ? 'LoRA' : i.asset.meta.label }}</small></span>
+            <span>{{ modelLabel(i.asset.title) }} <small class="dim">{{ i.asset.type === 'lora' ? 'LoRA' : modelLabel(i.asset.meta.label) }}</small></span>
             <span>
               <template v-if="i.licence">
                 <a v-if="isWebLink(i.url)" href="#" @click.prevent="open(i.url)">{{ i.licence }}</a><template v-else>{{ i.licence }}</template>

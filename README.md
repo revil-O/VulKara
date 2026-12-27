@@ -8,7 +8,7 @@
 Text to image · Image to image · Inpainting · AI Canvas · Video with sound · Upscale · Restore · Pose · Illusion · LoRAs · Training · Remote web UI
 
 [![Release](https://img.shields.io/github/v/release/revil-O/VulKara?label=release&color=c2662d)](https://github.com/revil-O/VulKara/releases/latest)
-![macOS](https://img.shields.io/badge/macOS-Apple%20silicon%20%C2%B7%20Intel-111?logo=apple&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-Apple%20silicon-111?logo=apple&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white)
 ![Vue](https://img.shields.io/badge/Vue-3.5-42b883?logo=vuedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
@@ -41,13 +41,6 @@ The app and its user guide in **English** · [Deutsch](docs/de/USER_GUIDE.md) ·
 > picture is computed. It keeps its full 16-bit quality, and models that need 24 GB run on a Mac with 16 GB
 > (tested on a Mac mini M4: FLUX.1 [dev], Krea 2, Qwen-Image 2.1). Automatic, nothing to set up.
 > [How it works](#big-models-on-small-macs-ssd-streaming)
-
-> [!IMPORTANT]
-> **<img src="docs/icons/cpu.svg" width="16" height="16" alt=""> Now for Intel Macs too.** VulKara has a build of its own for Macs with an Intel
-> processor: the same app and the same privacy, with Stable Diffusion 1.x, 2.x and SDXL, thousands of models and LoRAs,
-> inpainting, ControlNet and restore, computed by the processor. Download `VulKara-<version>-x64.dmg` from the
-> [releases](https://github.com/revil-O/VulKara/releases/latest), or `brew install --cask revil-O/tap/vulkara`, which
-> picks the right one. Signed, notarized and self-updating like the Apple silicon version. [What it can do](#requirements)
 
 > [!NOTE]
 > **<img src="docs/icons/download.svg" width="16" height="16" alt=""> New in 0.11.9: MLX packages.** FLUX.2 [klein] 4B and Z-Image Turbo come
@@ -450,17 +443,15 @@ The language of the app is chosen at the top right of the Start page or in **Set
 
 | | Minimum | Recommended |
 | --- | --- | --- |
-| Mac | Apple silicon (M1), or an Intel Mac with its own build (below) | M2 Pro / Max or newer |
+| Mac | Apple silicon (M1) | M2 Pro / Max or newer |
 | Memory | 8 GB (SD 1.5) | 24–32 GB or more (SDXL, FLUX, Qwen-Image, video); larger models stream from the SSD on smaller Macs |
 | Storage | 5 GB | 50 GB or more for several models; external drives work; a fast internal SSD for the streaming cache |
 | System | macOS 14 (Sonoma) or newer | current macOS |
 
-**Intel Macs** get a build of their own (`VulKara-<version>-x64.dmg`) with SD 1.x, SD 2.x and SDXL on the processor
-(no GPU: SD 1.5 about 15–17 s per step on a 2017 MacBook Pro with 8 GB); MLX, ComfyUI and newer models such as FLUX
-are not available there. Its PyTorch 2.2.2 is the last for Intel Macs and has known vulnerabilities that can not be
-fixed; the build therefore reads no PyTorch pickle files (`.ckpt`, `.pt`, `.pth`, `.bin`), only `.safetensors` and
-`.gguf`, runs no code that comes with a model, and refuses a model folder that holds Python files. Use models from
-sources you trust.
+**Intel Macs:** the Intel build ended with **0.11.16**, the last `VulKara-0.11.16-x64.dmg` stays on the
+[releases page](https://github.com/revil-O/VulKara/releases/tag/v0.11.16) but gets no more updates. It could only run
+SD 1.x, SD 2.x and SDXL, mostly on the processor (SD 1.5 about 15–17 s per step on a 2017 MacBook Pro), and its PyTorch
+2.2.2, the last for Intel Macs, has known vulnerabilities that can not be fixed.
 
 Nothing has to be installed first: no Python, no Xcode command line tools, and Homebrew only if you install with it. VulKara downloads its own
 Python (with uv, at a checked version) and only ready-built packages into its runtimes folder; the Python of the

@@ -87,12 +87,8 @@ choice as **Settings → Appearance → Language**.
 32 GB or more for the large FLUX models), and free space on the SSD for the runtimes (about 1–1.5 GB each) and for
 the models (2–35 GB each).
 
-**Intel Macs** get a build of their own (`VulKara-<version>-x64.dmg`, also macOS 14 or newer). It runs SD 1.x, SD 2.x
-and SDXL on the processor, without a GPU (SD 1.5 at 512 px: about 15–17 s per step on a 2017 MacBook Pro with 8 GB);
-MLX, ComfyUI, training and newer models such as FLUX, Chroma or Z-Image are not available there. Its PyTorch 2.2.2 is
-the last one for Intel Macs and has known vulnerabilities that can not be fixed: the Intel build therefore reads no
-PyTorch pickle files (`.ckpt`, `.pt`, `.pth`, `.bin`), only `.safetensors` and `.gguf`, runs no code that comes with a
-model and refuses a model folder that holds Python files. Use models from sources you trust.
+**Intel Macs:** the Intel build ended with 0.11.16. The last `VulKara-0.11.16-x64.dmg` stays on the
+[releases page](https://github.com/revil-O/VulKara/releases/tag/v0.11.16) but gets no more updates.
 
 ## 2. The window
 
@@ -1092,7 +1088,7 @@ packages from mflux-community (Apache 2.0) for the MLX runtime. They download 4.
 models, nothing is converted on the Mac, and they fit a 16 GB Mac. They make pictures from text only, as the tag *Text
 to picture only (MLX)* and its **ⓘ** on the card say: Image to image, Inpainting and the AI Canvas do not offer them,
 and a job with a picture to start from, a mask, references or a control picture stops with a note. For those, install
-the full model next to the package. Intel Macs do not list them. On a Mac mini M4 with 16 GB (MEASUREMENTS 7dk) klein
+the full model next to the package. On a Mac mini M4 with 16 GB (MEASUREMENTS 7dk) klein
 4B installed in about 50 s and made a 1024 px picture in 49 s (the first one 62 s, with loading), using 7.0 GB at
 most; Z-Image Turbo installed in about 55 s and needed 145 s per picture (the first one 155 s), 8.3 GB at most. Per
 step they are as fast as the full models on MLX; what they save is the first start: Z-Image Turbo's first picture came

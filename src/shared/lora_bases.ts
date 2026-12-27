@@ -54,7 +54,7 @@ export const ALL_BASES: LoraBase = { id: 'all', label: '', family: '', civitai: 
 
 export const loraBase = (id: string): LoraBase | undefined => id === ALL_BASES.id ? ALL_BASES : LORA_BASES.find((b) => b.id === id)
 
-// the model groups the finders list the bases under, most used first (labels are product names, not translated)
+// the model groups the finders list the bases under, most used first (product names; the video note is translated by modelLabel)
 const GROUP_OF: Record<string, string> = {
   sd1: 'Stable Diffusion', sd2: 'Stable Diffusion', sd3: 'Stable Diffusion', sdxl: 'SDXL',
   flux1: 'FLUX', chroma: 'FLUX', flux2: 'FLUX', flux3: 'FLUX', qwen_image: 'Qwen-Image', qwen_image21: 'Qwen-Image',

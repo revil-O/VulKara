@@ -88,13 +88,8 @@ Wahl wie **Einstellungen → Darstellung → Sprache**.
 SDXL, 32 GB oder mehr für die großen FLUX-Modelle) und freier Platz auf der SSD für die Runtimes (je etwa 1–1,5 GB)
 und für die Modelle (je 2–35 GB).
 
-**Intel-Macs** bekommen eine eigene Fassung (`VulKara-<Version>-x64.dmg`, ebenfalls ab macOS 14). Sie rechnet SD 1.x,
-SD 2.x und SDXL auf dem Prozessor, ohne Grafikchip (SD 1.5 bei 512 px: etwa 15–17 s pro Schritt auf einem MacBook Pro
-von 2017 mit 8 GB); MLX, ComfyUI, Training und neuere Modelle wie FLUX, Chroma oder Z-Image gibt es dort nicht. Ihr
-PyTorch 2.2.2 ist das letzte für Intel-Macs und hat bekannte Sicherheitslücken, die sich nicht mehr beheben lassen:
-Die Intel-Fassung liest deshalb keine PyTorch-Pickle-Dateien (`.ckpt`, `.pt`, `.pth`, `.bin`), nur `.safetensors` und
-`.gguf`, führt keinen Code aus, der mit einem Modell kommt, und lehnt einen Modellordner mit Python-Dateien ab. Nimm
-Modelle aus Quellen, denen du vertraust.
+**Intel-Macs:** Die Intel-Fassung endet mit 0.11.16. Die letzte `VulKara-0.11.16-x64.dmg` bleibt auf der
+[Release-Seite](https://github.com/revil-O/VulKara/releases/tag/v0.11.16), bekommt aber keine Updates mehr.
 
 ## 2. Das Fenster
 
@@ -1170,7 +1165,7 @@ von mflux-community (Apache 2.0) für die MLX-Runtime. Sie laden 4,6 bzw. 5,9 GB
 Mac wird nichts umgewandelt, und sie passen auf einen Mac mit 16 GB. Sie machen nur Bilder aus Text, wie der Tag *Nur
 Text-zu-Bild (MLX)* und sein **ⓘ** auf der Karte sagen: Bild zu Bild, Inpainting und die KI-Leinwand bieten sie nicht
 an, und ein Auftrag mit Ausgangsbild, Maske, Referenzen oder Steuerbild bricht mit einem Hinweis ab. Dafür
-installierst du das volle Modell neben dem Paket. Auf Intel-Macs erscheinen sie nicht. Auf einem Mac mini M4 mit 16 GB
+installierst du das volle Modell neben dem Paket. Auf einem Mac mini M4 mit 16 GB
 (MEASUREMENTS 7dk) war klein 4B in etwa 50 s installiert und machte ein Bild mit 1024 px in 49 s (das erste mit dem
 Laden in 62 s), mit höchstens 7,0 GB; Z-Image Turbo war in etwa 55 s installiert und brauchte 145 s pro Bild (das
 erste 155 s), höchstens 8,3 GB. Pro Schritt sind sie so schnell wie die vollen Modelle mit MLX; sie sparen den ersten

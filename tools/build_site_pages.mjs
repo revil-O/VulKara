@@ -79,13 +79,13 @@ const T = {
     copied: 'Copied',
     brewLabel: 'Or with Homebrew',
     download: 'Download',
-    kicker: 'Free · source code open · for Macs with Apple silicon or Intel',
+    kicker: 'Free · source code open · for Macs with Apple silicon',
     tagline: 'Your local AI image generator with high privacy',
     lead: 'Turn ideas into pictures, sketches into scenes and old photos into keepers – right on your Mac. No cloud, no credits, no subscription.',
     chips: ['Creators', 'Students', 'Anime &amp; comic artists', 'Digital artists', 'Photo fans'],
     dlBig: 'Download for Mac',
     github: 'Source on GitHub',
-    note: 'Free · macOS 14+ on Apple silicon, Intel Macs with SD and SDXL · signed and notarized by Apple',
+    note: 'Free · macOS 14+ on Apple silicon · signed and notarized by Apple',
     brew: 'Or with Homebrew: <code>brew install --cask revil-O/tap/vulkara</code>',
     inspired: 'Inspired by DiffusionBee &amp; ComfyUI',
     stream: {"eyebrow": "Model streaming", "title": "Big models. Small Mac.", "lead": "VulKara streams a model from the SSD – internal or external – block by block while the picture is computed. Only the part that is working sits in memory, so models that need 24 GB run on a Mac with 16 GB, at full 16-bit quality.", "points": [["hard-drive", "Internal or external SSD", "Keep models and the streaming cache on the Mac’s SSD or on an external drive over USB or Thunderbolt. The faster the drive, the faster the picture."], ["sparkles", "Full quality", "No squeezing into 4 bits: the model keeps its 16-bit weights. As much as fits stays in memory, the rest is read ahead while the GPU works."], ["memory-stick", "Automatic", "The memory plan decides for each model: it runs in RAM when it fits, and is streamed from the SSD (internal/external) when it does not. SSD streaming can also be switched off by hand!"]], "fine": "Tested on a Mac mini M4 with 16 GB: FLUX.1 [dev], Krea 2 and Qwen-Image 2.1 run. Streaming trades speed for size – big models take minutes per picture."},
@@ -99,7 +99,6 @@ const T = {
     featEyebrow: 'Features',
     featTitle: 'One app, a whole studio',
     bench: ['Benchmark: measure your Mac', 'Pick a model and measure it on your own Mac: seconds per step, the whole picture, the most memory VulKara and the system used, swap, what was read from the SSD, and every phase from loading to generating. Copy the runs as a table and compare Macs, sizes and bit sizes. The same measurements made VulKara faster: SD 1.5 twice as fast with half the memory, large SDXL pictures four times as fast.', 'See the measurements'],
-    intel: {"eyebrow": "Intel Macs", "title": "Your Intel Mac makes pictures too.", "lead": "VulKara has a build of its own for Macs with an Intel processor: the same app, the same privacy, with Stable Diffusion 1.x, 2.x and SDXL on the processor. Download <b>VulKara-…-x64.dmg</b>, or let Homebrew pick it for you.", "points": [["cpu", "SD 1.5, SD 2.x and SDXL", "Thousands of models and LoRAs from Civitai and Hugging Face, inpainting, ControlNet and restore, computed by the Intel processor. Tested on a MacBook Pro 2017 with 8 GB."], ["shield-check", "Safe by design", "PyTorch 2.2.2 is the last one for Intel Macs, so this build reads only <code>.safetensors</code> and <code>.gguf</code>, no pickle files, and runs no code that comes with a model."], ["download", "Same download, same updates", "Signed and notarized by Apple, updates itself like the Apple silicon version, and Homebrew installs the right one: <code>brew install --cask revil-O/tap/vulkara</code>."]], "fine": "Without a GPU it takes time: SD 1.5 at 512 px about 15–17 s per step on a 2017 MacBook Pro. MLX, ComfyUI and the newest models (FLUX, Qwen-Image, video) need Apple silicon."},
     news: [["download", "MLX packages", "FLUX.2 [klein] 4B and Z-Image Turbo come as ready-made 4-bit packages for MLX: 4.6 and 5.9 GB to download instead of the full models, installed in under a minute and made for 16 GB Macs, for pictures from text. A self-imported Qwen-Image 2.1 runs over MLX from 36 GB (computed, not measured)."], ["type", "Ming-Image", "Ming-Image 0.2 Design from inclusionAI joins the models: it draws clean text into pictures, posters and logos, runs on ComfyUI and fits even a 16 GB Mac. Files once imported as Z-Image are moved to the right family at start."]],
     featLead: 'Pictures, edits, video and your own LoRAs – for creators, students, comic and anime fans and digital artists.',
     feats: [
@@ -191,13 +190,13 @@ const T = {
     copied: 'Kopiert',
     brewLabel: 'Oder mit Homebrew',
     download: 'Download',
-    kicker: 'Kostenlos · Quellcode offen · für Macs mit Apple-Chip oder Intel',
+    kicker: 'Kostenlos · Quellcode offen · für Macs mit Apple-Chip',
     tagline: 'Dein lokaler KI-Bildgenerator mit hohem Datenschutz',
     lead: 'Mach aus Ideen Bilder, aus Skizzen Szenen und aus alten Fotos wieder Lieblingsstücke – direkt auf deinem Mac. Keine Cloud, keine Credits, kein Abo.',
     chips: ['Creator', 'Studierende', 'Anime- und Comic-Zeichner', 'Digital Artists', 'Foto-Fans'],
     dlBig: 'Download für Mac',
     github: 'Quellcode auf GitHub',
-    note: 'Kostenlos · macOS 14+ auf Apple-Chip, Intel-Macs mit SD und SDXL · signiert und von Apple notarisiert',
+    note: 'Kostenlos · macOS 14+ auf Apple-Chip · signiert und von Apple notarisiert',
     brew: 'Oder mit Homebrew: <code>brew install --cask revil-O/tap/vulkara</code>',
     inspired: 'Inspiriert von DiffusionBee &amp; ComfyUI',
     stream: {"eyebrow": "Modell-Streaming", "title": "Große Modelle. Kleiner Mac.", "lead": "VulKara streamt ein Modell von der SSD – intern oder extern – Block für Block, während das Bild entsteht. Nur der Teil, der gerade rechnet, liegt im Arbeitsspeicher. So laufen Modelle, die 24 GB brauchen, auf einem Mac mit 16 GB, in voller 16-Bit-Qualität.", "points": [["hard-drive", "Interne oder externe SSD", "Leg Modelle und den Streaming-Cache auf die SSD des Macs oder auf ein externes Laufwerk an USB oder Thunderbolt. Je schneller das Laufwerk, desto schneller das Bild."], ["sparkles", "Volle Qualität", "Kein Zusammenquetschen auf 4 Bit: Das Modell behält seine 16-Bit-Gewichte. Was passt, bleibt im Speicher, der Rest wird vorausgelesen, während die GPU rechnet."], ["memory-stick", "Automatisch", "Der Speicherplan entscheidet für jedes Modell: läuft im RAM, wenn es hineinpasst, wird von SSD (intern/extern) gestreamt, wenn nicht. SSD-Streaming kann auch manuell abgeschaltet werden!"]], "fine": "Getestet auf einem Mac mini M4 mit 16 GB: FLUX.1 [dev], Krea 2 und Qwen-Image 2.1 laufen. Streaming tauscht Tempo gegen Größe – große Modelle brauchen Minuten pro Bild."},
@@ -211,7 +210,6 @@ const T = {
     featEyebrow: 'Funktionen',
     featTitle: 'Eine App, ein ganzes Studio',
     bench: ['Benchmark: miss deinen Mac', 'Wähle ein Modell und miss es auf deinem eigenen Mac: Sekunden pro Schritt, das ganze Bild, den meisten Speicher von VulKara und vom System, Swap, was von der SSD gelesen wurde, und jede Phase vom Laden bis zum Erzeugen. Kopiere die Läufe als Tabelle und vergleiche Macs, Größen und Bit-Größen. Dieselben Messungen haben VulKara schneller gemacht: SD 1.5 doppelt so schnell mit halbem Speicher, große SDXL-Bilder viermal so schnell.', 'Zu den Messungen'],
-    intel: {"eyebrow": "Intel-Macs", "title": "Auch dein Intel-Mac macht Bilder.", "lead": "VulKara hat eine eigene Fassung für Macs mit Intel-Prozessor: dieselbe App, derselbe Datenschutz, mit Stable Diffusion 1.x, 2.x und SDXL auf dem Prozessor. Lade <b>VulKara-…-x64.dmg</b>, oder lass Homebrew die richtige wählen.", "points": [["cpu", "SD 1.5, SD 2.x und SDXL", "Tausende Modelle und LoRAs von Civitai und Hugging Face, Inpainting, ControlNet und Restaurieren, gerechnet vom Intel-Prozessor. Getestet auf einem MacBook Pro 2017 mit 8 GB."], ["shield-check", "Sicher gebaut", "PyTorch 2.2.2 ist das letzte für Intel-Macs, deshalb liest diese Fassung nur <code>.safetensors</code> und <code>.gguf</code>, keine Pickle-Dateien, und führt keinen Code aus, der mit einem Modell kommt."], ["download", "Gleicher Download, gleiche Updates", "Signiert und von Apple notarisiert, aktualisiert sich selbst wie die Fassung für Apple-Chips, und Homebrew installiert die richtige: <code>brew install --cask revil-O/tap/vulkara</code>."]], "fine": "Ohne GPU braucht es Zeit: SD 1.5 bei 512 px etwa 15–17 s pro Schritt auf einem MacBook Pro 2017. MLX, ComfyUI und die neuesten Modelle (FLUX, Qwen-Image, Video) brauchen einen Apple-Chip."},
     news: [["download", "MLX-Pakete", "FLUX.2 [klein] 4B und Z-Image Turbo gibt es als fertige 4-Bit-Pakete für MLX: 4,6 bzw. 5,9 GB Download statt der vollen Modelle, in unter einer Minute installiert und für Macs mit 16 GB gemacht, für Bilder aus Text. Ein selbst importiertes Qwen-Image 2.1 läuft ab 36 GB über MLX (gerechnet, nicht gemessen)."], ["type", "Ming-Image", "Ming-Image 0.2 Design von inclusionAI ist neu dabei: Es setzt sauberen Text in Bilder, Plakate und Logos, läuft über ComfyUI und passt auch auf einen Mac mit 16 GB. Früher als Z-Image importierte Dateien ordnet der Start der richtigen Familie zu."]],
     featLead: 'Bilder, Bearbeitung, Video und eigene LoRAs – für Creator, Studierende, Comic- und Anime-Fans und Digital Artists.',
     feats: [
@@ -303,13 +301,13 @@ const T = {
     copied: 'Copiado',
     brewLabel: 'O con Homebrew',
     download: 'Descargar',
-    kicker: 'Gratis · código fuente público · para Macs con Apple silicon o Intel',
+    kicker: 'Gratis · código fuente público · para Macs con Apple silicon',
     tagline: 'Tu generador local de imágenes con IA, con alta privacidad',
     lead: 'Convierte ideas en imágenes, bocetos en escenas y fotos antiguas en recuerdos que vuelven a brillar, directamente en tu Mac. Sin nube, sin créditos, sin suscripción.',
     chips: ['Creadores', 'Estudiantes', 'Artistas de anime y cómic', 'Artistas digitales', 'Fans de la fotografía'],
     dlBig: 'Descargar para Mac',
     github: 'Código en GitHub',
-    note: 'Gratis · macOS 14+ en Apple silicon, Mac con Intel con SD y SDXL · firmada y notarizada por Apple',
+    note: 'Gratis · macOS 14+ en Apple silicon · firmada y notarizada por Apple',
     brew: 'O con Homebrew: <code>brew install --cask revil-O/tap/vulkara</code>',
     inspired: 'Inspirada en DiffusionBee y ComfyUI',
     stream: {"eyebrow": "Streaming de modelos", "title": "Modelos grandes. Mac pequeño.", "lead": "VulKara transmite el modelo desde el SSD – interno o externo – bloque a bloque mientras se calcula la imagen. Solo la parte que está trabajando ocupa la memoria, así que modelos que necesitan 24 GB funcionan en un Mac con 16 GB, con toda su calidad de 16 bits.", "points": [["hard-drive", "SSD interno o externo", "Guarda los modelos y la caché de streaming en el SSD del Mac o en un disco externo por USB o Thunderbolt. Cuanto más rápido el disco, más rápida la imagen."], ["sparkles", "Calidad completa", "Nada de comprimir a 4 bits: el modelo conserva sus pesos de 16 bits. Lo que cabe se queda en memoria; el resto se lee por adelantado mientras trabaja la GPU."], ["memory-stick", "Automático", "El plan de memoria decide para cada modelo: se ejecuta en la RAM si cabe y se transmite desde el SSD (interno/externo) si no. ¡El streaming desde el SSD también se puede desactivar a mano!"]], "fine": "Probado en un Mac mini M4 con 16 GB: funcionan FLUX.1 [dev], Krea 2 y Qwen-Image 2.1. El streaming cambia velocidad por tamaño: los modelos grandes tardan minutos por imagen."},
@@ -323,7 +321,6 @@ const T = {
     featEyebrow: 'Funciones',
     featTitle: 'Una app, todo un estudio',
     bench: ['Benchmark: mide tu Mac', 'Elige un modelo y mídelo en tu propio Mac: segundos por paso, la imagen entera, la memoria máxima de VulKara y del sistema, el swap, lo que se leyó del SSD y cada fase, de la carga a la generación. Copia las mediciones como tabla y compara Macs, tamaños y bits. Las mismas mediciones hicieron VulKara más rápido: SD 1.5 el doble de rápido con la mitad de memoria, las imágenes SDXL grandes cuatro veces más rápidas.', 'Ver las mediciones'],
-    intel: {"eyebrow": "Mac con Intel", "title": "Tu Mac con Intel también crea imágenes.", "lead": "VulKara tiene una versión propia para Mac con procesador Intel: la misma app, la misma privacidad, con Stable Diffusion 1.x, 2.x y SDXL en el procesador. Descarga <b>VulKara-…-x64.dmg</b> o deja que Homebrew elija la correcta.", "points": [["cpu", "SD 1.5, SD 2.x y SDXL", "Miles de modelos y LoRAs de Civitai y Hugging Face, inpainting, ControlNet y restauración, calculados por el procesador Intel. Probado en un MacBook Pro 2017 con 8 GB."], ["shield-check", "Segura por diseño", "PyTorch 2.2.2 es el último para Mac con Intel, así que esta versión solo lee <code>.safetensors</code> y <code>.gguf</code>, ningún archivo pickle, y no ejecuta código que venga con un modelo."], ["download", "Misma descarga, mismas actualizaciones", "Firmada y notarizada por Apple, se actualiza sola como la versión para Apple silicon, y Homebrew instala la correcta: <code>brew install --cask revil-O/tap/vulkara</code>."]], "fine": "Sin GPU lleva tiempo: SD 1.5 a 512 px unos 15–17 s por paso en un MacBook Pro 2017. MLX, ComfyUI y los modelos más nuevos (FLUX, Qwen-Image, vídeo) necesitan Apple silicon."},
     news: [["download", "Paquetes MLX", "FLUX.2 [klein] 4B y Z-Image Turbo llegan como paquetes listos en 4 bits para MLX: 4,6 y 5,9 GB de descarga en lugar de los modelos completos, instalados en menos de un minuto y pensados para Macs de 16 GB, para imágenes a partir de texto. Un Qwen-Image 2.1 importado por ti funciona con MLX desde 36 GB (calculado, no medido)."], ["type", "Ming-Image", "Ming-Image 0.2 Design de inclusionAI se suma a los modelos: escribe texto limpio en imágenes, carteles y logotipos, funciona con ComfyUI y cabe incluso en un Mac de 16 GB. Los archivos importados antes como Z-Image pasan a su familia al iniciar."]],
     featLead: 'Imágenes, edición, vídeo y tus propias LoRAs, para creadores, estudiantes, fans del cómic y del anime y artistas digitales.',
     feats: [
@@ -415,13 +412,13 @@ const T = {
     copied: 'Copiado',
     brewLabel: 'Ou com Homebrew',
     download: 'Baixar',
-    kicker: 'Grátis · código-fonte público · para Macs com Apple silicon ou Intel',
+    kicker: 'Grátis · código-fonte público · para Macs com Apple silicon',
     tagline: 'Seu gerador local de imagens com IA, com alta privacidade',
     lead: 'Transforme ideias em imagens, rascunhos em cenas e fotos antigas em lembranças que brilham de novo – direto no seu Mac. Sem nuvem, sem créditos, sem assinatura.',
     chips: ['Criadores', 'Estudantes', 'Artistas de anime e HQ', 'Artistas digitais', 'Fãs de fotografia'],
     dlBig: 'Baixar para Mac',
     github: 'Código no GitHub',
-    note: 'Grátis · macOS 14+ em Apple silicon, Macs com Intel com SD e SDXL · assinado e notarizado pela Apple',
+    note: 'Grátis · macOS 14+ em Apple silicon · assinado e notarizado pela Apple',
     brew: 'Ou com Homebrew: <code>brew install --cask revil-O/tap/vulkara</code>',
     inspired: 'Inspirado no DiffusionBee e no ComfyUI',
     stream: {"eyebrow": "Streaming de modelos", "title": "Modelos grandes. Mac pequeno.", "lead": "O VulKara transmite o modelo do SSD – interno ou externo – bloco a bloco enquanto a imagem é calculada. Só a parte que está trabalhando ocupa a memória, então modelos que precisam de 24 GB rodam num Mac com 16 GB, com qualidade total de 16 bits.", "points": [["hard-drive", "SSD interno ou externo", "Guarde os modelos e o cache de streaming no SSD do Mac ou num disco externo via USB ou Thunderbolt. Quanto mais rápido o disco, mais rápida a imagem."], ["sparkles", "Qualidade total", "Nada de espremer em 4 bits: o modelo mantém os pesos de 16 bits. O que cabe fica na memória, o resto é lido antes enquanto a GPU trabalha."], ["memory-stick", "Automático", "O plano de memória decide para cada modelo: roda na RAM se couber e é transmitido do SSD (interno/externo) se não couber. O streaming do SSD também pode ser desligado manualmente!"]], "fine": "Testado num Mac mini M4 com 16 GB: rodam o FLUX.1 [dev], o Krea 2 e o Qwen-Image 2.1. O streaming troca velocidade por tamanho: modelos grandes levam minutos por imagem."},
@@ -435,7 +432,6 @@ const T = {
     featEyebrow: 'Recursos',
     featTitle: 'Um app, um estúdio inteiro',
     bench: ['Benchmark: meça o seu Mac', 'Escolha um modelo e meça-o no seu próprio Mac: segundos por passo, a imagem inteira, a memória máxima do VulKara e do sistema, o swap, o que foi lido do SSD e cada fase, do carregamento à geração. Copie as medições como tabela e compare Macs, tamanhos e bits. As mesmas medições deixaram o VulKara mais rápido: SD 1.5 duas vezes mais rápido com metade da memória, imagens SDXL grandes quatro vezes mais rápidas.', 'Ver as medições'],
-    intel: {"eyebrow": "Macs com Intel", "title": "Seu Mac com Intel também cria imagens.", "lead": "O VulKara tem uma versão própria para Macs com processador Intel: o mesmo app, a mesma privacidade, com Stable Diffusion 1.x, 2.x e SDXL no processador. Baixe <b>VulKara-…-x64.dmg</b> ou deixe o Homebrew escolher a certa.", "points": [["cpu", "SD 1.5, SD 2.x e SDXL", "Milhares de modelos e LoRAs do Civitai e do Hugging Face, inpainting, ControlNet e restauração, calculados pelo processador Intel. Testado num MacBook Pro 2017 com 8 GB."], ["shield-check", "Segura por projeto", "O PyTorch 2.2.2 é o último para Macs com Intel, por isso esta versão só lê <code>.safetensors</code> e <code>.gguf</code>, nenhum arquivo pickle, e não executa código que venha com um modelo."], ["download", "Mesmo download, mesmas atualizações", "Assinada e notarizada pela Apple, se atualiza sozinha como a versão para Apple silicon, e o Homebrew instala a certa: <code>brew install --cask revil-O/tap/vulkara</code>."]], "fine": "Sem GPU leva tempo: SD 1.5 a 512 px cerca de 15–17 s por passo num MacBook Pro 2017. MLX, ComfyUI e os modelos mais novos (FLUX, Qwen-Image, vídeo) precisam de Apple silicon."},
     news: [["download", "Pacotes MLX", "FLUX.2 [klein] 4B e Z-Image Turbo chegam como pacotes prontos em 4 bits para o MLX: 4,6 e 5,9 GB de download em vez dos modelos completos, instalados em menos de um minuto e feitos para Macs com 16 GB, para imagens a partir de texto. Um Qwen-Image 2.1 importado por você roda pelo MLX a partir de 36 GB (calculado, não medido)."], ["type", "Ming-Image", "Ming-Image 0.2 Design, da inclusionAI, chega aos modelos: escreve texto limpo em imagens, pôsteres e logotipos, roda pelo ComfyUI e cabe até num Mac de 16 GB. Arquivos importados antes como Z-Image vão para a família certa na inicialização."]],
     featLead: 'Imagens, edição, vídeo e suas próprias LoRAs – para criadores, estudantes, fãs de HQ e anime e artistas digitais.',
     feats: [
@@ -527,13 +523,13 @@ const T = {
     copied: 'Copiado',
     brewLabel: 'Ou com o Homebrew',
     download: 'Transferir',
-    kicker: 'Gratuito · código-fonte público · para Mac com Apple silicon ou Intel',
+    kicker: 'Gratuito · código-fonte público · para Mac com Apple silicon',
     tagline: 'O seu gerador local de imagens com IA, com elevada privacidade',
     lead: 'Ideias que se tornam imagens, esboços que se tornam cenas e fotografias antigas que voltam a brilhar – diretamente no Mac. Sem nuvem, sem créditos, sem subscrição.',
     chips: ['Criadores', 'Estudantes', 'Artistas de anime e BD', 'Artistas digitais', 'Fãs de fotografia'],
     dlBig: 'Transferir para Mac',
     github: 'Código no GitHub',
-    note: 'Gratuito · macOS 14+ em Apple silicon, Mac com Intel com SD e SDXL · assinado e notarizado pela Apple',
+    note: 'Gratuito · macOS 14+ em Apple silicon · assinado e notarizado pela Apple',
     brew: 'Ou com o Homebrew: <code>brew install --cask revil-O/tap/vulkara</code>',
     inspired: 'Inspirada no DiffusionBee e no ComfyUI',
     stream: {"eyebrow": "Streaming de modelos", "title": "Modelos grandes. Mac pequeno.", "lead": "O VulKara transmite o modelo a partir do SSD – interno ou externo – bloco a bloco enquanto a imagem é calculada. Só a parte que está a trabalhar ocupa a memória, pelo que modelos que precisam de 24 GB funcionam num Mac com 16 GB, com a qualidade total de 16 bits.", "points": [["hard-drive", "SSD interno ou externo", "Guarde os modelos e a cache de streaming no SSD do Mac ou num disco externo por USB ou Thunderbolt. Quanto mais rápido o disco, mais rápida a imagem."], ["sparkles", "Qualidade total", "Nada de comprimir para 4 bits: o modelo mantém os pesos de 16 bits. O que cabe fica na memória; o resto é lido antecipadamente enquanto a GPU trabalha."], ["memory-stick", "Automático", "O plano de memória decide para cada modelo: corre na RAM se couber e é transmitido a partir do SSD (interno/externo) se não couber. O streaming do SSD também pode ser desligado manualmente!"]], "fine": "Testado num Mac mini M4 com 16 GB: o FLUX.1 [dev], o Krea 2 e o Qwen-Image 2.1 funcionam. O streaming troca velocidade por tamanho: os modelos grandes demoram minutos por imagem."},
@@ -547,7 +543,6 @@ const T = {
     featEyebrow: 'Funcionalidades',
     featTitle: 'Uma app, um estúdio completo',
     bench: ['Benchmark: mede o teu Mac', 'Escolhe um modelo e mede-o no teu próprio Mac: segundos por passo, a imagem inteira, a memória máxima do VulKara e do sistema, o swap, o que foi lido do SSD e cada fase, do carregamento à geração. Copia as medições como tabela e compara Macs, tamanhos e bits. As mesmas medições tornaram o VulKara mais rápido: SD 1.5 duas vezes mais rápido com metade da memória, imagens SDXL grandes quatro vezes mais rápidas.', 'Ver as medições'],
-    intel: {"eyebrow": "Mac com Intel", "title": "O seu Mac com Intel também cria imagens.", "lead": "O VulKara tem uma versão própria para Mac com processador Intel: a mesma app, a mesma privacidade, com Stable Diffusion 1.x, 2.x e SDXL no processador. Transfira <b>VulKara-…-x64.dmg</b> ou deixe o Homebrew escolher a certa.", "points": [["cpu", "SD 1.5, SD 2.x e SDXL", "Milhares de modelos e LoRAs do Civitai e do Hugging Face, inpainting, ControlNet e restauro, calculados pelo processador Intel. Testado num MacBook Pro 2017 com 8 GB."], ["shield-check", "Segura por conceção", "O PyTorch 2.2.2 é o último para Mac com Intel, por isso esta versão só lê <code>.safetensors</code> e <code>.gguf</code>, nenhum ficheiro pickle, e não executa código que venha com um modelo."], ["download", "A mesma transferência, as mesmas atualizações", "Assinada e notarizada pela Apple, atualiza-se sozinha como a versão para Apple silicon, e o Homebrew instala a certa: <code>brew install --cask revil-O/tap/vulkara</code>."]], "fine": "Sem GPU demora: SD 1.5 a 512 px cerca de 15–17 s por passo num MacBook Pro 2017. MLX, ComfyUI e os modelos mais recentes (FLUX, Qwen-Image, vídeo) precisam de Apple silicon."},
     news: [["download", "Pacotes MLX", "FLUX.2 [klein] 4B e Z-Image Turbo chegam como pacotes prontos em 4 bits para o MLX: 4,6 e 5,9 GB de transferência em vez dos modelos completos, instalados em menos de um minuto e feitos para Mac com 16 GB, para imagens a partir de texto. Um Qwen-Image 2.1 importado pelo utilizador corre através do MLX a partir de 36 GB (calculado, não medido)."], ["type", "Ming-Image", "Ming-Image 0.2 Design, da inclusionAI, junta-se aos modelos: escreve texto limpo em imagens, cartazes e logótipos, corre através do ComfyUI e cabe até num Mac de 16 GB. Ficheiros importados antes como Z-Image passam para a família certa no arranque."]],
     featLead: 'Imagens, edição, vídeo e LoRAs próprias – para criadores, estudantes, fãs de BD e anime e artistas digitais.',
     feats: [
@@ -779,26 +774,6 @@ ${t.stream.points.map(([ic, h, p]) => `            <article>
             </article>`).join('\n')}
           </div>
           <p class="fine">${t.stream.fine}</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="intel" aria-labelledby="intel-title">
-      <div class="wrap">
-        <div class="stream">
-          <div class="head">
-            <span class="eyebrow">${icon(up, 'cpu')}${t.intel.eyebrow}</span>
-            <h2 id="intel-title">${t.intel.title}</h2>
-            <p>${t.intel.lead}</p>
-          </div>
-          <div class="points">
-${t.intel.points.map(([ic, h, p]) => `            <article>
-              <div class="tile">${icon(up, ic)}</div>
-              <h3>${h}</h3>
-              <p>${p}</p>
-            </article>`).join('\n')}
-          </div>
-          <p class="fine">${t.intel.fine}</p>
         </div>
       </div>
     </section>

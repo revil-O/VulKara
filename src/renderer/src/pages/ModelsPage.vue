@@ -26,7 +26,7 @@ import type { HelperModel, ImportInfo, ImportJob, ImportRequest, ModelUpdatesSta
 import { baseOfAsset, installName, type FindKind } from '@shared/lora_bases'
 import { familyTitle } from '@shared/lora_fit'
 import type { Asset } from '@shared/types'
-import { curatedDescription, helperGroup } from '../util/data_texts'
+import { curatedDescription, helperGroup, modelLabel } from '../util/data_texts'
 
 const assets = useAssetsStore()
 const imports = useImportsStore()
@@ -100,7 +100,7 @@ const shown = computed(() => {
   const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
   return assets.all.filter((a) => {
     if (kind.value !== 'all' && a.type !== kind.value) return false
-    const text = `${a.title} ${a.name} ${a.meta.label} ${a.meta.family}`.toLowerCase()
+    const text = `${a.title} ${modelLabel(a.title)} ${a.name} ${a.meta.label} ${modelLabel(a.meta.label)} ${a.meta.family}`.toLowerCase()
     return words.every((w) => text.includes(w))
   })
 })
@@ -456,7 +456,7 @@ async function startImport(force = false): Promise<void> {
         </header>
         <div v-for="j in imports.jobs" :key="j.id" class="import" :class="j.state">
           <div class="grow">
-            <strong>{{ j.title }}</strong>
+            <strong>{{ modelLabel(j.title) }}</strong>
             <template v-if="j.state === 'running'">
               <div class="bar" :class="{ unknown: j.percent < 0 }"><i :style="j.percent >= 0 ? { width: j.percent + '%' } : {}" /></div>
               <p class="dim">{{ j.stage }}<template v-if="j.percent >= 0"> · {{ Math.round(j.percent) }} %</template></p>
@@ -503,10 +503,10 @@ async function startImport(force = false): Promise<void> {
                   <button class="btn small" @click="rename(a)">{{ t('models.installed.save') }}</button>
                   <button class="btn small ghost" :title="t('common.cancel')" @click="renamingId = ''"><X :size="12" /></button>
                 </div>
-                <strong v-else class="selectable">{{ a.title }}</strong>
+                <strong v-else class="selectable">{{ modelLabel(a.title) }}</strong>
                 <p v-if="a.title !== a.name && renamingId !== a.id" class="dim selectable">{{ t('models.installed.folder', { name: a.name }) }}</p>
                 <p class="dim">
-                  {{ a.type === 'lora' ? t('models.installed.loraFor', { family: familyTitle(a.meta.family, a.meta.variant) }) : a.meta.label }}<template v-if="a.type === 'model' && a.meta.minRamGb"> · {{ t('models.installed.ram', { gb: a.meta.minRamGb }) }} <HintBadge start :text="t('models.installed.ramHint')" /></template><template v-if="a.type === 'model' && a.meta.tightGb"> · {{ t('models.recommended.tightTag') }} <HintBadge notice start :text="t('models.recommended.tightHint', { gb: a.meta.tightGb })" /></template>
+                  {{ a.type === 'lora' ? t('models.installed.loraFor', { family: familyTitle(a.meta.family, a.meta.variant) }) : modelLabel(a.meta.label) }}<template v-if="a.type === 'model' && a.meta.minRamGb"> · {{ t('models.installed.ram', { gb: a.meta.minRamGb }) }} <HintBadge start :text="t('models.installed.ramHint')" /></template><template v-if="a.type === 'model' && a.meta.tightGb"> · {{ t('models.recommended.tightTag') }} <HintBadge notice start :text="t('models.recommended.tightHint', { gb: a.meta.tightGb })" /></template>
                 </p>
                 <!-- the tags stay out of the button row: six buttons fill a card's width alone -->
                 <p v-if="a.meta.kind === 'video' || a.meta.runtime === 'comfyui'" class="intro-line">
@@ -606,7 +606,7 @@ async function startImport(force = false): Promise<void> {
             <div v-for="{ m, installed, job, tokenMissing: missing } in g.models" :key="m.id" class="curated">
               <div class="grow">
                 <div class="name">
-                  <strong>{{ m.title }}</strong>
+                  <strong>{{ modelLabel(m.title) }}</strong>
                   <span class="tag">{{ m.family }}</span>
                   <template v-if="m.mlx"><span class="tag">{{ t('models.mlxTextOnly') }}</span><HintBadge start :text="t('models.mlxTextOnlyHint')" /></template>
                   <span v-if="memoryFit(m, ramGb) === 'streamed'" class="tag">{{ t('models.recommended.streamedTag', { gb: m.min_ram_gb_streamed ?? '' }) }}</span>

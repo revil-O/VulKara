@@ -10,6 +10,7 @@ import { cleanError } from '../stores/runtimes'
 import { useSettingsStore } from '../stores/settings'
 import { curatedHits } from '../util/curated'
 import { openLink } from '../util/links'
+import { modelLabel } from '../util/data_texts'
 import { BASE_GROUPS, installName, isInstalled, loraBase, withVersion, type FindKind, type LoraHit, type LoraVersion } from '@shared/lora_bases'
 import type { ImportInfo, ImportJob, ImportRequest } from '@shared/api'
 import { num, t } from '../i18n'
@@ -214,8 +215,8 @@ function close(): void {
         </div>
         <select v-model="base" :title="kind === 'model' ? t('lora.finder.modelsBaseHint') : t('lora.finder.baseHint')">
           <option value="all">{{ t('lora.finder.allBases') }}</option>
-          <optgroup v-for="g in BASE_GROUPS" :key="g.label" :label="g.label">
-            <option v-for="b in g.bases" :key="b.id" :value="b.id">{{ b.label }}</option>
+          <optgroup v-for="g in BASE_GROUPS" :key="g.label" :label="modelLabel(g.label)">
+            <option v-for="b in g.bases" :key="b.id" :value="b.id">{{ modelLabel(b.label) }}</option>
           </optgroup>
         </select>
         <label class="search">

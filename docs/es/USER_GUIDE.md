@@ -87,13 +87,8 @@ que **Ajustes → Apariencia → Idioma**.
 32 GB o más para los modelos FLUX grandes) y espacio libre en el SSD para los runtimes (unos 1–1,5 GB cada uno) y para
 los modelos (2–35 GB cada uno).
 
-**Los Mac con Intel** tienen una versión propia (`VulKara-<versión>-x64.dmg`, también macOS 14 o posterior). Calcula
-SD 1.x, SD 2.x y SDXL en el procesador, sin GPU (SD 1.5 a 512 px: unos 15–17 s por paso en un MacBook Pro de 2017 con
-8 GB); MLX, ComfyUI, el entrenamiento y modelos más nuevos como FLUX, Chroma o Z-Image no están disponibles allí. Su
-PyTorch 2.2.2 es el último para Mac con Intel y tiene vulnerabilidades conocidas que ya no se pueden corregir: por eso
-la versión Intel no lee archivos pickle de PyTorch (`.ckpt`, `.pt`, `.pth`, `.bin`), solo `.safetensors` y `.gguf`, no
-ejecuta código que venga con un modelo y rechaza una carpeta de modelo que contenga archivos de Python. Usa modelos de
-fuentes en las que confíes.
+**Mac con Intel:** la versión Intel terminó con 0.11.16. El último `VulKara-0.11.16-x64.dmg` sigue en la
+[página de versiones](https://github.com/revil-O/VulKara/releases/tag/v0.11.16), pero ya no recibe actualizaciones.
 
 ## 2. La ventana
 
@@ -1141,7 +1136,7 @@ bits de mflux-community (Apache 2.0) para el runtime MLX. Descargan 4,6 y 5,9 GB
 el Mac no se convierte nada y caben en un Mac de 16 GB. Solo crean imágenes a partir de texto, como dicen la etiqueta
 *Solo texto a imagen (MLX)* y su **ⓘ** en la tarjeta: Imagen a imagen, Inpainting y el Lienzo IA no los ofrecen, y un
 trabajo con una imagen de partida, una máscara, referencias o una imagen de control se detiene con un aviso. Para eso,
-instala el modelo completo junto al paquete. Los Mac con Intel no los muestran. En un Mac mini M4 con 16 GB
+instala el modelo completo junto al paquete. En un Mac mini M4 con 16 GB
 (MEASUREMENTS 7dk), klein 4B se instaló en unos 50 s y creó una imagen de 1024 px en 49 s (la primera 62 s, con la
 carga), con 7,0 GB como máximo; Z-Image Turbo se instaló en unos 55 s y necesitó 145 s por imagen (la primera 155 s),
 8,3 GB como máximo. Por paso son tan rápidos como los modelos completos con MLX; lo que ahorran es el primer inicio:

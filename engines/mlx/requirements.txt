@@ -7,3 +7,5 @@ psutil==7.2.2
 pillow==13.0.0  # mflux 0.24 needs Pillow 13 (12.3 was kept while 13.0.0 broke an import in mflux 0.23 on Python 3.11)
 mlx-arsenal==0.19.0  # LTX-2.3 (engines/mlx/ltx23.py): ltx-2-mlx's packages (a runtime extension, src/main/runtimes.ts) need it
 av==18.1.0  # LTX-2.3: the video with its sound written as mp4 (no ffmpeg program on Macs)
+transformers==5.27.1  # 5.25+: GHSA-p9cj-vqc4-6qf6 (transformers serve, unused here); needs huggingface-hub 2
+huggingface_hub==2.8.0  # override: mflux 0.24/0.25 declare <2.0; every hub API they, flux3-mlx, mlx-lm and ltx-2-mlx call exists in 2.8 (checked 2026-12-26) and the families ran (MEASUREMENTS); installed from the lock (uv pip sync), which does not resolve, so the declaration is not in the way

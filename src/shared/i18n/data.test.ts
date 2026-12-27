@@ -4,17 +4,23 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import curated from '../data/curated_models.json'
 import licences from '../data/licenses.json'
-import { DATA, type DataTexts } from './data'
+import { BASE_GROUPS, LORA_BASES } from '../lora_bases'
+import { DATA, labelText, type DataTexts } from './data'
 
 type Raw = Record<string, unknown>
 const json = (path: string): Raw => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as Raw
 const helpers = (json('../../../engines/diffusers/helpers.json').helpers as Raw[])
 const tools = (json('../../../engines/diffusers/photo_tools.json').tools as Raw[])
+const registry = readFileSync(new URL('../../../engines/diffusers/registry.py', import.meta.url), 'utf8')
+/** model labels and titles with English words in them (the rest are names): the video models' notes */
+const worded = (s: string): boolean => /\(video/.test(s)
 
 /** what every language has to translate, as the data files have it in English */
 function english(): DataTexts {
-  const out: DataTexts = { curated: {}, helpers: {}, groups: {}, tools: {}, licences: {} }
+  const out: DataTexts = { curated: {}, helpers: {}, groups: {}, tools: {}, licences: {}, labels: {} }
   for (const c of curated) out.curated[c.id] = c.description
+  const labels = [...registry.matchAll(/["']?label["']?\s*[:=]\s*["']([^"']+)["']/g)].map((m) => m[1])
+  for (const l of [...labels, ...curated.map((c) => c.title), ...licences.models.map((m) => m.title), ...LORA_BASES.map((b) => b.label), ...BASE_GROUPS.map((g) => g.label)]) if (worded(l)) out.labels[l] = l
   for (const h of helpers) {
     out.helpers[String(h.id)] = { name: String(h.name), description: String(h.description) }
     out.groups[String(h.group)] = String(h.group)
@@ -54,4 +60,12 @@ describe('texts of the data files', () => {
       expect(want.filter(([p, v]) => v !== '' && !(got.get(JSON.stringify(p)) ?? '').trim()).map(([p]) => p.join(' / '))).toEqual([])
     })
   }
+})
+
+describe('model labels', () => {
+  it('translates the words of a label and leaves names as they are', () => {
+    expect(labelText('de', 'LTX-2.5 (video with sound)')).toBe('LTX-2.5 (Video mit Ton)')
+    expect(labelText('de', 'FLUX.1 [schnell]')).toBe('FLUX.1 [schnell]')
+    expect(labelText('en', 'LTX-2.5 (video with sound)')).toBe('LTX-2.5 (video with sound)')
+  })
 })

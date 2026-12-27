@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.17 – 2026-12-27
+
+- **Security: transformers 5.27.1 in the MLX runtime too** (was 5.18.0; GHSA-p9cj-vqc4-6qf6, only `transformers serve`,
+  which VulKara does not use). It needs huggingface-hub 2, which mflux does not declare yet (it asks for below 2.0); every
+  function of huggingface-hub that mflux, flux3-mlx, mlx-lm and ltx-2-mlx call exists in 2.8, and every MLX family ran
+  with it. An installed MLX runtime is brought to the new set by itself at the next start.
+- **No Intel build any more**: 0.11.16 was the last version for Intel Macs. Its `VulKara-0.11.16-x64.dmg` stays on the
+  releases page but gets no more updates, and the Homebrew cask installs on Macs with Apple chips only. The Intel build
+  could only run SD 1.x, SD 2.x and SDXL, mostly on the processor, with PyTorch 2.2.2, the last for Intel Macs, whose
+  known vulnerabilities can not be fixed.
+- **The video models' names in your language**: "LTX-2.5 (video with sound)", "Wan 2.2 5B (video)" and the
+  other video models' notes stayed English in every language (Generate, Models, Licences, Training, Benchmark,
+  the LoRA finder). Names without words, such as "FLUX.1 [schnell]", stay as they are.
+- **LTX videos: the time left fits long clips**: the queue counted all 8 + 3 steps as equally long, but a step of the
+  second stage and the decode grow with the length. At the end of the first stage of a 20 s clip it showed about
+  5 minutes left where 38 were; now the steps are weighed by the clip's length, and the decode no longer leaves the last
+  time standing. On a Mac mini M4, LTX-2.5 (5 s, 704 × 704) showed the time left within 10 % from the middle of the first
+  stage on; LTX-2.3 shows somewhat too much rather than too little.
+
 ## 0.11.16 – 2026-12-24
 
 - **Security: transformers 5.27.1 in the Diffusers and ComfyUI runtimes** (was 5.18.0; GHSA-p9cj-vqc4-6qf6, "high":

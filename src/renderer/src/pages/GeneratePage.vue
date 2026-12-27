@@ -31,6 +31,7 @@ import type { HelperModel, QueuedJob } from '@shared/api'
 import type { Job } from '@shared/types'
 import { seedOf } from '@/util/seed'
 import { samplerLabel } from '../util/labels'
+import { modelLabel } from '../util/data_texts'
 import { dec, num, t, type PlainKey } from '../i18n'
 import { isRemote } from '../remote_vk'
 
@@ -497,9 +498,9 @@ const labelPreview = computed(() => {
             <span>{{ t('generate.panel.model') }}</span>
             <select :value="form.modelId" @change="chooseModel(($event.target as HTMLSelectElement).value)">
               <option v-if="!model" value="" disabled>{{ t('generate.panel.chooseModel') }}</option>
-              <option v-for="m in models" :key="m.id" :value="m.id">{{ m.title }}</option>
+              <option v-for="m in models" :key="m.id" :value="m.id">{{ modelLabel(m.title) }}</option>
             </select>
-            <small v-if="model" class="dim">{{ model.meta.label }}</small>
+            <small v-if="model" class="dim">{{ modelLabel(model.meta.label) }}</small>
             <small v-if="flux1Outline(mode, model?.meta)" class="dim">{{ t('generate.panel.flux1MaskHint') }}</small>
           </label>
 

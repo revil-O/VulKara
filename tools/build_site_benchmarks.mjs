@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7ds). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7du). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -1091,6 +1091,28 @@ const MORE = [
       ['NetaYume Lumina v4 (ComfyUI)', 'bit-identical', 13.82, ['13.82', '13.83', '9.1 GB']],
       ['Ming-Image 0.2 (ComfyUI)', 'bit-identical', 21.29, ['21.29', '21.30', '10.2 GB']],
       ['MOSS-Image (ComfyUI)', 'bit-identical', 18.41, ['18.41', '18.40', '8.9 GB']]] }] },
+  { id: 'text-encoder-8bit', tip: '7dt', title: 'Text encoders in 8 bit: Quanto against torchao',
+    sub: 'Three text encoders on a Mac mini M4 with 16 GB, in bf16, with optimum-quanto (as VulKara loads them) and with torchao\'s int8 weight-only quantization, one process per run. torchao quantized on the GPU holds both copies and breaks T5; quantized on the processor first it matches Quanto for T5 and Qwen3 (12-23 % slower) but is clearly further off for Qwen2.5-VL. The bars are the seconds per encode.',
+    tables: [{ bar: true, heads: ['Encoder and way (cosine to bf16)', 's/encode', 's/encode', 'load', 'GPU peak'], rows: [
+      ['T5-XXL, bf16', '1', 0.75, ['0.75', '15.8 s', '9.76 GB']],
+      ['T5-XXL, Quanto int8', '0.99674', 1.32, ['1.32', '49.5 s', '6.54 GB']],
+      ['T5-XXL, torchao on the GPU', '0.13957, broken', 1.65, ['1.65', '24.8 s', '15.06 GB']],
+      ['T5-XXL, torchao on the CPU', '0.99701', 1.63, ['1.63', '34.9 s', '5.42 GB']],
+      ['Qwen3 4B, bf16', '1', 0.33, ['0.33', '13.7 s', '8.41 GB']],
+      ['Qwen3 4B, Quanto int8', '0.99690', 0.9, ['0.90', '21.2 s', '5.22 GB']],
+      ['Qwen3 4B, torchao on the GPU', '0.99671', 1.02, ['1.02', '17.9 s', '12.71 GB']],
+      ['Qwen3 4B, torchao on the CPU', '0.99671', 1.01, ['1.01', '27.9 s', '5.23 GB']],
+      ['Qwen2.5-VL 7B, Quanto int8', '0.99607 (to bf16 on the CPU)', 1.62, ['1.62', '67.3 s', '11.50 GB']],
+      ['Qwen2.5-VL 7B, torchao on the CPU', '0.97416, further off', 1.93, ['1.93', '73.3 s', '12.19 GB']]] }] },
+  { id: 'ltx-time-left', tip: '7du', title: 'LTX videos: the time left in the app',
+    sub: 'What the queue showed as time left for an LTX-2.5 video (5 s, 704 × 704) on a Mac mini M4 with 16 GB, against the time that was really left. Since 0.11.17 the engine weighs the second stage and the decode by the clip\'s length; counted as equal steps, as up to 0.11.16, it would have shown about 88 s at the end of the first stage where 366 s were left. The bars are the seconds shown.',
+    tables: [{ bar: true, heads: ['Moment (off)', 'shown', 'shown', 'real'], rows: [
+      ['first estimate', '+55 %', 816, ['816 s', '526 s']],
+      ['middle of stage 1', '+9 %', 479, ['479 s', '441 s']],
+      ['end of stage 1', '-5 %', 346, ['346 s', '366 s']],
+      ['after stage-2 step 1', '-4 %', 255, ['255 s', '266 s']],
+      ['after stage-2 step 2', '-1 %', 159, ['159 s', '161 s']],
+      ['decode starts', '+2 %', 62, ['62 s', '61 s']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {

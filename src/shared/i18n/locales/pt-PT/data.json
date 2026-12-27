@@ -303,5 +303,15 @@
   "The Gemma Prohibited Use Policy applies; Google may restrict usage. Passing the model on needs the agreement and a Notice file; Google claims no rights in outputs.": "Aplica-se a Gemma Prohibited Use Policy; a Google pode restringir a utilização. Quem redistribuir o modelo tem de incluir o acordo e um ficheiro Notice; a Google não reivindica direitos sobre os resultados.",
   "Apache-2.0, no limits on the outputs. VulKara downloads the weights from the project on first use and reads them as numbers only (no executable code).": "Apache-2.0, sem restrições para os resultados. O VulKara transfere os pesos do projeto na primeira utilização e lê-os apenas como números (sem código executável).",
   "For non-commercial use only. VulKara downloads the weights from Hugging Face on first use.": "Só para utilização não comercial. O VulKara transfere os pesos do Hugging Face na primeira utilização."
+ },
+ "labels": {
+  "LTX-2.3 (video with sound)": "LTX-2.3 (vídeo com som)",
+  "LTX-2.5 (video with sound)": "LTX-2.5 (vídeo com som)",
+  "Wan 2.2 5B (video)": "Wan 2.2 5B (vídeo)",
+  "Wan 2.2 14B (video, 4 steps)": "Wan 2.2 14B (vídeo, 4 passos)",
+  "LTX-2.3 (video with sound, MLX, 4 bit)": "LTX-2.3 (vídeo com som, MLX, 4 bits)",
+  "LTX-2.5 (video with sound, MLX, 4 bit)": "LTX-2.5 (vídeo com som, MLX, 4 bits)",
+  "Wan 2.2 14B (video)": "Wan 2.2 14B (vídeo)",
+  "Wan (video)": "Wan (vídeo)"
  }
 }

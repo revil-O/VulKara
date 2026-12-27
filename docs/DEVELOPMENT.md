@@ -645,7 +645,7 @@ folder is a new language, without a change to the code. How to add one: [Transla
 | `src/shared/i18n/en/<area>.ts` | English, the source: one file per part of the app (`settings`, `generate`, `models`, `main`, ...), nested objects, `as const` |
 | `src/shared/i18n/locales/<code>/language.json` | The language's own name (the menu), its English name and its locale (numbers, plurals, dates) |
 | `src/shared/i18n/locales/<code>/messages.json` | English's keys with the language's texts |
-| `src/shared/i18n/locales/<code>/data.json` | Texts of the data files by id: recommended models, helper models, photo tools, the licence list's groups and notes (`data.ts`) |
+| `src/shared/i18n/locales/<code>/data.json` | Texts of the data files by id: recommended models, helper models, photo tools, the licence list's groups and notes, and model labels and titles with words in them ("LTX-2.5 (video with sound)", by the English text) (`data.ts`) |
 | `src/shared/i18n/locales/<code>/tips.json` | The tips, the same groups and tips as `src/shared/data/tips.json`; prompts stay English |
 | `src/shared/i18n/index.ts` | The languages found, `translate()`, the types `Key`, `PlainKey`, `Messages`, `pickLang()` |
 | `src/shared/i18n/engine.ts` | The engines' English status lines ("Loading model", "Decoding") matched to keys (`en/engine.ts`) |
@@ -814,7 +814,7 @@ A dependency changes only like this, before the release build:
 3. Lock it: `python3 tools/lock_runtimes.py <runtime>` freezes the accepted runtime into `constraints.txt` and the
    pins. Review the diff (what moved, which majors), note the change in `CHANGELOG.md`, commit.
 
-The Intel-Mac build (`VK_ARCH=x64`, `src/shared/edition.ts`) installs `requirements-x64.txt` and
+The Intel-Mac build (`VK_ARCH=x64`, `src/shared/edition.ts`; ended with 0.11.16, its code is to be removed) installs `requirements-x64.txt` and
 `constraints-x64.txt` of the Diffusers engine instead (PyTorch has no Intel-Mac wheels after 2.2.2; the reasons per
 package are in the file's comments). They are accepted and locked the same way, on an Intel Mac:
 `tools/lock_runtimes.py` writes the `-x64` files there (`VK_RUNTIMES` points it at another runtimes folder), and
@@ -857,10 +857,9 @@ exist for a runtime (candidates for the next accepted update):
   `marketing/make_social_preview.py` in the working repository).
 - **A published release** (`.github/workflows/release.yml`): `tools/announce_release.mjs` posts the version, the first
   entry of the notes and the link on Mastodon and Bluesky; the Homebrew cask of `revil-O/homebrew-tap` is written whole
-  from `tools/homebrew/vulkara.rb` with the new version and the checksums of both DMGs (`arch arm: "arm64", intel:
-  "x64"`), so a release must carry `VulKara-<version>-arm64.dmg` and `VulKara-<version>-x64.dmg` (built with `node
-  tools/release.mjs` and `VK_ARCH=x64 node tools/release.mjs`; the in-app update also looks for its own processor's
-  DMG). Change the cask in that template, not in the tap. Each part runs only when its secrets are set; `node tools/announce_release.mjs --dry-run` with
+  from `tools/homebrew/vulkara.rb` with the new version and the DMG's checksum (Apple chips only, `depends_on arch:
+  :arm64`), so a release must carry `VulKara-<version>-arm64.dmg` (built with `node tools/release.mjs`; the in-app
+  update looks for its own processor's DMG). The Intel build (`VK_ARCH=x64`) ended with 0.11.16: no x64 DMG any more. Change the cask in that template, not in the tap. Each part runs only when its secrets are set; `node tools/announce_release.mjs --dry-run` with
   `TAG`, `RELEASE_URL` and `BODY` shows the text. Started by hand (Actions → Release → Run workflow, a tag such as
   `v0.5.1`) it only sets the cask; when the cask already has that version it checks that `TAP_TOKEN` may push to the
   tap. Both workflows run only on GitHub, not on the Gitea mirror.

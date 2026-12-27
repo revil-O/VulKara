@@ -28,6 +28,8 @@ export interface DataTexts {
   tools: Record<string, ToolTexts>
   /** English group or note of licenses.json -> translation */
   licences: Record<string, string>
+  /** English model label or title with words in it ("LTX-2.5 (video with sound)") -> translation */
+  labels: Record<string, string>
 }
 
 const FILES = import.meta.glob<DataTexts>('./locales/*/data.json', { eager: true, import: 'default' })
@@ -58,6 +60,11 @@ export function groupText(lang: Lang, english: string): string {
 
 export function licenceText(lang: Lang, english: string): string {
   return own(own(DATA, lang)?.licences, english) ?? english
+}
+
+/** A model's label or title in lang; names without words ("FLUX.1 [schnell]") and the user's own names as they are. */
+export function labelText(lang: Lang, english: string): string {
+  return own(own(DATA, lang)?.labels, english) ?? english
 }
 
 export { DATA }

@@ -4202,3 +4202,87 @@ one-time rebuild and the SSD stream. RealVisXL differed because DPM++ SDE was no
 so even two runs on the same version gave different pictures. Since 0.11.16 the scheduler gets the picture's seed; two
 runs on 0.11.16 then gave bit-identical pictures (250-255 s, 7.53 s/step). Found in the same test: diffusers 0.43
 offers its First Block Cache for FLUX.2, which fails there ("Tensor - list"); step caching leaves FLUX.2 alone.
+
+## 7dt. Text encoders in 8 bit: Quanto against torchao (2026-12-26, Mac mini M4 16 GB)
+
+Question (0.11.17, `plans/QUANTO_BEFUND_01117.md`): optimum-quanto, which VulKara uses for the text encoders in 8 and 4
+bit, has had no release since 0.2.7 (2025-03-06). Is torchao's int8 weight-only quantization a replacement on MPS?
+
+Setup: under the shared test queue lock, no VulKara app and no other job running, 82 % memory free before. The Diffusers
+runtime (torch 2.14.1, transformers 5.27.1, optimum-quanto 0.2.7); torchao 0.18.0 in a probe folder beside it, not in
+the runtime. One process per run. bf16 weights, loaded with transformers; Quanto as VulKara does it
+(`transformers.QuantoConfig(weights="int8")`, then moved to MPS); torchao `quantize_(model, Int8WeightOnlyConfig())`
+either on MPS or on the CPU before moving. One prompt (the fox in the snow), T5 padded to 256 tokens, Qwen3 to 128; three
+encodes, the first one warm-up. Peak = Metal driver memory sampled every 0.2 s; RAM = the process's largest resident set.
+Similarity = cosine of the output against bf16 (T5: last hidden state; Qwen3: second to last, as Z-Image uses it).
+
+| Encoder | Way | Load | Encode (2nd/3rd) | GPU peak | RAM peak | Cosine to bf16 |
+|---|---|---:|---:|---:|---:|---:|
+| T5-XXL (FLUX.1) | bf16 | 15.8 s | 0.75 s | 9.76 GB | 0.44 GB | 1 |
+| T5-XXL | Quanto int8 | 49.5 s | 1.32 s | 6.54 GB | 11.85 GB | 0.99674 |
+| T5-XXL | torchao int8 on MPS | 24.8 s | 1.65-2.1 s | 15.06 GB | 0.53 GB | **0.13957 (broken)** |
+| T5-XXL | torchao int8 on the CPU, then MPS | 34.9 s | 1.63 s | 5.42 GB | 12.86 GB | 0.99701 |
+| Qwen3 4B (Z-Image) | bf16 | 13.7 s | 0.33 s | 8.41 GB | 0.54 GB | 1 |
+| Qwen3 4B | Quanto int8 | 21.2 s | 0.90 s | 5.22 GB | 11.76 GB | 0.99690 |
+| Qwen3 4B | torchao int8 on MPS | 17.9 s | 1.02 s | 12.71 GB | 0.66 GB | 0.99671 |
+| Qwen3 4B | torchao int8 on the CPU, then MPS | 27.9 s | 1.01 s | 5.23 GB | 12.85 GB | 0.99671 |
+
+Swap: 1.06 GB used before the first run, 2.8-3.1 GB during the series (the CPU quantization holds the bf16 weights in
+RAM, Quanto too).
+
+Result: torchao quantized **on MPS** is no replacement: the peak is higher than bf16 (both copies held), and T5's output
+is wrong. Quantized **on the CPU** and then moved it matches Quanto: the same similarity (T5 slightly closer), the same
+GPU peak (T5 1.1 GB lower), loading 30 % faster for T5 and 30 % slower for Qwen3, encoding 23 % (T5) and 12 % (Qwen3)
+slower. Both 8-bit ways encode 1.8-3.1 times slower than bf16. Open before a switch: torchao's tensors in VulKara's
+quantized cache (`quant_cache.py` keeps Quanto's map and requantizes), 4 bit (int4 weight-only on MPS), the other text
+encoders (Gemma) and a picture per family.
+
+Qwen2.5-VL 7B (the text encoder of Qwen-Image, `Qwen/Qwen-Image` `text_encoder`, Apache-2.0, 16.6 GB in bf16; downloaded
+for this into a probe folder, same day): bf16 does not fit on MPS on 16 GB, so the reference ran in bf16 on the processor
+(50 s for the prompt); the output is the last hidden state. The full model class loads its vision part too.
+
+| Way | Load | Encode (2nd/3rd) | GPU peak | RAM peak | Cosine to bf16 |
+|---|---:|---:|---:|---:|---:|
+| bf16 on the CPU (reference) | - | 50.1 s | - | 11.63 GB | 1 |
+| Quanto int8 | 67.3 s | 1.62 s | 11.50 GB | 7.95 GB | 0.99607 |
+| torchao int8 on the CPU, then MPS | 73.3 s | 1.93-3.01 s | 12.19 GB | 11.29 GB | **0.97416** |
+
+For Qwen2.5-VL torchao is clearly further from bf16 than Quanto (relative error 0.23 against 0.09) and needs 0.7 GB
+more on the GPU: there it is no replacement as it stands.
+
+## 7du. LTX videos: the time left in the app, before and after 0.11.17 (2026-12-26, Mac mini M4 16 GB)
+
+Question (0.11.17): does the time left the queue shows for an LTX video now fit? The queue computes it from the
+engine's progress (`queue.ts`: the average time per percent since the first report, times what is left). Up to 0.11.16
+the engine counted all 8 + 3 steps as equally long; the second stage and the decode grow with the length (7dr).
+
+Setup: test build of 0.11.17 from a mounted DMG, own profile, under the shared test queue lock, no other job; the queue
+read every 5 s through the app. Prompt "a red fox walks through fresh snow in a pine forest, morning light, quiet wind",
+seed 7. A timeline of the engine's reports (`ltx23.run` called directly, every report and every new denoising loop
+stamped) showed why counting reports goes wrong: LTX-2.5's ancestral loop breaks off at its last step (8 + 3 reports, one
+before each step), LTX-2.3's deterministic loop runs out (one more report at the end of each loop). In 0.11.17 each report
+says how many steps of its own loop are done, a stage-2 step counts 2 + frames/100 stage-1 steps, the decode 2, and the
+decode reports its share instead of leaving the last time left standing.
+
+LTX-2.5, 704×704, 5 s (121 frames), whole job 631 s, peak 9.22 GB:
+
+| Moment | Shown | Real | Off |
+|---|---:|---:|---:|
+| first estimate (step 2 of stage 1) | 816 s | 526 s | +55 % |
+| middle of stage 1 | 479 s | 441 s | +9 % |
+| end of stage 1 | 346 s | 366 s | -5 % |
+| after stage-2 step 1 | 255 s | 266 s | -4 % |
+| after stage-2 step 2 | 159 s | 161 s | -1 % |
+| decode starts | 62 s | 61 s | +2 % |
+
+The same clip counted as equal steps (the way up to 0.11.16, from the same run's times) would have shown about 88 s left
+at the end of stage 1 where 366 s were left (-76 %). The first estimate is high because the first step includes the
+warm-up.
+
+LTX-2.3, 768×512, 2 s (49 frames), whole job 305 s, peak 8.87 GB: shown +27 % to +57 % through stage 1 (180 s shown at
+its end, 115 s real), +52 % and +67 % after the stage-2 steps, 32 s instead of 15 s when the decode starts. Here the
+second stage and the decode cost less against stage 1 than the LTX-2.5 weights assume (a stage-2 step 1.8 stage-1 steps,
+the decode 0.8); the time left is too long rather than too short (up to 0.11.16 about 55 s at the end of stage 1 where
+120 s were left). Weights of its own for LTX-2.3 need a length series like 7dr.
+
+Both videos: H.264 with AAC sound, the right number of frames, the fox walks in the snow.

@@ -43,6 +43,38 @@ def frames_request(job, fps, arch):
     return frames_for(float(job.get("video_seconds") or 2), fps)
 
 
+def step_weights(frames):
+    """A stage-2 step and the decode in stage-1 steps. A stage-2 step grows with the length (MEASUREMENTS 7dr, 704x704:
+    2.4 stage-1 steps at 2 s, 6.7 at 20 s); the decode stays about 2 at every length."""
+    return 2 + frames / 100, 2.0
+
+
+class ProgressTracker:
+    """The job's progress from the denoising loops' reports (_Steps): the first loop is stage 1 (8 steps), the second
+    stage 2 (3 steps, each worth step_weights' stage-2 value), then the decode. Each report says how many steps of its
+    own loop are done; counting reports instead goes wrong: LTX-2.5's loop breaks off at its last step (no report after
+    it), LTX-2.3's runs out (one more)."""
+
+    def __init__(self, frames, progress):
+        self.stage2, decode = step_weights(frames)
+        self.total = 8 + 3 * self.stage2 + decode
+        self.progress = progress
+        self.loops = []
+
+    def _report(self, steps):
+        self.progress(min(99.0, 100.0 * steps / self.total))
+
+    def step(self, loop, done):
+        if loop not in self.loops:
+            self.loops.append(loop)
+        self._report(done if len(self.loops) == 1 else 8 + done * self.stage2)
+
+    def decoding(self):
+        """All denoising done: the time left is the decode's share (it reported nothing before, the queue kept the time
+        left from the last step)."""
+        self._report(8 + 3 * self.stage2)
+
+
 def snap(width, height):
     """The size nearest to the asked one on LTX's 64 px grid (at least 256 px a side)."""
     return tuple(max(256, int(round(v / GRID)) * GRID) for v in (width, height))
@@ -100,19 +132,22 @@ def lazy_adaln():
 class _Steps:
     """Stands in for tqdm in ltx-2-mlx's denoising loop: reports every step and stops between them."""
 
-    def __init__(self, iterable, *args, **kwargs):
+    def __init__(self, iterable, *args, on_step=None, **kwargs):
         self.iterable = iterable
+        self.report = on_step or _Steps.on_step
 
     def __iter__(self):
+        done = 0
         for item in self.iterable:
-            _Steps.on_step()
+            self.report(self, done)  # before each step: the steps of this loop done so far
             yield item
-        _Steps.on_step()
+            done += 1
+        self.report(self, done)  # a loop that runs out (LTX-2.5's breaks off at its last step and never gets here)
 
     def __getattr__(self, name):  # set_postfix, update, close …
         return lambda *a, **k: None
 
-    on_step = staticmethod(lambda: None)
+    on_step = staticmethod(lambda loop, done: None)
 
 
 def staged_encode(encoder, prompt):
@@ -238,13 +273,15 @@ def run(job, model_dir, gemma_dir, images_dir, stop=None, state=None, progress=N
     auto = not isinstance(num_frames, int)
     width, height = snap(int(job.get("width") or 768), int(job.get("height") or 512))
     with_sound = job.get("audio", True) is not False
-    total, done = 8 + 3, [0]
+    # the time left comes from the progress (queue.ts): weighted, or a 20 s clip showed 5 min left where 38 were
+    # shortcut: "Automatic" counts as 5 s (the chosen lengths in 7dr: 3.7-5.7 s), a longer choice shows too little time
+    # left at first; upgrade by reading the chosen length once the duration head has decided
+    tracker = ProgressTracker(num_frames if not auto else frames_for(5.0, fps), progress)
 
-    def on_step():
+    def on_step(loop, done):
         if stop and stop():
             raise Stopped()
-        done[0] += 1
-        progress(min(99.0, 100.0 * (done[0] - 1) / total))
+        tracker.step(loop, done)
 
     start = None
     t0 = time.time()
@@ -274,7 +311,7 @@ def run(job, model_dir, gemma_dir, images_dir, stop=None, state=None, progress=N
             if stop and stop():
                 return None
             state("Decoding the video" + (" and the sound" if with_sound else ""))
-            progress(-1)
+            tracker.decoding()
             waveform = pipe.audio_decoder_block(audio) if with_sound else None
             if waveform is not None:
                 waveform = waveform.astype(mx.float32)  # numpy reads no bfloat16
