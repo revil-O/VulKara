@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7du). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7dv). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -1113,6 +1113,23 @@ const MORE = [
       ['after stage-2 step 1', '-4 %', 255, ['255 s', '266 s']],
       ['after stage-2 step 2', '-1 %', 159, ['159 s', '161 s']],
       ['decode starts', '+2 %', 62, ['62 s', '61 s']]] }] },
+  { id: 'ltx23-time-left', tip: '7dv', title: 'LTX-2.3 videos: a length series for the time left',
+    sub: 'LTX-2.3 on a Mac mini M4 with 16 GB at two sizes and three lengths: how long one step of each stage and the decode take. The second stage and the decode grow with the length and the picture; since 0.11.18 they count by frames × megapixels. Then one 720p 4 s clip in the app (a size the series did not measure): the time left shown when each report came, against the time really left. The bars are seconds.',
+    tables: [{ bar: true, heads: ['Size, length (frames)', 'whole job', 'whole job', 'stage-1 step', 'stage-2 step', 'decode'], rows: [
+      ['704 × 704, 2 s', '49 frames', 341, ['341 s', '19.3 s', '42.3 s', '22.6 s']],
+      ['704 × 704, 5 s', '121 frames', 630, ['630 s', '25.0 s', '100.7 s', '51.6 s']],
+      ['704 × 704, 10 s', '241 frames', 1289, ['1289 s', '47.8 s', '247.4 s', '103.6 s']],
+      ['768 × 512, 2 s', '49 frames', 299, ['299 s', '18.5 s', '33.0 s', '15.1 s']],
+      ['768 × 512, 5 s', '121 frames', 486, ['486 s', '22.5 s', '77.6 s', '34.7 s']],
+      ['768 × 512, 10 s', '241 frames', 915, ['915 s', '37.2 s', '170.1 s', '68.6 s']]] },
+    { bar: true, heads: ['Moment, 720p 4 s (off)', 'shown', 'shown', 'real'], rows: [
+      ['step 4 of stage 1', '+27 %, warm-up', 885, ['885 s', '696 s']],
+      ['step 5', '+20 %', 793, ['793 s', '661 s']],
+      ['step 6', '+16 %', 724, ['724 s', '626 s']],
+      ['end of stage 1', '+13 %', 625, ['625 s', '551 s']],
+      ['after stage-2 step 1', '+8 %', 424, ['424 s', '391 s']],
+      ['after stage-2 step 2', '+9 %', 247, ['247 s', '226 s']],
+      ['decode starts', '+18 %', 77, ['77 s', '65 s']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {
