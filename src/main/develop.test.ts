@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../shared/develop'
-import { DevelopHelper, exportPhotos, grantPhotos, limit, onlyDropped, photoPath, photosIn, rememberDropped, timeoutsFor } from './develop'
+import { DevelopHelper, exportPhotos, grantPhotos, onlyDropped, photoPath, photosIn, rememberDropped } from './develop'
 
 const FAKE = join(__dirname, 'develop.fake-helper.mjs')
 let root: string
@@ -226,23 +226,5 @@ describe('onlyDropped', () => {
     expect(set.size).toBe(2000)
     expect(set.has('/p0')).toBe(false)
     expect(set.has('/p2000')).toBe(true)
-  })
-})
-
-describe('limit', () => {
-  it('doubles, rounds up to 10 s and stays above the floor', () => {
-    expect(limit(16_000, 30_000)).toBe(40_000)
-    expect(limit(15_000, 30_000)).toBe(30_000)
-    expect(limit(7_430, 30_000)).toBe(30_000)
-  })
-})
-
-describe('timeoutsFor', () => {
-  it('Apple Silicon keeps 30 s for requests and 120 s for exports', () => {
-    expect(timeoutsFor('arm64')).toEqual({ request: 30_000, render: 120_000 })
-  })
-  it('Intel: measured maximum x2 rounded up to 10 s, never below Apple Silicon', () => {
-    // measured on the i5-7360U (docs/MEASUREMENTS.md 7dg): 7.43 s request, 7.05 s render (TIFF 16 bit)
-    expect(timeoutsFor('x64')).toEqual({ request: 30_000, render: 120_000 })
   })
 })

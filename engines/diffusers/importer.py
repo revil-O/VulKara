@@ -21,7 +21,6 @@ import shutil
 import sys
 import threading
 import time
-from inspect import signature
 from pathlib import Path
 
 os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")  # progress is reported by _ProgressWatcher
@@ -942,8 +941,8 @@ class _ProgressWatcher:
 
 
 def _is_timeout(e):
-    """The hub's last read timeout after its own retries: httpx.TimeoutException (hub 1.x), requests' Timeout (0.36 on
-    Intel), TimeoutError (urllib in pinned.py). By name: no import of either library. requests turns a read timeout in
+    """The hub's last read timeout after its own retries: httpx.TimeoutException (hub 1.x and 2.x), requests'
+    Timeout, TimeoutError (urllib in pinned.py). By name: no import of either library. requests turns a read timeout in
     the body into a ConnectionError raised while handling urllib3's ReadTimeoutError: the chain is walked (bounded)."""
     names = ("TimeoutException", "Timeout", "TimeoutError", "ReadTimeoutError")
     for _ in range(5):
@@ -957,10 +956,10 @@ def _is_timeout(e):
 
 def _watched(fn, folder, total, stage, **kw):
     """fn() (a download) under a _ProgressWatcher. A stall (no byte for STALL_S, or the hub giving up on a silent
-    socket) is tried once more (files already complete stay; huggingface_hub 1.x starts the stalled file over, 0.36 on
-    Intel resumes it); a second one raises DownloadStalled."""
+    socket) is tried once more (files already complete stay; huggingface_hub starts the stalled file over); a second
+    one raises DownloadStalled."""
     from huggingface_hub import constants
-    # the hub writes in 10 MiB chunks (read when it downloads, 1.x and 0.36): the watcher sees no byte in between,
+    # the hub writes in 10 MiB chunks (read when it downloads): the watcher sees no byte in between,
     # so below 58 kB/s a running download would look stalled; 1 MiB moves that to ~6 kB/s
     constants.DOWNLOAD_CHUNK_SIZE = min(constants.DOWNLOAD_CHUNK_SIZE, 1024 * 1024)
     for attempt in (1, 2):
@@ -1684,10 +1683,7 @@ def _comfy_base_files(info, target, token, report=None):
         else:
             stage = "Downloading %s" % os.path.basename(repo_file)
             (report or progress)(stage, -1)
-            # shortcut: huggingface_hub 0.36 (Intel) takes no tqdm_class, so there a stop ends only after the file;
-            # drop the check with the Intel build's move to hub 1.x
-            takes_bar = "tqdm_class" in signature(hf_hub_download).parameters
-            bar = _report_bar(report, stage) if report and takes_bar else None
+            bar = _report_bar(report, stage) if report else None
             try:
                 # the bar reports; the watcher only watches (a stop raised in its thread would end only that thread)
                 local = _watched(lambda: hf_hub_download(repo, repo_file, local_dir=str(target / "base"), token=token,

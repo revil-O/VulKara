@@ -45,11 +45,13 @@ export function makeApi(call: Call, on: On, extra: BridgeExtra): VulkaraApi {
       check: (force) => call('radar:check', force === true),
       setResult: (id, result) => call('radar:setResult', id, result),
       about: (id) => call('radar:about', id),
+      size: (id) => call('radar:size', id),
       onChanged: (fn) => on('radar:changed', fn),
       info: (model) => call('radar:info', model),
       infoPayload: () => call('radar:infoPayload'),
       act: (action) => call('radar:act', action),
       onAction: (fn) => on('radar:action', fn),
+      report: (input, open) => call('radar:report', input, open),
     },
     modelUpdates: {
       status: () => call('modelUpdates:status'),

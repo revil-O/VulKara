@@ -26,8 +26,8 @@ class RestoreFormerPP(RestoreFormer):
 def load(path, sha256):
     """The network with the release's weights. The file (a pickle) must still have the release's SHA-256 (it may have
     been swapped in the helpers folder since its download) and is read with spandrel's unpickler, which takes only
-    tensors and ordered dicts, as CodeFormer's file is: also safe on the Intel build's PyTorch 2.2, where weights_only
-    can be tricked by a crafted file (CVE-2025-32434)."""
+    tensors and ordered dicts, as CodeFormer's file is: also safe on a PyTorch before 2.6, where weights_only can be
+    tricked by a crafted file (CVE-2025-32434)."""
     import hashlib
     import torch
     from spandrel.__helpers.unpickler import RestrictedUnpickle

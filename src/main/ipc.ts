@@ -27,7 +27,7 @@ import { Benchmarks } from './benchmark'
 import { currentSession, log, logFolder, logLines, logOutput, onLog } from './log'
 import { hiddenSummary, redact } from './log_redact'
 import { listSessions, machineContext, readSession, sessionStart, stamp } from './log_sessions'
-import { issueUrl } from '@shared/report'
+import { issueUrl, radarReportText, radarReportUrl } from '@shared/report'
 import { EDITION } from '@shared/edition'
 import { maxVideoSecondsFor, videoLimitProblem } from '@shared/video_limits'
 import { cachedLicence, fetchLicence, setOrigin } from './licence_info'
@@ -44,12 +44,12 @@ import { JobQueue } from './queue'
 import { runTool } from './tool_process'
 import { dirSize, engineCommand, installRuntime, listRuntimes, removeRuntime, staleRuntimes, updateTargets, type RuntimeId } from './runtimes'
 import { AUTO_INTERVAL, UpdateChecker } from './runtime_updates'
-import { ABOUT_MAX_BYTES, ModelRadar, readCapped, type RadarRun } from './model_radar'
+import { ABOUT_MAX_BYTES, ModelRadar, type AboutFetch, readCapped, type RadarRun } from './model_radar'
 import { ModelUpdates, tokenOnRetry } from './model_updates'
 import curatedModels from '@shared/data/curated_models.json'
 import { APP_CHECK_INTERVAL, AppUpdater, appCheckDue } from './app_update'
 import { checkToken, getToken, hasToken, setToken, type TokenService } from './secrets'
-import { closeViewers, isRadarInfo, isViewer, openRadarInfo, openViewer, radarAction, radarInfoPayload, sendToRadarInfo, viewerPayload } from './viewer'
+import { closeViewers, isRadarInfo, isViewer, openRadarInfo, openViewer, radarAction, radarInfoPayload, radarReport, radarReportComplete, radarShows, reportedEntry, sendToRadarInfo, viewerPayload } from './viewer'
 import { isMonitor, monitorContents } from './monitor_window'
 import { confirmSplash, isSplash, splashState } from './splash'
 import { engineLine, mainLanguage, t } from './i18n'
@@ -518,7 +518,7 @@ function scheduleUpdateChecks(): void {
 // every window asks for the app's language (i18n:lang) before it shows its page
 const VIEWER_CHANNELS = new Set(['viewer:payload', 'viewer:act', 'files:saveAs', 'files:reveal', 'files:share', 'files:copyImage', 'i18n:lang'])
 // a radar info window only reads its model and its description and hands a check or import back
-const RADAR_CHANNELS = new Set(['radar:infoPayload', 'radar:about', 'radar:act', 'i18n:lang'])
+const RADAR_CHANNELS = new Set(['radar:infoPayload', 'radar:about', 'radar:size', 'radar:act', 'radar:report', 'i18n:lang'])
 const SPLASH_CHANNELS = new Set(['splash:state', 'splash:confirm', 'app:info', 'i18n:lang'])
 // the monitor window only reads: the stats, the Mac, the queue
 const MONITOR_CHANNELS = new Set(['system:stats', 'system:hardware', 'queue:snapshot', 'i18n:lang'])
@@ -660,20 +660,26 @@ export function registerIpc(): void {
   })
   handle('radar:status', () => modelRadar().status())
   handle('radar:check', (force: boolean) => radarCheck(force === true))
-  handle('radar:about', (id: string) => {
-    if (typeof id !== 'string') throw new Error('Invalid radar id')
-    return modelRadar().about(id, async (url) => {
-      const res = await net.fetch(url, { headers: { 'User-Agent': 'VulKara' }, signal: AbortSignal.timeout(20_000) })
-      if (!res.ok) return { ok: false, status: res.status }
-      const md = url.endsWith('.md')
-      // a JSON answer over the cap is refused (no description), a README is cut (its first paragraphs are what counts)
-      if (!md && Number(res.headers.get('content-length')) > ABOUT_MAX_BYTES) {
-        await res.body?.cancel()
-        return { ok: true, status: res.status }
-      }
-      const { text, cut } = await readCapped(res.body)
-      return { ok: true, status: res.status, ...(md ? { text } : cut ? {} : { json: JSON.parse(text) }) }
-    }, !getSettings().allowExplicit)
+  // one fetch for what the info window reads: capped, 20 s, no token
+  const radarFetch: AboutFetch = async (url) => {
+    const res = await net.fetch(url, { headers: { 'User-Agent': 'VulKara' }, signal: AbortSignal.timeout(20_000) })
+    if (!res.ok) return { ok: false, status: res.status }
+    const md = url.endsWith('.md')
+    // a JSON answer over the cap is refused (no description), a README is cut (its first paragraphs are what counts)
+    if (!md && Number(res.headers.get('content-length')) > ABOUT_MAX_BYTES) {
+      await res.body?.cancel()
+      return { ok: true, status: res.status }
+    }
+    const { text, cut } = await readCapped(res.body)
+    return { ok: true, status: res.status, ...(md ? { text } : cut ? {} : { json: JSON.parse(text) }) }
+  }
+  handleFrom('radar:about', (event, id: unknown) => {
+    if (!radarShows(id, radarInfoPayload(event.sender))) throw new Error('Invalid radar id')
+    return modelRadar().about(id, radarFetch, !getSettings().allowExplicit)
+  })
+  handleFrom('radar:size', (event, id: unknown) => {
+    if (!radarShows(id, radarInfoPayload(event.sender))) return undefined
+    return modelRadar().size(id, radarFetch)
   })
   handle('radar:setResult', (id: string, r: { stage: 'C' | 'E'; plan?: unknown; reason?: string }) => {
     if (typeof id !== 'string' || !r || (r.stage !== 'C' && r.stage !== 'E')) throw new Error('Invalid radar result')
@@ -693,6 +699,15 @@ export function registerIpc(): void {
     send('radar:action', action)
     if (win.isMinimized()) win.restore()
     win.focus()
+  })
+  handleFrom('radar:report', (event, a: unknown, open: boolean) => {
+    const shown = radarInfoPayload(event.sender)
+    const r = radarReport(a, shown)
+    const entry = r && shown && reportedEntry(r.id, shown, modelRadar().status().entries)
+    if (!r || !shown || !entry) return undefined
+    const text = radarReportText({ ...r, model: shown.name, url: entry.url, stage: entry.stage, mac: describeMac(macModel()), macos: process.getSystemVersion(), version: app.getVersion() })
+    if (open === true && radarReportComplete(r)) void shell.openExternal(radarReportUrl(text, shown.name))
+    return text
   })
   handle('modelUpdates:status', () => modelUpdates().status())
   handle('modelUpdates:check', async () => {

@@ -1252,6 +1252,12 @@ da lista. Um modelo instalado recebe a marca *Instalado*. As entradas ficam 60 d
 última vez. Sem conexão, a última lista fica e a aba diz que a última busca não encontrou conexão. Num Mac mini M4 a
 primeira busca levou uns 4 segundos e encontrou 59 modelos.
 
+![Janela de informações do radar](../screenshots/pt-BR/radar_info.jpg)
+
+A tabela mostra *Família* (ou *ainda não atribuída*), *Formato* (p. ex. *arquivo único*, com a etiqueta da biblioteca), *Tamanho*, *Licença*, *Acesso*, *Encontrado* e *Pipeline*. O *Tamanho* é lido no Hugging Face ou no Civitai ao abrir a janela e guardado por 30 dias: no Hugging Face e no Comfy-Org é o repositório inteiro (todos os arquivos juntos; **Verificar** mostra o que o VulKara baixaria), no Civitai o download da versão mais recente, e no mflux não há tamanho. Cada fonte tem um link (**Abrir no Hugging Face**, **Abrir no Civitai**, **Abrir o release no GitHub**) que abre no navegador. Num modelo que o runtime já roda mas o VulKara ainda não, a frase sob *O que isso significa para você?* diz por quê (um pacote do ComfyUI da Comfy-Org, uma versão do mflux ou uma família que o VulKara conhece mas ainda não consegue rodar).
+
+**Informar que roda aqui** ajuda o projeto a saber o que funciona: escolha o *Resultado* (*Roda* ou *Não roda*) e *Com o quê* você rodou (VulKara, ComfyUI ou mflux), e opcionalmente o *Tempo por imagem* em segundos e uma observação (até 300 caracteres). A janela mostra, linha a linha, o texto em inglês que vai para o GitHub. **Abrir no GitHub** (ativo quando resultado e programa estão escolhidos) abre no navegador uma issue já preenchida; nada é enviado até você publicá-la lá (é preciso uma conta do GitHub). O texto contém o modelo, o link da fonte, a etapa, suas respostas, nome, chip e memória do Mac e as versões do macOS e do VulKara, mas nenhum caminho, nenhum nome de usuário e nenhum log.
+
 Até onde o radar olha para trás: a lista de modelos novos do Hugging Face contém cada envio de texto para imagem, inclusive LoRAs (cerca de 60 por dia em dezembro de 2026); o radar lê dela aproximadamente os últimos 8 dias, e os arquivos GGUF novos (poucos LoRAs) de várias semanas. *Recomendado, testado com 24 GB* é verde como *medido com 16 GB*, mas com contorno. Se você verificar um modelo na lista, uma janela de informações aberta dele mostra o resultado na hora.
 
 ### Atualizações

@@ -12,7 +12,7 @@ import { enginesDir } from './paths'
 import { runtimesDir } from './settings'
 import type { RuntimeInfo } from '@shared/api'
 import { targetsOf, type RuntimeTargets, type VersionSource } from './runtime_updates'
-import { EDITION, pinFile } from '@shared/edition'
+import { EDITION } from '@shared/edition'
 import { processEnv } from './env'
 import { sha256File, treeHash } from './archive_hash'
 import { t } from './i18n'
@@ -52,9 +52,9 @@ const PYTHON = '3.11.18'
 
 const CATALOG: Runtime[] = [
   {
-    id: 'diffusers', name: EDITION.mlx ? 'Diffusers (Apple GPU)' : 'Diffusers', engine: 'diffusers', versionPackage: 'diffusers', python: PYTHON,
+    id: 'diffusers', name: 'Diffusers (Apple GPU)', engine: 'diffusers', versionPackage: 'diffusers', python: PYTHON,
     versions: [{ kind: 'pypi', package: 'diffusers' }, { kind: 'pypi', package: 'spandrel' }, { kind: 'pypi', package: 'spandrel_extra_arches' }],
-    description: () => t(EDITION.mlx ? 'main.runtimes.diffusersDescription' : 'main.runtimes.diffusersDescriptionIntel'),
+    description: () => t('main.runtimes.diffusersDescription'),
   },
   {
     id: 'mlx', name: 'MLX', engine: 'mlx', versionPackage: 'mflux', python: PYTHON,
@@ -86,12 +86,8 @@ const CATALOG: Runtime[] = [
 
 // uv at a fixed version, checked against the SHA-256 published with that release
 export const UV_VERSION = '0.13.7'
-const UV_ARCH = process.arch === 'arm64' ? 'aarch64' : 'x86_64'
-const UV_SHA256: Record<string, string> = {
-  aarch64: '81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731',
-  x86_64: '20c47e4c1f630b8abaff8c291fa9b9aa300fef92c4fbff95adf198b55287cda7',
-}
-const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${UV_ARCH}-apple-darwin.tar.gz`
+const UV_SHA256 = '81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731'
+const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-aarch64-apple-darwin.tar.gz`
 
 /** A download that does not match its pinned checksum is removed and refused. */
 export function checkDownload(path: string, expected: string, what: string): void {
@@ -120,7 +116,7 @@ export function venvPython(venv: string): string | undefined {
 }
 
 function lockOf(rt: Runtime): string {
-  const lock = join(enginesDir(), rt.engine, pinFile('constraints'))
+  const lock = join(enginesDir(), rt.engine, 'constraints.txt')
   if (!existsSync(lock)) return ''
   const comfy = [rt.python, rt.comfyRelease ?? '', ...(rt.extensions ?? []).map((e) => e.commit)].join(',')
   return createHash('sha256').update(readFileSync(lock)).update(comfy).digest('hex')
@@ -160,7 +156,7 @@ export function dirSize(dir: string): number {
   return total
 }
 
-const offered = (): Runtime[] => CATALOG.filter((rt) => (rt.id !== 'comfyui' || EDITION.comfyui) && (rt.id !== 'mlx' || EDITION.mlx))
+const offered = (): Runtime[] => CATALOG.filter((rt) => rt.id !== 'comfyui' || EDITION.comfyui)
 
 /** For the update check: every offered runtime, whether it is installed, and what its definition asks to check. */
 export function updateTargets(): RuntimeTargets[] {
@@ -250,7 +246,7 @@ async function findOrDownloadUv(progress: Progress): Promise<string> {
   try {
     const archive = join(work, 'uv.tar.gz')
     await download(UV_URL, archive)
-    checkDownload(archive, UV_SHA256[UV_ARCH], `uv ${UV_VERSION}`)
+    checkDownload(archive, UV_SHA256, `uv ${UV_VERSION}`)
     await run('tar', ['-xzf', archive, '-C', work, '--strip-components', '1'])
     if (!existsSync(join(work, 'uv'))) throw new Error(t('main.runtimes.noUvInArchive'))
     renameSync(join(work, 'uv'), uv)
@@ -314,7 +310,7 @@ async function installNow(id: RuntimeId, progress: Progress): Promise<{ version:
   if (!existsSync(join(venv, 'bin', 'python')))
     await run(uv, ['venv', '--python', rt.python, '--python-preference', 'only-managed', venv], undefined, uvEnv)
 
-  const requirements = ['-r', join(src, pinFile('requirements'))]
+  const requirements = ['-r', join(src, 'requirements.txt')]
   if (rt.comfyRelease) {
     const comfy = join(dir, 'ComfyUI')
     const marker = join(comfy, 'comfyui_version.py')
@@ -338,7 +334,7 @@ async function installNow(id: RuntimeId, progress: Progress): Promise<{ version:
   // the tested set and nothing else: every package at its locked version, also the ones that only come in through
   // other packages and ComfyUI's own. A sync also takes out what is not in it, so a runtime an untested release had
   // reached (Pillow 13) is whole again without deleting it; unchanged packages stay, the rest comes from the cache.
-  const lock = join(src, pinFile('constraints'))
+  const lock = join(src, 'constraints.txt')
   // the key packages move to the newest version their requirements allow (only without a lock)
   const upgrade = (rt.versions ?? []).flatMap((s) => (s.kind === 'pypi' ? ['--upgrade-package', s.package] : []))
   const packages = existsSync(lock) ? ['sync', lock] : ['install', ...upgrade, ...requirements]

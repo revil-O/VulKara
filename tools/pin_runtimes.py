@@ -41,13 +41,13 @@ def tree_hash(root):
     return hashlib.sha256("".join(lines).encode()).hexdigest(), len(lines)
 
 
-for arch in ("aarch64", "x86_64"):
-    url = "https://github.com/astral-sh/uv/releases/download/%s/uv-%s-apple-darwin.tar.gz" % (UV, arch)
-    with urllib.request.urlopen(url + ".sha256", timeout=60) as r:
-        published = r.read().decode().split()[0]
-    to = os.path.join(WORK, "uv-%s.tar.gz" % arch)
-    get(url, to)
-    print("uv", arch, published, "match" if file_sha(to) == published else "MISMATCH")
+arch = "aarch64"
+url = "https://github.com/astral-sh/uv/releases/download/%s/uv-%s-apple-darwin.tar.gz" % (UV, arch)
+with urllib.request.urlopen(url + ".sha256", timeout=60) as r:
+    published = r.read().decode().split()[0]
+to = os.path.join(WORK, "uv-%s.tar.gz" % arch)
+get(url, to)
+print("uv", arch, published, "match" if file_sha(to) == published else "MISMATCH")
 
 for name, url in [("comfyui", "https://github.com/comfyanonymous/ComfyUI/archive/refs/tags/v%s.zip" % COMFY),
                   ("gguf", "https://github.com/city96/ComfyUI-GGUF/archive/%s.zip" % GGUF),

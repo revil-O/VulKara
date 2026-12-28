@@ -63,15 +63,8 @@ export const onlyDropped = (paths: unknown, set: Set<string>): string[] =>
 type Reply = { ok: boolean; error?: string; [k: string]: any }
 type Pending = { resolve: (r: Reply) => void; reject: (e: Error) => void; timer?: NodeJS.Timeout }
 
-// Apple Silicon values; Intel: highest measured time x2, rounded up to 10 s, never below these (docs/MEASUREMENTS.md 7dg)
-const ARM = { request: 30_000, render: 120_000 }
-const INTEL_MAX_MS = { request: 7_430, render: 7_050 }
-export const limit = (maxMs: number, floor: number): number => Math.max(floor, Math.ceil((maxMs * 2) / 10_000) * 10_000)
-
-export function timeoutsFor(arch: string): { request: number; render: number } {
-  if (arch !== 'x64') return ARM
-  return { request: limit(INTEL_MAX_MS.request, ARM.request), render: limit(INTEL_MAX_MS.render, ARM.render) }
-}
+// a request and an export (TIFF 16 bit) of the helper
+const TIMEOUTS = { request: 30_000, render: 120_000 }
 
 export class DevelopHelper {
   private child?: ChildProcessWithoutNullStreams
@@ -80,7 +73,6 @@ export class DevelopHelper {
   private cleaned = false
   /** tests shorten every request timeout with this */
   timeoutOverrideMs?: number
-  private timeouts = timeoutsFor(process.arch)
 
   /** previewDir: the helper's own scratch folder (<dataDir>/develop/previews); args are only for tests (fake helper). */
   constructor(private binary: string, private log: (m: string) => void, private previewDir: string, private args: string[] = []) {}
@@ -123,7 +115,7 @@ export class DevelopHelper {
     }
   }
 
-  private request(cmd: string, fields: Record<string, unknown>, timeoutMs = this.timeouts.request): Promise<Reply> {
+  private request(cmd: string, fields: Record<string, unknown>, timeoutMs = TIMEOUTS.request): Promise<Reply> {
     return new Promise((resolve, reject) => {
       const id = this.nextId++
       let child: ChildProcessWithoutNullStreams
@@ -180,7 +172,7 @@ export class DevelopHelper {
   }
 
   render(path: string, settings: DevelopSettings, out: string, format: 'jpeg' | 'tiff16'): Promise<Reply> {
-    return this.ask('render', { path, settings, out, format }, this.timeouts.render)
+    return this.ask('render', { path, settings, out, format }, TIMEOUTS.render)
   }
 
   stop(): void {

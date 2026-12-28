@@ -295,3 +295,14 @@ def test_a_dangling_helpers_link_is_named(monkeypatch, tmp_path):
     monkeypatch.setenv("VK_HELPERS_DIR", str(tmp_path))
     with pytest.raises(FileNotFoundError, match="annotators is a link to .*gone, which does not exist"):
         paths.helpers_dir("annotators")
+
+
+def test_importing_memory_does_not_load_pytorch():
+    """The MLX engine imports memory.py and has no use for PyTorch."""
+    import os
+    import subprocess
+    import sys
+    code = "import sys, memory; print('torch' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                         capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "False"

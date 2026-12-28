@@ -414,19 +414,30 @@ SERIES = [(49, 17.5, 3 * 42 + 23), (49, 16.6, 61 + 33 + 33 + 15), (121, 24.9, 3 
           (241, 47.9, 3 * 250 + 108), (241, 40.7, 3 * 173 + 71), (481, 102.0, 3 * 687 + 212), (481, 75.8, 3 * 448 + 139)]
 
 
-@pytest.mark.parametrize("frames,stage1,rest", SERIES)
-def test_the_time_left_after_stage_1_follows_the_measured_runs(frames, stage1, rest):
-    """The queue counts the time left from the progress; stage 2 and the decode grow with the length (20 s: one stage-2
-    step 6.7 stage-1 steps), counted as equal steps the app showed 5 min left where 38 were."""
-    stage2, decode = ltx23.step_weights(frames)
+# MEASUREMENTS 7dv (Mac mini M4 16 GB, LTX-2.3): frames, width, height, stage 1 per step, what came after stage 1, in s
+SERIES_23 = [(49, 704, 704, 19.3, 149), (121, 704, 704, 25.0, 354), (241, 704, 704, 47.8, 846),
+             (49, 768, 512, 18.5, 114), (121, 768, 512, 22.5, 268), (241, 768, 512, 37.2, 579)]
+
+
+@pytest.mark.parametrize("arch,frames,width,height,stage1,rest",
+                         [("ltx25", f, 704, 704, s, r) for f, s, r in SERIES] + [("ltx23", *run) for run in SERIES_23])
+def test_the_time_left_after_stage_1_follows_the_measured_runs(arch, frames, width, height, stage1, rest):
+    """The queue counts the time left from the progress; stage 2 and the decode grow with the length (LTX-2.5 20 s: one
+    stage-2 step 6.7 stage-1 steps), counted as equal steps the app showed 5 min left where 38 were. LTX-2.3 also grows
+    with the picture: with LTX-2.5's weights a 768 x 512 2 s clip showed twice the time left."""
+    stage2, decode = ltx23.step_weights(frames, width, height, arch)
     assert abs((3 * stage2 + decode) * stage1 / rest - 1) < 0.2
+
+
+def test_ltx23_weights_stay_at_least_one_step_for_tiny_clips():
+    assert min(ltx23.step_weights(1, 256, 256, "ltx23")) >= 1
 
 
 def _reports(frames, broken_off):
     """The progress the two denoising loops report through ltx23._Steps. LTX-2.5's ancestral loop breaks off at its last
     step (no report after it), LTX-2.3's runs out (one more report at its end); traced on the Mac mini 2026-12-26."""
     seen = []
-    tracker = ltx23.ProgressTracker(frames, seen.append)
+    tracker = ltx23.ProgressTracker(ltx23.step_weights(frames, 704, 704, "ltx25"), seen.append)
     for n in (8, 3):
         for i, _ in enumerate(ltx23._Steps(range(n), on_step=tracker.step)):
             if broken_off and i == n - 1:
@@ -439,7 +450,7 @@ def test_progress_counts_the_steps_done_in_each_loop_by_their_weight(broken_off)
     """Each report says how many steps of its loop are done (before step i: i). Counted over all reports instead, LTX-2.5
     stood still for a whole stage-2 step and LTX-2.3 jumped one ahead."""
     seen, tracker = _reports(481, broken_off)
-    stage2, decode = ltx23.step_weights(481)
+    stage2, decode = ltx23.step_weights(481, 704, 704, "ltx25")
     total = 8 + 3 * stage2 + decode
     end = 0 if broken_off else 1  # the report after the last step
     want = [100 * i / total for i in range(8 + end)] + [100 * (8 + i * stage2) / total for i in range(3 + end)]

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Oliver Schmidt
 // The problem report as it goes to the clipboard and to GitHub: the header, then the redacted log in a code block.
 // The log itself never goes into the link: it would not fit, and the user pastes it after reading it.
+import type { RadarReportInput } from './api'
 import { REPO_URL } from './links'
 
 /** GitHub takes up to 65,536 characters in an issue; the description the user writes needs some of them. */
@@ -42,4 +43,25 @@ export const ISSUE_BODY = [
 /** The new-issue page of the app's repository, with a title and a short body to fill in; no log, no data of the Mac. */
 export function issueUrl(repo = REPO_URL): string {
   return `${repo}/issues/new?title=${encodeURIComponent(ISSUE_TITLE)}&body=${encodeURIComponent(ISSUE_BODY)}`
+}
+
+const RUNNERS = { vulkara: 'VulKara', comfyui: 'ComfyUI', mflux: 'mflux' } as const
+
+/** A value of someone else in a code span, so `@user` and links stay inert in Markdown; on one line, as a blank line
+ *  would end the span. */
+const inert = (s: string): string => `\`${s.replace(/`/g, '').replace(/\s+/g, ' ')}\``
+
+/** The radar report body (English, public repository): model, source, stage, the user's choices and the Mac, nothing else. */
+export function radarReportText(r: RadarReportInput & { model: string; url: string; stage: string; mac: string; macos: string; version: string }): string {
+  return [
+    `Model: ${inert(r.model)}`, `Source: ${r.url.replace(/\s+/g, '')}`, `Stage: ${r.stage}`,
+    `Result: ${r.result ?? '[choose]'}`, `Runner: ${r.runner ? RUNNERS[r.runner] : '[choose]'}`,
+    ...(r.seconds === undefined ? [] : [`Seconds per picture: ${r.seconds}`]),
+    `Mac: ${r.mac}`, `macOS: ${r.macos}`, `VulKara: ${r.version}`,
+    ...(r.note ? ['', `Note: ${inert(r.note)}`] : []),
+  ].join('\n') + '\n'
+}
+
+export function radarReportUrl(text: string, model: string, repo = REPO_URL): string {
+  return `${repo}/issues/new?title=${encodeURIComponent(`Radar: ${model}`)}&body=${encodeURIComponent(text)}`
 }

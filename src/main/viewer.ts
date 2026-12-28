@@ -7,7 +7,7 @@
 
 import { app, BrowserWindow, nativeTheme, shell, type WebContents } from 'electron'
 import { PAGE_URL, PRELOAD } from './pages'
-import type { RadarAction, RadarModel, ViewerPayload } from '@shared/api'
+import type { RadarAction, RadarEntry, RadarModel, RadarReportInput, ViewerPayload } from '@shared/api'
 
 type Payload = { kind: 'viewer'; data: ViewerPayload } | { kind: 'radar'; data: RadarModel }
 interface Look { route: string; width: number; height: number; minWidth: number; minHeight: number }
@@ -26,6 +26,35 @@ export function radarAction(a: unknown, shown: RadarModel | undefined): RadarAct
   const ok = (type === 'check' || type === 'import') && typeof id === 'string' && !!id && !!shown?.entries?.some((e) => e.id === id)
   return ok ? { type, id } : undefined
 }
+
+/** Does the radar window show an entry with this id? (the size is fetched only for those) */
+export const radarShows = (id: unknown, shown: RadarModel | undefined): id is string => typeof id === 'string' && !!shown?.entries?.some((e) => e.id === id)
+
+/** The entry a report names: as the radar holds it now (a check while the window is open changes its stage), else as
+ *  the window shows it; only an entry the window shows. */
+export function reportedEntry(id: string, shown: RadarModel, stored: RadarEntry[]): RadarEntry | undefined {
+  const e = shown.entries.find((x) => x.id === id)
+  return e && (stored.find((x) => x.id === id) ?? e)
+}
+
+const NOTE_MAX = 300
+
+/** A "runs / does not run" report: an entry the window shows, result and runner from the lists, a sane number, a short note.
+ *  Result and runner may be missing (the live text); the caller opens GitHub only with both. */
+export function radarReport(a: unknown, shown: RadarModel | undefined): RadarReportInput | undefined {
+  const { id, result, runner, seconds, note } = (a ?? {}) as Partial<Record<keyof RadarReportInput, unknown>>
+  if (typeof id !== 'string' || !shown?.entries?.some((e) => e.id === id)) return undefined
+  if (result !== undefined && result !== 'runs' && result !== 'fails') return undefined
+  if (runner !== undefined && runner !== 'vulkara' && runner !== 'comfyui' && runner !== 'mflux') return undefined
+  const out: RadarReportInput = { id, ...(result ? { result } : {}), ...(runner ? { runner } : {}) }
+  if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0) out.seconds = Math.round(seconds * 10) / 10
+  const n = typeof note === 'string' ? note.trim().slice(0, NOTE_MAX).trim() : ''
+  if (n) out.note = n
+  return out
+}
+
+/** GitHub opens only for a report with both result and runner chosen. */
+export const radarReportComplete = (r: RadarReportInput): boolean => !!r.result && !!r.runner
 
 /** Tells the open radar info windows (a check changed the stored entries). */
 export function sendToRadarInfo(channel: string, ...args: unknown[]): void {

@@ -265,6 +265,62 @@ describe('ModelRadar.about', () => {
   })
 })
 
+describe('ModelRadar.size', () => {
+  const co: RadarEntry = { ...entry('hf:Comfy-Org/Comfy-Tatami'), source: 'comfy-org', ref: 'Comfy-Org/Comfy-Tatami' }
+  const cv: RadarEntry = { ...entry('civitai:7'), source: 'civitai', ref: null, url: 'https://civitai.com/models/7/name' }
+  const ready = async (entries: RadarEntry[]): Promise<ModelRadar> => {
+    const r = new ModelRadar({ run: async () => run(entries), file: file(), now: () => 1_000_000_000_000 })
+    await r.check(true, true)
+    return r
+  }
+  const fetcher = (body: { ok?: boolean; status?: number; json?: unknown }): { f: (u: string) => Promise<{ ok: boolean; status?: number; json?: unknown }>; urls: string[] } => {
+    const urls: string[] = []
+    return { urls, f: async (u) => { urls.push(u); return { ok: true, ...body } } }
+  }
+
+  it('reads usedStorage of a Hugging Face repository and keeps it 30 days', async () => {
+    const r = await ready([co])
+    const { f, urls } = fetcher({ json: { usedStorage: 29873558436 } })
+    const t = 1_000_000_000_000
+    expect(await r.size('hf:Comfy-Org/Comfy-Tatami', f, t)).toEqual({ bytes: 29873558436, kind: 'repo' })
+    expect(urls).toEqual(['https://huggingface.co/api/models/Comfy-Org/Comfy-Tatami?expand[]=usedStorage'])
+    expect(await r.size('hf:Comfy-Org/Comfy-Tatami', f, t + DAY)).toEqual({ bytes: 29873558436, kind: 'repo' })
+    expect(urls.length).toBe(1)
+    expect(r.status().entries[0].sizeBytes).toBe(29873558436)
+    await r.size('hf:Comfy-Org/Comfy-Tatami', f, t + 31 * DAY)
+    expect(urls.length).toBe(2)
+  })
+  it('sums the files of the newest Civitai version', async () => {
+    const r = await ready([cv])
+    const { f, urls } = fetcher({ json: { modelVersions: [{ files: [{ sizeKB: 1 }, { sizeKB: 2.5 }] }, { files: [{ sizeKB: 999 }] }] } })
+    expect(await r.size('civitai:7', f)).toEqual({ bytes: 3.5 * 1024, kind: 'files' })
+    expect(urls).toEqual(['https://civitai.com/api/v1/models/7'])
+  })
+  it('returns undefined and stores nothing for 404, 429, {} and a body without a number', async () => {
+    for (const body of [{ ok: false, status: 404 }, { ok: false, status: 429 }, { json: {} }, { json: { usedStorage: 'big' } }, { json: { usedStorage: -1 } }, { json: { usedStorage: 0 } }, {}]) {
+      const r = await ready([co])
+      expect(await r.size('hf:Comfy-Org/Comfy-Tatami', fetcher(body).f)).toBeUndefined()
+      expect(r.status().entries[0].sizeBytes).toBeUndefined()
+      expect(r.status().entries[0].sizeAt).toBeUndefined()
+    }
+    const r = await ready([co])
+    expect(await r.size('hf:Comfy-Org/Comfy-Tatami', async () => { throw new Error('offline') })).toBeUndefined()
+  })
+  it('does not fetch for mflux, an unknown id or a ref that is no repository', async () => {
+    const r = await ready([{ ...entry('mflux:1'), source: 'mflux' }, { ...co, id: 'hf:x', ref: '../etc' }])
+    const { f, urls } = fetcher({ json: { usedStorage: 1 } })
+    expect(await r.size('mflux:1', f)).toBeUndefined()
+    expect(await r.size('hf:x', f)).toBeUndefined()
+    expect(await r.size('nope', f)).toBeUndefined()
+    expect(urls).toEqual([])
+  })
+  it('keeps the size when a later check refreshes the entry', async () => {
+    const r = await ready([co])
+    await r.size('hf:Comfy-Org/Comfy-Tatami', fetcher({ json: { usedStorage: 5 } }).f)
+    expect((await r.check(true, true)).entries[0].sizeBytes).toBe(5)
+  })
+})
+
 describe('readCapped', () => {
   const stream = (chunks: string[]): ReadableStream<Uint8Array> => new ReadableStream({
     start(c) {

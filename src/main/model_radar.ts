@@ -116,7 +116,7 @@ export class ModelRadar {
       seen.add(e.id)
       // a result the user's check set stays over the run's guess, but not over a curated stage (A/B)
       const kept = old.get(e.id)
-      return { ...e, ...(kept?.about !== undefined ? { about: kept.about, aboutAt: kept.aboutAt, aboutNsfw: kept.aboutNsfw } : {}), ...(kept && (kept.stage === 'C' || kept.stage === 'E') && e.stage !== 'A' && e.stage !== 'B' ? { stage: kept.stage, plan: kept.plan, reason: kept.reason } : {}), checkedAt: now }
+      return { ...e, ...(kept?.about !== undefined ? { about: kept.about, aboutAt: kept.aboutAt, aboutNsfw: kept.aboutNsfw } : {}), ...(kept?.sizeBytes !== undefined ? { sizeBytes: kept.sizeBytes, sizeKind: kept.sizeKind, sizeAt: kept.sizeAt } : {}), ...(kept && (kept.stage === 'C' || kept.stage === 'E') && e.stage !== 'A' && e.stage !== 'B' ? { stage: kept.stage, plan: kept.plan, reason: kept.reason } : {}), checkedAt: now }
     })
     const entries = [...fresh, ...this.stored.entries.filter((e) => !seen.has(e.id))].filter((e) => now - (e.checkedAt ?? 0) < KEEP_MS)
     // a run cut short did not see everything since `since`: the date stays, the next run covers the gap again
@@ -162,6 +162,42 @@ export class ModelRadar {
     this.stored = { ...this.stored, entries: this.stored.entries.map((x) => (x.id === id ? { ...x, about: text ?? '', aboutAt: now, ...(nsfw ? { aboutNsfw: true } : {}) } : x)) }
     this.save()
     return shown(text, nsfw)
+  }
+
+  /**
+   * The size shown in the info window: the whole Hugging Face repository (usedStorage) or the files of the newest Civitai version.
+   * Fetched when the window opens, kept 30 days; a failure stores nothing. Saves quietly: no `radar:changed`.
+   */
+  async size(id: string, fetch: AboutFetch, now = Date.now()): Promise<{ bytes: number; kind: 'repo' | 'files' } | undefined> {
+    const e = typeof id === 'string' ? this.stored.entries.find((x) => x.id === id) : undefined
+    if (!e) return undefined
+    if (e.sizeBytes !== undefined && e.sizeKind && e.sizeAt !== undefined && now - e.sizeAt < ABOUT_TTL) return { bytes: e.sizeBytes, kind: e.sizeKind }
+    let got: { bytes: number; kind: 'repo' | 'files' } | undefined
+    try {
+      if (e.source === 'hf' || e.source === 'comfy-org') {
+        if (!e.ref || !HF_REPO.test(e.ref)) return undefined
+        const r = await fetch(`https://huggingface.co/api/models/${e.ref}?expand[]=usedStorage`)
+        const n = r.ok && r.json && typeof r.json === 'object' ? (r.json as { usedStorage?: unknown }).usedStorage : undefined
+        if (typeof n === 'number' && Number.isFinite(n) && n > 0) got = { bytes: n, kind: 'repo' }
+      } else if (e.source === 'civitai') {
+        const n = /\/models\/(\d+)/.exec(e.url)?.[1]
+        if (!n) return undefined
+        const r = await fetch(`https://civitai.com/api/v1/models/${n}`)
+        const files = r.ok && r.json && typeof r.json === 'object' ? (r.json as { modelVersions?: { files?: { sizeKB?: unknown }[] }[] }).modelVersions?.[0]?.files : undefined
+        if (Array.isArray(files)) {
+          const kb = files.reduce((a, f) => a + (typeof f?.sizeKB === 'number' && Number.isFinite(f.sizeKB) && f.sizeKB > 0 ? f.sizeKB : 0), 0)
+          if (kb > 0) got = { bytes: kb * 1024, kind: 'files' }
+        }
+      }
+    } catch (err) {
+      this.o.log?.(`[radar] no size: ${(err as Error).message}`)
+      return undefined
+    }
+    if (!got) return undefined
+    const { bytes, kind } = got
+    this.stored = { ...this.stored, entries: this.stored.entries.map((x) => (x.id === id ? { ...x, sizeBytes: bytes, sizeKind: kind, sizeAt: now } : x)) }
+    this.save()
+    return got
   }
 
   private save(): RadarStatus {

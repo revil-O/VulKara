@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
 import { CURATED, GROUPS, curatedHits, importRequest, installedAs, licencePage, memoryFit, offers, textMaySwap } from './curated'
-import { editionFor } from '@shared/edition'
+import { EDITION } from '@shared/edition'
 import type { Asset } from '@shared/types'
 
 const asset = (name: string, source?: Asset['source']): Asset => ({
@@ -59,7 +59,7 @@ describe('recommended models', () => {
     expect(ming.min_ram_gb).toBe(16)
     expect(memoryFit(ming, 16)).toBe('memory')
     expect(memoryFit(ming, 8)).toBe('none')
-    expect(offers(editionFor('x64'), ming)).toBe(false)  // the Intel build has no ComfyUI
+    expect(offers({ ...EDITION, comfyui: false }, ming)).toBe(false)  // a build without ComfyUI
   })
 
   it('warns that reading the prompt may swap on a Mac below the no-swap memory', () => {
@@ -80,20 +80,15 @@ describe('recommended models', () => {
     expect(refs('stable diffusion 3.5 large', 'civitai')).toEqual([])
   })
 
-  it('the Intel build recommends only SD 1.x, SD 2.x and SDXL, the Apple-chip build all of them', () => {
-    const intel = CURATED.filter((m) => offers(editionFor('x64'), m))
-    expect(new Set(intel.map((m) => m.family))).toEqual(new Set(['SD 1.x', 'SD 2.x', 'SDXL']))
-    expect(CURATED.every((m) => offers(editionFor('arm64'), m))).toBe(true)
+  it('the build recommends all of them', () => {
+    expect(CURATED.every((m) => offers(EDITION, m))).toBe(true)
   })
 
-  it('offers the pre-quantized MLX packages on Apple chips only', () => {
+  it('offers the pre-quantized MLX packages', () => {
     for (const id of ['FLUX.2-klein-4B-MLX-q4', 'Z-Image-Turbo-MLX-q4']) {
       const m = CURATED.find((c) => c.id === id)!
       expect(m.mlx).toBe(true)
-      expect(offers(editionFor('arm64'), m)).toBe(true)
-      expect(offers(editionFor('x64'), m)).toBe(false)
-      // hidden by the mlx flag itself, even in a family the Intel build offers
-      expect(offers(editionFor('x64'), { ...m, family: 'SDXL' })).toBe(false)
+      expect(offers(EDITION, m)).toBe(true)
     }
     expect(CURATED.find((c) => c.id === 'Z-Image-Turbo-MLX-q4')!.ref).toBe('mflux-community/z-image-turbo-mflux-q4')
   })

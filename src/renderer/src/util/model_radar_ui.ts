@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 // The decisions behind the Radar and Updates tabs of the Models page (the components only show them).
-import type { ImportInfo, ModelUpdateItem, RadarAction, RadarEntry, RadarModel } from '@shared/api'
+import type { ImportInfo, ModelUpdateItem, RadarAction, RadarEntry, RadarModel, RadarReportInput } from '@shared/api'
 import type { Asset } from '@shared/types'
 import type { t as Translate } from '../i18n'
 import { familyTitle } from '@shared/lora_fit'
 import { TERMS } from '@shared/licence_terms'
+import { isWebLink } from './links'
 
 export type RadarStage = RadarEntry['stage']
 
@@ -138,16 +139,72 @@ export const sourceNote = (e: RadarEntry, original?: RadarEntry): 'original' | '
   return kind === 'comfy' && (e.stage === 'A' || e.stage === 'B') ? 'comfyUsed' : kind
 }
 
-/** The table of the info window: only the rows the entry has a value for. The page words the keys and the values
- *  `access` (gated or free) and `found` (an ISO date). */
-export function infoFacts(m: RadarModel): { key: 'family' | 'licence' | 'access' | 'found' | 'pipeline'; value: string }[] {
+const FORMATS: Record<string, string> = { diffusers: 'diffusers', 'diffusion-single-file': 'single', gguf: 'gguf', mlx: 'mlx', ComfyUI: 'comfy' }
+// the library tag comes from outside: `constructor` or `__proto__` must not find anything on the object
+const formatCode = (lib: string): string => (Object.hasOwn(FORMATS, lib) ? FORMATS[lib] : 'other')
+
+/** The table of the info window: the family always (`none` = not assigned yet), the other rows only with a value. The
+ *  page words the keys and the values `access` (gated or free), `found` (an ISO date) and `format` (a code). */
+export function infoFacts(m: RadarModel): { key: 'family' | 'format' | 'licence' | 'access' | 'found' | 'pipeline'; value: string }[] {
   const e = m.original ?? m.lead
   const rows: [ReturnType<typeof infoFacts>[number]['key'], string | undefined][] = [
-    ['family', e.family ? familyTitle(e.family) : undefined], ['licence', licenceName(e.license)],
+    ['family', e.family ? familyTitle(e.family) : 'none'], ['format', e.library ? formatCode(e.library) : undefined],
+    ['licence', licenceName(e.license)],
     ['access', e.gated === undefined ? undefined : e.gated ? 'gated' : 'free'],
     ['found', e.created ?? undefined], ['pipeline', e.class_name ?? undefined],
   ]
   return rows.flatMap(([key, value]) => (value ? [{ key, value }] : []))
+}
+
+const SITES: Record<string, 'hf' | 'civitai' | 'github'> = { 'huggingface.co': 'hf', 'civitai.com': 'civitai', 'github.com': 'github' }
+
+/** The link of a source for the info window: only https pages of the three known sites (the entry comes from outside). */
+export function sourceLink(e: RadarEntry): { url: string; site: 'hf' | 'civitai' | 'github' } | undefined {
+  if (!isWebLink(e.url)) return undefined
+  try {
+    const site = SITES[new URL(e.url).hostname.replace(/^www\./, '')]
+    return site ? { url: e.url, site } : undefined
+  } catch { return undefined }
+}
+
+/** The sentence "What does this mean for you?": its i18n key and parameters. Stage D has one sentence per case:
+ *  foreign family, Comfy-Org file (the format named), mflux release (named when the URL holds a version). */
+export function meaning(m: RadarModel): { key: string; params?: Record<string, string> } {
+  const base = 'models.radar.info.meaning.'
+  if (m.stage !== 'D') return { key: base + m.stage }
+  const family = m.lead.family ?? m.original?.family
+  if (m.lead.reason === 'foreign family' && family) return { key: base + 'D_foreign', params: { family: familyTitle(family) } }
+  const comfy = m.sources.find((e) => e.source === 'comfy-org')
+  if (comfy) {
+    const format = comfy.library ? formatCode(comfy.library) : 'other'
+    return format === 'other' ? { key: base + 'D_comfy_any' } : { key: base + 'D_comfy', params: { format } }
+  }
+  const mflux = m.sources.find((e) => e.source === 'mflux')
+  if (mflux) {
+    const release = /\/tag\/v\.?(\d+(?:\.\d+)+)$/.exec(mflux.url)?.[1]
+    return release ? { key: base + 'D_mflux', params: { release } } : { key: base + 'D_mflux_any' }
+  }
+  return { key: base + 'D' }
+}
+
+/** The report main gets from the form. `secs` is what the field holds: a number (v-model of a number input) or text. */
+export function reportInput(id: string, pick: Pick<RadarReportInput, 'result' | 'runner'>, secs: unknown, note: string): RadarReportInput {
+  const seconds = secs === '' || secs === null || secs === undefined ? NaN : Number(secs)
+  const text = note.trim()
+  return { id, ...pick, ...(Number.isFinite(seconds) && seconds >= 0 ? { seconds } : {}), ...(text ? { note: text } : {}) }
+}
+
+/** The word of a format code (`infoFacts` and `meaning` give codes). */
+export const formatWord = (code: string, t: typeof Translate): string =>
+  t(`models.radar.info.format.${code as 'diffusers' | 'single' | 'gguf' | 'mlx' | 'comfy' | 'other'}`)
+
+/** The sentence of `meaning` as text; the format code is worded first. The keys come from `meaning`, which only
+ *  returns existing ones, so the casts stand for that. */
+export function meaningText(m: RadarModel, t: typeof Translate): string {
+  const { key, params } = meaning(m)
+  if (!params) return t(key as 'models.radar.info.meaning.D')
+  const filled = params.format ? { ...params, format: formatWord(params.format, t) } : params
+  return (t as (k: string, p: Record<string, string>) => string)(key, filled)
 }
 
 /** What the user's check found for the model: the download of a plan (stage C) or the engine's reason (stage E). */

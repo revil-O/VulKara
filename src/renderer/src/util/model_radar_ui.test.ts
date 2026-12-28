@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelUpdateItem, RadarEntry, RadarModel } from '@shared/api'
 import type { Asset } from '@shared/types'
-import { canCheck, canImport, checkable, checkResult, factLine, freeName, importEntry, infoFacts, sourceKind, groupRadar, groupUpdates, isUpdating, radarInstalled, radarKey, radarResult, rowFacts, routeRadarAction, findEntry, licenceWord, refreshedModel, settleUpdates, showUpdatesHint, sourceNote, stageBadge } from './model_radar_ui'
+import { t } from '../i18n'
+import { canCheck, canImport, checkable, checkResult, factLine, freeName, importEntry, infoFacts, meaning, meaningText, reportInput, sourceLink, sourceKind, groupRadar, groupUpdates, isUpdating, radarInstalled, radarKey, radarResult, rowFacts, routeRadarAction, findEntry, licenceWord, refreshedModel, settleUpdates, showUpdatesHint, sourceNote, stageBadge } from './model_radar_ui'
 
 const entry = (source: RadarEntry['source'], extra: Partial<RadarEntry> = {}): RadarEntry =>
   ({ id: source + ':x', source, ref: 'a/b', title: 'x', url: 'u', stage: 'unknown', ...extra })
@@ -180,11 +181,55 @@ describe('radar info window', () => {
     ({ key: 'k', name: 'K', stage: lead.stage, lead, sources: [lead], copies: 0, entries: [lead], ...extra })
 
   it('lists only the facts the entry has', () => {
-    expect(infoFacts(model(entry('hf')))).toEqual([])
-    const full = entry('hf', { family: 'ming', license: 'mit', gated: false, created: '2026-12-01T10:00:00Z', class_name: 'MingPipeline' })
-    expect(infoFacts(model(full)).map((f) => f.key)).toEqual(['family', 'licence', 'access', 'found', 'pipeline'])
+    expect(infoFacts(model(entry('hf')))).toEqual([{ key: 'family', value: 'none' }])
+    const full = entry('hf', { family: 'ming', library: 'diffusers', license: 'mit', gated: false, created: '2026-12-01T10:00:00Z', class_name: 'MingPipeline' })
+    expect(infoFacts(model(full)).map((f) => f.key)).toEqual(['family', 'format', 'licence', 'access', 'found', 'pipeline'])
     expect(infoFacts(model(entry('hf', { gated: true }))).find((f) => f.key === 'access')?.value).toBe('gated')
     expect(infoFacts(model(full)).find((f) => f.key === 'access')?.value).toBe('free')
+  })
+
+  const tatami = entry('comfy-org', { ref: 'Comfy-Org/Comfy-Tatami', title: 'Comfy-Tatami', url: 'https://huggingface.co/Comfy-Org/Comfy-Tatami', license: 'apache-2.0', library: 'diffusion-single-file', family: undefined, class_name: null, reason: 'no family of the app', created: '2026-12-07T01:45:05.000Z', stage: 'D' })
+  const iris = entry('mflux', { ref: null, title: 'Iris-3B', url: 'https://github.com/mflux-community/mflux/releases/tag/v.0.24.0', reason: 'no family of the app', stage: 'D' })
+
+  it('shows family (not assigned yet) and format for a stage D entry', () => {
+    const rows = infoFacts(model(tatami))
+    expect(rows.map((f) => f.key)).toEqual(['family', 'format', 'licence', 'found'])
+    expect(rows.slice(0, 2)).toEqual([{ key: 'family', value: 'none' }, { key: 'format', value: 'single' }])
+    expect(rows[3].value).toMatch(/^2026-12-07/)
+  })
+  it('maps the library to a format code', () => {
+    const f = (library: string | null) => infoFacts(model(entry('hf', { library }))).find((r) => r.key === 'format')?.value
+    expect([f('diffusers'), f('gguf'), f('mlx'), f('ComfyUI'), f('weird'), f(null), f('constructor'), f('__proto__')]).toEqual(['diffusers', 'gguf', 'mlx', 'comfy', 'other', undefined, 'other', 'other'])
+  })
+  it('links only https pages, with the site from the host', () => {
+    expect(sourceLink(tatami)).toEqual({ url: tatami.url, site: 'hf' })
+    expect(sourceLink(iris)?.site).toBe('github')
+    expect(sourceLink(entry('civitai', { url: 'https://civitai.com/models/1' }))?.site).toBe('civitai')
+    for (const url of ['javascript:alert(1)', 'file:///x', 'http://huggingface.co/a']) expect(sourceLink(entry('hf', { url }))).toBeUndefined()
+  })
+  it('words stage D by case, never with a placeholder left open', () => {
+    expect(meaning(model(tatami))).toEqual({ key: 'models.radar.info.meaning.D_comfy', params: { format: 'single' } })
+    for (const library of ['weird', null, 'constructor']) expect(meaning(model({ ...tatami, library }))).toEqual({ key: 'models.radar.info.meaning.D_comfy_any' })
+    expect(meaning(model(iris))).toEqual({ key: 'models.radar.info.meaning.D_mflux', params: { release: '0.24.0' } })
+    expect(meaning(model(entry('mflux', { stage: 'D', url: 'https://github.com/mflux-community/mflux/releases' }))).key).toBe('models.radar.info.meaning.D_mflux_any')
+    const foreign = { ...tatami, reason: 'foreign family', family: 'moss_image' }
+    expect(meaning(model(foreign))).toEqual({ key: 'models.radar.info.meaning.D_foreign', params: { family: 'MOSS-Image' } })
+    expect(meaning(model(entry('hf', { stage: 'D' }))).key).toBe('models.radar.info.meaning.D')
+    expect(meaning(model(entry('hf', { stage: 'B' })))).toEqual({ key: 'models.radar.info.meaning.B' })
+  })
+  it('builds the report input from the form values', () => {
+    const pick = { result: 'runs' as const, runner: 'mflux' as const }
+    expect(reportInput('a', pick, 42, '')).toEqual({ id: 'a', ...pick, seconds: 42 })
+    expect(reportInput('a', pick, '12.5', '')).toEqual({ id: 'a', ...pick, seconds: 12.5 })
+    for (const s of ['', undefined, null, NaN, -1, 'x', Infinity]) expect(reportInput('a', pick, s, '').seconds).toBeUndefined()
+    expect(reportInput('a', pick, '', '  hi  ').note).toBe('hi')
+    expect(reportInput('a', {}, '', '   ')).toEqual({ id: 'a' })
+  })
+  it('words the sentence as text with the format named and no placeholder left', () => {
+    const foreign = { ...tatami, reason: 'foreign family', family: 'moss_image' }
+    for (const m of [model(tatami), model(iris), model(foreign), model(entry('mflux', { stage: 'D', url: 'https://github.com/x/y/releases' }))]) expect(meaningText(m, t)).not.toMatch(/[{}]/)
+    expect(meaningText(model(tatami), t)).toContain('single file')
+    expect(meaningText(model({ ...tatami, library: 'weird' }), t)).not.toMatch(/[{}]|as other/)
   })
 
   it('names the kind of a source', () => {

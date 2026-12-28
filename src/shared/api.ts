@@ -138,6 +138,16 @@ export interface RadarAction {
   id: string
 }
 
+/** What a radar info window sends for "runs / does not run for me" (checked in main before it becomes an issue). */
+export interface RadarReportInput {
+  id: string
+  /** missing = not chosen yet: main answers the text with [choose], but opens nothing */
+  result?: 'runs' | 'fails'
+  runner?: 'vulkara' | 'comfyui' | 'mflux'
+  seconds?: number
+  note?: string
+}
+
 /** What a viewer window hands back to the main window. */
 export interface ViewerAction {
   /** reuse: the job's settings into the form of page; continue: the file as input of page */
@@ -596,6 +606,10 @@ export interface RadarEntry {
   aboutAt?: number
   /** the Civitai model is NSFW: the text is shown only when safe mode is off */
   aboutNsfw?: boolean
+  /** size shown in the info window: whole Hugging Face repository ('repo') or files of the newest Civitai version ('files'); fetched on opening, kept 30 days */
+  sizeBytes?: number
+  sizeKind?: 'repo' | 'files'
+  sizeAt?: number
 }
 
 /** One model of the Radar list: every entry the run found for it, put together for display (see groupRadar). */
@@ -704,6 +718,8 @@ export interface VulkaraApi {
     setResult(id: string, result: { stage: 'C' | 'E'; plan?: unknown; reason?: string }): Promise<RadarStatus>
     /** short description of an entry's model card (fetched once, kept 30 days); undefined when there is none */
     about(id: string): Promise<string | undefined>
+    /** size of an entry's model (fetched once, kept 30 days); undefined when unknown */
+    size(id: string): Promise<{ bytes: number; kind: 'repo' | 'files' } | undefined>
     onChanged(fn: (status: RadarStatus) => void): () => void
     /** opens the model's info window (a window of its own) */
     info(model: RadarModel): Promise<void>
@@ -712,6 +728,8 @@ export interface VulkaraApi {
     /** in the info window: ask the main window to check or import an entry */
     act(action: RadarAction): Promise<void>
     onAction(fn: (action: RadarAction) => void): () => void
+    /** in the info window: the report text for an entry; open: also opens the prefilled GitHub issue */
+    report(input: RadarReportInput, open: boolean): Promise<string | undefined>
   }
   modelUpdates: {
     status(): Promise<ModelUpdatesStatus>

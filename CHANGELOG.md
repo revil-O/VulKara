@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.18 – 2026-12-28
+
+- **Radar info window**: it now shows the format and the size of the model (read when the window opens), a link per
+  source, a more specific sentence for models only ComfyUI or mflux can run, and **Report: runs for me**, which opens a
+  prefilled GitHub issue (nothing is sent before you submit it; no paths, user name or log).
+- **LTX-2.3 videos: the time left fits**: LTX-2.3 used LTX-2.5's step weights, and a short clip showed about twice
+  the time that was really left. Its second stage and its decode now count by the clip's length and picture size, both
+  measured on a 16 GB Mac mini (2 to 10 s, 704×704 and 768×512).
+- **Intel code removed**: after the end of the Intel build (0.11.16 was the last version for Intel Macs) its own package
+  set and every code path for it are gone from the app, the engines and the build tools. Nothing changes on Macs with
+  an Apple chip; the checks against unsafe files of older packages stay.
+
 ## 0.11.17 – 2026-12-27
 
 - **Security: transformers 5.27.1 in the MLX runtime too** (was 5.18.0; GHSA-p9cj-vqc4-6qf6, only `transformers serve`,

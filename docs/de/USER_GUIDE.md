@@ -1311,6 +1311,12 @@ markiert. Einträge bleiben 60 Tage. Der Tab zeigt, wann zuletzt gesucht wurde. 
 Liste, und der Tab sagt, dass der letzte Lauf keine Verbindung fand. Auf einem Mac mini M4 dauerte der erste Lauf
 etwa 4 Sekunden und fand 59 Modelle.
 
+![Radar-Infofenster](../screenshots/de/radar_info.jpg)
+
+Die Tabelle zeigt *Familie* (oder *noch keiner zugeordnet*), *Format* (z. B. *Einzeldatei*, mit dem Bibliotheks-Tag), *Größe*, *Lizenz*, *Zugang*, *Gefunden* und *Pipeline*. Die *Größe* wird beim Öffnen des Fensters bei Hugging Face bzw. Civitai gelesen und 30 Tage gemerkt: bei Hugging Face und Comfy-Org ist es das ganze Repo (alle Dateien zusammen; was VulKara davon herunterladen würde, zeigt **Prüfen**), bei Civitai der Download der neuesten Version, bei mflux gibt es keine Größe. Jede Quelle hat einen Link (**Auf Hugging Face öffnen**, **Auf Civitai öffnen**, **Release auf GitHub öffnen**), der im Browser aufgeht. Bei einem Modell, das die Laufzeit schon kann, VulKara aber noch nicht, sagt der Satz unter *Was heißt das für dich?* genauer, warum (ein ComfyUI-Paket von Comfy-Org, eine mflux-Version oder eine Familie, die VulKara kennt, aber noch nicht ausführen kann).
+
+**Läuft bei mir melden** hilft dem Projekt zu erfahren, was funktioniert: Wähle das *Ergebnis* (*Läuft* oder *Läuft nicht*) und *Womit* du es betrieben hast (VulKara, ComfyUI oder mflux), dazu optional die *Zeit je Bild* in Sekunden und einen Hinweis (bis 300 Zeichen). Das Fenster zeigt den englischen Text, der an GitHub geht, Zeile für Zeile. **Auf GitHub öffnen** (aktiv, sobald Ergebnis und Programm gewählt sind) öffnet ein vorausgefülltes Issue im Browser; gesendet wird erst, wenn du es dort abschickst (dafür brauchst du ein GitHub-Konto). Der Text enthält Modell, Quell-Link, Stufe, deine Angaben, Name, Chip und Speicher des Macs sowie die Versionen von macOS und VulKara, aber keine Pfade, keinen Benutzernamen und kein Protokoll.
+
 Wie weit das Radar zurückschaut: Die Hugging-Face-Liste neuer Modelle enthält jeden Text-zu-Bild-Upload, auch LoRAs (im Dezember 2026 etwa 60 am Tag); das Radar liest davon etwa die letzten 8 Tage, neue GGUF-Dateien (kaum LoRAs) über mehrere Wochen. *Empfohlen, auf 24 GB getestet* ist grün wie *auf 16 GB gemessen*, aber umrandet. Prüfst du ein Modell in der Liste, zeigt ein offenes Infofenster dazu das Ergebnis sofort.
 
 ### Updates

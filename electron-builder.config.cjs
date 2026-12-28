@@ -39,8 +39,7 @@ module.exports = {
   // vulkara://import/hf?repo=… (Hugging Face "Use this model"), handled in src/main/deeplink.ts
   protocols: [{ name: 'VulKara', schemes: ['vulkara'] }],
   mac: {
-    // VK_ARCH=x64: the Intel-Mac build (src/shared/edition.ts)
-    target: [{ target: 'dmg', arch: [process.env.VK_ARCH === 'x64' ? 'x64' : 'arm64'] }],
+    target: [{ target: 'dmg', arch: ['arm64'] }],
     category: 'public.app-category.graphics-design',
     icon: 'build/icon.icns',
     minimumSystemVersion: '14.0',  // torch, mlx and onnxruntime of the runtimes have wheels from macOS 14 on

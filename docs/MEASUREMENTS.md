@@ -4286,3 +4286,48 @@ the decode 0.8); the time left is too long rather than too short (up to 0.11.16 
 120 s were left). Weights of its own for LTX-2.3 need a length series like 7dr.
 
 Both videos: H.264 with AAC sound, the right number of frames, the fox walks in the snow.
+
+## 7dv. LTX-2.3: the time left, a length series of its own (2026-12-28, Mac mini M4 16 GB)
+
+Question (0.11.18): which weights does LTX-2.3 need for the time left? 7du showed that LTX-2.5's (a stage-2 step 2 +
+frames/100 stage-1 steps, the decode 2) make the time left too long for LTX-2.3.
+
+Setup: `ltx23.run` called directly (LTX-2.3 MLX 4 bit, Gemma 3 12B 4 bit), every progress report and every new
+denoising loop stamped, one run after the other under the shared test queue lock, no other job. Prompt "a red fox walks
+through fresh snow in a pine forest, morning light, quiet wind", seed 7. Swap stayed at 1.5 GB through all runs.
+
+| Size, length | Frames | Whole job | Stage-1 step | Stage-2 step (stage-1 steps) | Decode (stage-1 steps) |
+|---|---:|---:|---:|---:|---:|
+| 704×704, 2 s | 49 | 341 s | 19.3 s | 42.3 s (2.19) | 22.6 s (1.17) |
+| 704×704, 5 s | 121 | 630 s | 25.0 s | 100.7 s (4.03) | 51.6 s (2.06) |
+| 704×704, 10 s | 241 | 1289 s | 47.8 s | 247.4 s (5.17) | 103.6 s (2.17) |
+| 768×512, 2 s | 49 | 299 s | 18.5 s | 33.0 s (1.79) | 15.1 s (0.82) |
+| 768×512, 5 s | 121 | 486 s | 22.5 s | 77.6 s (3.44) | 34.7 s (1.54) |
+| 768×512, 10 s | 241 | 915 s | 37.2 s | 170.1 s (4.58) | 68.6 s (1.84) |
+
+Both shares grow with the length and with the picture, and on frames × megapixels (T) all six runs lie on one log curve:
+a stage-2 step 1.8·ln T − 3.6 stage-1 steps, the decode 0.7·ln T − 1.1 (each at least 1). Replayed through the queue's
+estimate (`queue.ts`: the average time per percent since the first report) from the middle of stage 1 on, LTX-2.5's
+weights were off by up to +62 % (704×704, 2 s) and +110 % (768×512, 2 s); the new ones stay within ±13 %, the last
+report of the 768×512 2 s clip +21 % (about 3 s). The curve is fitted to these runs, so the check below uses a size the
+series did not measure.
+
+App run (test build of 0.11.18 from a mounted DMG, own profile, the queue read every 5 s), 720p 16:9, 4 s (1280×704,
+97 frames), whole job 911 s. The time left when each report came:
+
+| Moment | Shown | Real | Off |
+|---|---:|---:|---:|
+| step 4 of stage 1 (its middle) | 885 s | 696 s | +27 % |
+| step 5 | 793 s | 661 s | +20 % |
+| step 6 | 724 s | 626 s | +16 % |
+| end of stage 1 | 625 s | 551 s | +13 % |
+| after stage-2 step 1 | 424 s | 391 s | +8 % |
+| after stage-2 step 2 | 247 s | 226 s | +9 % |
+| decode starts | 77 s | 65 s | +18 % |
+
+Measured here: a stage-1 step about 35 s, a stage-2 step 163 s (4.66 stage-1 steps, the curve says 4.45), the decode 65 s
+(1.86, the curve 2.03). The weights fit; the +27 % in the middle of stage 1 comes from the first step gap (about 50 s,
+warm-up), which the queue's average includes, the same effect as the +55 % first estimate in 7du. LTX-2.5's weights
+would have shown about −31 % at the end of stage 1 here. Leaving the warm-up out of the queue's estimate is a later
+item (it changes every engine's time left).
+

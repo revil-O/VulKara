@@ -1358,10 +1358,17 @@
      "guess": "Noch offen. Wo es einen „Prüfen“-Knopf gibt, liest er die Dateiangaben bei Hugging Face (kein Download) und sagt dann, ob VulKara es kann.",
      "D": "ComfyUI oder mflux können es schon, VulKara hat dafür noch keinen Weg. Es bleibt im Radar.",
      "E": "VulKara kann es nicht ausführen.",
-     "unknown": "Noch nicht bekannt."
+     "unknown": "Noch nicht bekannt.",
+     "D_comfy": "ComfyUI hat ein Paket dafür (von Comfy-Org, als {format}). VulKara kennt die Modellfamilie noch nicht und kann es deshalb nicht laden. Der Eintrag bleibt im Radar, bis VulKara einen Weg dafür hat.",
+     "D_comfy_any": "ComfyUI hat ein Paket dafür (von Comfy-Org). VulKara kennt die Modellfamilie noch nicht und kann es deshalb nicht laden. Der Eintrag bleibt im Radar, bis VulKara einen Weg dafür hat.",
+     "D_mflux": "mflux kann es schon (Version {release}). VulKara hat dafür noch keinen Weg. Der Eintrag bleibt im Radar, bis VulKara einen Weg dafür hat.",
+     "D_mflux_any": "mflux kann es schon. VulKara hat dafür noch keinen Weg. Der Eintrag bleibt im Radar, bis VulKara einen Weg dafür hat.",
+     "D_foreign": "Das Modell gehört zur Familie {family}, die VulKara noch nicht kennt. Der Eintrag bleibt im Radar, bis VulKara einen Weg dafür hat."
     },
     "facts": {
      "family": "Familie",
+     "format": "Format",
+     "size": "Größe",
      "licence": "Lizenz",
      "access": "Zugang",
      "found": "Gefunden",
@@ -1391,7 +1398,42 @@
     },
     "resultTitle": "Ergebnis der Prüfung mit VulKara",
     "download": "Download etwa {gb} GB",
-    "importButton": "Importieren…"
+    "importButton": "Importieren…",
+    "format": {
+     "diffusers": "Diffusers-Ordner",
+     "single": "Einzeldatei",
+     "gguf": "GGUF",
+     "mlx": "MLX",
+     "comfy": "ComfyUI-Paket",
+     "other": "anderes Format"
+    },
+    "familyNone": "noch keiner zugeordnet",
+    "size": {
+     "repo": "{gb} GB, ganzes Repo bei Hugging Face",
+     "files": "{gb} GB, Download der neuesten Version",
+     "repoHint": "Alle Dateien zusammen. Was VulKara davon herunterladen würde, zeigt „Prüfen“."
+    },
+    "link": {
+     "hf": "Auf Hugging Face öffnen",
+     "civitai": "Auf Civitai öffnen",
+     "github": "Release auf GitHub öffnen"
+    },
+    "report": {
+     "button": "Läuft bei mir melden",
+     "title": "Meldung an GitHub",
+     "explain": "VulKara öffnet ein vorausgefülltes Issue im Browser. Gesendet wird erst, wenn du es auf GitHub abschickst (dafür brauchst du ein GitHub-Konto). Du siehst vorher jede Zeile.",
+     "result": "Ergebnis",
+     "runs": "Läuft",
+     "fails": "Läuft nicht",
+     "runner": "Womit",
+     "seconds": "Zeit je Bild",
+     "secondsUnit": "Sekunden (optional)",
+     "note": "Hinweise",
+     "notePlaceholder": "optional, z. B. Bildgröße oder Fehlermeldung",
+     "preview": "So geht es an GitHub:",
+     "cancel": "Abbrechen",
+     "open": "Auf GitHub öffnen"
+    }
    },
    "headline": "Modell-Radar: Was gibt es Neues – und kann VulKara es?",
    "explain": "Einmal pro Woche schaut VulKara, welche Bildmodelle neu erschienen sind (Hugging Face, ComfyUI, mflux, Civitai). Jedes Modell steht nur einmal da, auch wenn es an mehreren Stellen liegt.",
@@ -1588,7 +1630,6 @@
    "bit4": "4 Bit",
    "reserve": "Für andere Apps freigehaltener Arbeitsspeicher",
    "reserveHint": "0 = automatisch (20 %, mindestens 4 GB).",
-   "reserveHintIntel": "0 = automatisch (20 %, mindestens 1 GB).",
    "streaming": "Große Modelle Stück für Stück von der SSD laden",
    "streamingHint": "Lässt Modelle laufen, die nicht in den Arbeitsspeicher passen, mit geringerer Geschwindigkeit.",
    "comfyStreaming": "ComfyUI: GGUF-Modelle stückweise von der SSD laden",
@@ -2210,7 +2251,6 @@
    "busyInstall": "Ein Auftrag, Import oder Training läuft: Installiere Runtimes, wenn er fertig ist.",
    "busyRemove": "Ein Auftrag, Import oder Training läuft: Entferne Runtimes, wenn er fertig ist.",
    "diffusersDescription": "PyTorch und Diffusers auf der GPU: SD 1.x/2.x, SDXL, SD 3.5, FLUX.1, FLUX.2, GGUF- und FP8-Dateien, LoRAs, ControlNet. Führt auch den Inhaltsfilter aus.",
-   "diffusersDescriptionIntel": "PyTorch und Diffusers auf dem Prozessor (Intel-Macs): SD 1.x/2.x und SDXL, LoRAs, ControlNet. Führt auch den Inhaltsfilter aus.",
    "mlxDescription": "Apples MLX-Framework über mflux: für FLUX-Modelle meist schneller und sparsamer; Krea 2 und Ideogram 4.",
    "comfyDescription": "Optional. Führt Modelltypen, die die anderen Runtimes noch nicht unterstützen (Anima, Wan-Video), aus ihren Originaldateien aus, als Hintergrundprozess.",
    "comfyGraphs": "ComfyUI ist eine Open-Source-Engine, in der ein Bild durch einen Graphen aus Knoten entsteht: Modell laden, Prompt codieren, Schritt für Schritt entrauschen, decodieren. VulKara baut diese Graphen selbst; die ComfyUI-Weboberfläche wird nie geöffnet.",
@@ -2262,9 +2302,8 @@
   },
   "engines": {
    "needsComfy": "Dieses Modell läuft mit der ComfyUI-Runtime: Installiere sie unter Einstellungen → Runtimes",
-   "needsAppleChip": "Dieses Modell läuft mit MLX, das es nur für Macs mit Apple-Chip gibt",
    "mlxTextOnly": "Dieses MLX-Paket macht nur Bilder aus Text (Text-zu-Bild): für ein Ausgangsbild, eine Maske, Referenzen oder ein Steuerbild wählst du das volle Modell",
-   "needsAppleChipComfy": "Dieses Modell läuft mit ComfyUI, das VulKara nur für Macs mit Apple-Chip anbietet",
+   "comfyNotInBuild": "Dieses Modell läuft mit ComfyUI, das in dieser Ausgabe von VulKara nicht enthalten ist",
    "notInstalled": "Die Runtime {id} ist nicht installiert: Installiere sie unter Einstellungen → Runtimes",
    "stopped": "Die Engine {id} wurde beendet: {reason}",
    "modelGone": "Das Modell dieses Auftrags ist nicht mehr installiert.",

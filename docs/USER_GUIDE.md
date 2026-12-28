@@ -1225,6 +1225,12 @@ checks the entry in the list. A model you installed is marked *Installed*. Entri
 it last looked. Without a connection the last list stays and the tab says that the last run found no connection. On a
 Mac mini M4 the first run took about 4 seconds and found 59 models.
 
+![Radar info window](screenshots/radar_info.jpg)
+
+The table of facts shows *Family* (or *not assigned yet*), *Format* (for example *single file*, with the library tag), *Size*, *Licence*, *Access*, *Found* and *Pipeline*. *Size* is read from Hugging Face or Civitai when the window opens and kept for 30 days: for Hugging Face and Comfy-Org it is the whole repository (all files together; what VulKara would download shows **Check**), for Civitai the download of the newest version, for mflux there is no size. Each source has a link (**Open on Hugging Face**, **Open on Civitai**, **Open the release on GitHub**) that opens in the browser. For a model the runtime can run but VulKara not yet, the sentence under *What does this mean for you?* says why (a ComfyUI package from Comfy-Org, an mflux version, or a family VulKara knows but cannot run yet).
+
+**Report: runs for me** helps the project learn what works: choose the *Result* (*Runs* or *Does not run*) and *With* what you ran it (VulKara, ComfyUI or mflux), optionally the *Time per picture* in seconds and a note (up to 300 characters). The window shows the English text that goes to GitHub, line by line. **Open on GitHub** (enabled once result and runner are chosen) opens a prefilled issue in the browser; nothing is sent until you submit it there (a GitHub account is needed). The text holds the model, the source link, the stage, your answers, the Mac's name, chip and memory, the macOS and VulKara versions, but no paths, no user name and no log.
+
 How far the radar looks back: the Hugging Face list of new models holds every text-to-image upload, LoRAs included (about 60 a day in December 2026), so the radar reads about the last 8 days of it, and new GGUF files (few LoRAs) for several weeks. *Recommended, tested on 24 GB* is green like *measured on 16 GB*, but outlined. When you check a model in the list, an open info window of it shows the result at once.
 
 ### Updates

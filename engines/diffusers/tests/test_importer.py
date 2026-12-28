@@ -367,19 +367,9 @@ def _against_silent_hub(tmp_path, body, stall_s=1, timeout=5, **hub):
     return out.stdout + out.stderr, seen
 
 
-def _hub_starts_over():
-    """huggingface_hub 1.x downloads into a file of its own per try and deletes it on an error: a retry starts over
-    and no .incomplete stays behind; 0.36 (the Intel build's) keeps it and resumes."""
-    import huggingface_hub
-    return int(huggingface_hub.__version__.split(".")[0]) >= 1
-
-
 def _assert_two_tries(tmp_path, seen):
     partial = list(tmp_path.rglob("*.incomplete"))
-    if _hub_starts_over():
-        assert seen == [None, None] and not partial
-    else:
-        assert seen == [None, "bytes=%d-" % (1024 * 1024)] and partial
+    assert seen == [None, None] and not partial
 
 
 def test_a_silent_server_ends_in_download_stalled_after_one_retry(tmp_path):
@@ -402,9 +392,6 @@ def test_a_stopped_base_file_download_leaves_no_partial_file_and_raises_the_stop
     """Download-Restpunkte (0.11.6): stopping a ComfyUI base-file download (Ming's text encoder) raises the engine's
     stop exception itself (no traceback: comfy/main.py catches StopRequested) and leaves no .incomplete in base/.cache.
     Real hf_hub_download (Xet off, as the app runs it)."""
-    if not _hub_starts_over():
-        import pytest
-        pytest.skip("huggingface_hub 0.36 (Intel) takes no progress bar: the stop comes after the file")
     out, seen = _against_silent_hub(tmp_path, _BASE_INFO + (
         "class Stop(Exception): pass\n"
         "calls = []\n"
@@ -417,25 +404,7 @@ def test_a_stopped_base_file_download_leaves_no_partial_file_and_raises_the_stop
         "    print('STOPPED')\n"))
     assert "STOPPED" in out and "Traceback" not in out, out
     assert seen == [None] and (tmp_path / "M" / "base").is_dir()
-    if _hub_starts_over():
-        assert not list(tmp_path.rglob("*.incomplete"))
-
-
-def test_base_files_load_with_a_hub_without_a_progress_bar_argument(tmp_path, monkeypatch):
-    """huggingface_hub 0.36 (the Intel build's) has no tqdm_class on hf_hub_download: the base file still loads
-    (on 1.x the bar reports and carries a stop, see above)."""
-    import huggingface_hub
-
-    def hub_036(repo_id, filename, *, local_dir=None, token=None):
-        path = os.path.join(local_dir, filename)
-        os.makedirs(local_dir, exist_ok=True)
-        with open(path, "wb") as f:
-            f.write(b"x")
-        return path
-    monkeypatch.setattr(huggingface_hub, "hf_hub_download", hub_036)
-    files = importer._comfy_base_files({"base_files": {"text_encoder": "te.safetensors"}, "base_repo": "org/repo"},
-                                       tmp_path / "M", None, report=lambda stage, pct: None)
-    assert files == {"text_encoder": os.path.join("base", "te.safetensors")}
+    assert not list(tmp_path.rglob("*.incomplete"))
 
 
 def test_a_stalled_base_file_download_ends_in_download_stalled(tmp_path):
@@ -473,8 +442,8 @@ def test_a_silent_socket_the_hub_gives_up_on_is_tried_once_more_then_download_st
         "try:\n" + _SINGLE_FILE + "except importer.DownloadStalled as e:\n    print('STALLED', e)\n"),
         stall_s=600, timeout=1)
     assert "STALLED No data arrived while downloading model file, also on a second try" in out, out
-    # two tries of ours, the hub's own resumes in between; 0.36 resumes our second try too (no second GET without Range)
-    assert seen.count(None) == (2 if _hub_starts_over() else 1) and len(seen) > 2
+    # two tries of ours, the hub's own resumes in between
+    assert seen.count(None) == 2 and len(seen) > 2
 
 
 def test_a_failing_progress_report_does_not_end_the_stall_check(tmp_path, monkeypatch):
@@ -496,7 +465,7 @@ def test_a_failing_progress_report_does_not_end_the_stall_check(tmp_path, monkey
 
 
 def test_a_timeout_wrapped_as_connection_error_counts_as_a_stall():
-    """requests (hub 0.36, Intel) turns urllib3's ReadTimeoutError in the body into a ConnectionError (models.py
+    """requests turns urllib3's ReadTimeoutError in the body into a ConnectionError (models.py
     `raise ConnectionError(e)` in its except): the timeout is found in the chain. A plain ConnectionError (server
     unreachable) stays one."""
     class ReadTimeoutError(Exception):

@@ -13,6 +13,7 @@ the sound are taken from its decoders here and written with PyAV (H.264 with App
 in the metadata, and the start picture's one-frame compression goes through PyAV as in Lightricks' own pipeline.
 """
 import glob
+import math
 import os
 import sys
 import tempfile
@@ -43,9 +44,13 @@ def frames_request(job, fps, arch):
     return frames_for(float(job.get("video_seconds") or 2), fps)
 
 
-def step_weights(frames):
-    """A stage-2 step and the decode in stage-1 steps. A stage-2 step grows with the length (MEASUREMENTS 7dr, 704x704:
-    2.4 stage-1 steps at 2 s, 6.7 at 20 s); the decode stays about 2 at every length."""
+def step_weights(frames, width, height, arch):
+    """A stage-2 step and the decode in stage-1 steps. LTX-2.5: a stage-2 step grows with the length (MEASUREMENTS 7dr,
+    704x704: 2.4 stage-1 steps at 2 s, 6.7 at 20 s); the decode stays about 2 at every length. LTX-2.3: both grow with
+    frames x megapixels on one log curve (7dv: 1.8 and 0.8 at 2 s 768x512, 5.2 and 2.2 at 10 s 704x704)."""
+    if arch == "ltx23":
+        t = math.log(max(1.0, frames * width * height / 1e6))
+        return max(1.0, 1.8 * t - 3.6), max(1.0, 0.7 * t - 1.1)
     return 2 + frames / 100, 2.0
 
 
@@ -55,8 +60,8 @@ class ProgressTracker:
     own loop are done; counting reports instead goes wrong: LTX-2.5's loop breaks off at its last step (no report after
     it), LTX-2.3's runs out (one more)."""
 
-    def __init__(self, frames, progress):
-        self.stage2, decode = step_weights(frames)
+    def __init__(self, weights, progress):
+        self.stage2, decode = weights
         self.total = 8 + 3 * self.stage2 + decode
         self.progress = progress
         self.loops = []
@@ -276,7 +281,8 @@ def run(job, model_dir, gemma_dir, images_dir, stop=None, state=None, progress=N
     # the time left comes from the progress (queue.ts): weighted, or a 20 s clip showed 5 min left where 38 were
     # shortcut: "Automatic" counts as 5 s (the chosen lengths in 7dr: 3.7-5.7 s), a longer choice shows too little time
     # left at first; upgrade by reading the chosen length once the duration head has decided
-    tracker = ProgressTracker(num_frames if not auto else frames_for(5.0, fps), progress)
+    planned = num_frames if not auto else frames_for(5.0, fps)
+    tracker = ProgressTracker(step_weights(planned, width, height, arch), progress)
 
     def on_step(loop, done):
         if stop and stop():

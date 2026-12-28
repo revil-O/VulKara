@@ -46,4 +46,48 @@ describe('secondary windows', () => {
     }
     expect(v.radarAction({ type: 'check', id: 'hf:a' }, undefined)).toBeUndefined()
   })
+
+  it('gives a size only for an id the window shows', () => {
+    const shown = { entries: [{ id: 'hf:a' }] } as RadarModel
+    expect([v.radarShows('hf:a', shown), v.radarShows('hf:b', shown), v.radarShows(5, shown), v.radarShows('hf:a', undefined)]).toEqual([true, false, false, false])
+  })
+
+  it('refuses a report for an id the window does not show, or with values outside the lists', () => {
+    const m = { lead: { id: 'hf:a' }, entries: [{ id: 'hf:a' }] } as RadarModel
+    expect(v.radarReport({ id: 'other', result: 'runs', runner: 'comfyui' }, m)).toBeUndefined()
+    expect(v.radarReport({ id: 'hf:a', result: 'ok', runner: 'comfyui' }, m)).toBeUndefined()
+    expect(v.radarReport({ id: 'hf:a', result: 'runs', runner: 'a1111' }, m)).toBeUndefined()
+    expect(v.radarReport({ id: 'hf:a', result: 'runs', runner: 'comfyui' }, undefined)).toBeUndefined()
+  })
+
+  it('accepts a report without result or runner (live text) and keeps refusing wrong values', () => {
+    const m = { lead: { id: 'hf:a' }, entries: [{ id: 'hf:a' }] } as RadarModel
+    expect(v.radarReport({ id: 'hf:a' }, m)).toEqual({ id: 'hf:a' })
+    expect(v.radarReport({ id: 'hf:a', result: 'runs' }, m)).toEqual({ id: 'hf:a', result: 'runs' })
+    expect(v.radarReport({ id: 'hf:a', runner: 'x' }, m)).toBeUndefined()
+    expect(v.radarReport({ id: 'hf:a', result: 'runs', runner: 'mflux' }, m)).toEqual({ id: 'hf:a', result: 'runs', runner: 'mflux' })
+  })
+
+  it('reports the stage the radar holds now, not the one the window opened with', () => {
+    const shown = { lead: { id: 'hf:a' }, entries: [{ id: 'hf:a', stage: 'D', url: 'https://huggingface.co/a' }] } as RadarModel
+    const now = [{ id: 'hf:a', stage: 'C', url: 'https://huggingface.co/a' }] as RadarModel['entries']
+    expect(v.reportedEntry('hf:a', shown, now)?.stage).toBe('C')
+    expect(v.reportedEntry('hf:a', shown, [])?.stage).toBe('D')  // gone from the radar: what the window shows
+    expect(v.reportedEntry('hf:b', shown, now)).toBeUndefined()
+  })
+
+  it('opens GitHub only with result and runner chosen', () => {
+    expect(v.radarReportComplete({ id: 'a' })).toBe(false)
+    expect(v.radarReportComplete({ id: 'a', result: 'runs' })).toBe(false)
+    expect(v.radarReportComplete({ id: 'a', result: 'runs', runner: 'mflux' })).toBe(true)
+  })
+
+  it('drops a bad number and cuts a long note', () => {
+    const m = { lead: { id: 'hf:a' }, entries: [{ id: 'hf:a' }] } as RadarModel
+    const r = v.radarReport({ id: 'hf:a', result: 'fails', runner: 'mflux', seconds: -3, note: 'x'.repeat(10_000) }, m)!
+    expect(r.seconds).toBeUndefined()
+    expect(r.note!.length).toBe(300)
+    expect(v.radarReport({ id: 'hf:a', result: 'runs', runner: 'mflux', seconds: NaN }, m)!.seconds).toBeUndefined()
+    expect(v.radarReport({ id: 'hf:a', result: 'runs', runner: 'mflux', seconds: 12.34, note: '  ' }, m)).toEqual({ id: 'hf:a', result: 'runs', runner: 'mflux', seconds: 12.3 })
+  })
 })

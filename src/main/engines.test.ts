@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const edition = vi.hoisted(() => ({ mlx: true, comfyui: true, arch: 'arm64' }))
+const edition = vi.hoisted(() => ({ comfyui: true }))
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp', isPackaged: false, getAppPath: () => '/tmp' }, net: {}, safeStorage: {} }))
 vi.mock('./settings', () => ({ getSettings: () => ({ runtime: 'auto' }), engineEnv: () => ({}), onSettingChanged: () => {} }))
 vi.mock('./runtimes', () => ({ runtimePython: () => '/python', engineCommand: () => ({}) }))
@@ -22,16 +22,9 @@ function job(arch: string, manifest: Record<string, unknown> = {}): Record<strin
 }
 
 describe('engineFor: the pre-quantized MLX packages', () => {
-  afterEach(() => { edition.mlx = true })
-
   it('runs an MLX package only with MLX', () => {
     expect(engineFor(job('z_image_mlx'))).toBe('mlx')
     expect(engineFor(job('flux2_klein_mlx'))).toBe('mlx')
-  })
-
-  it('refuses an MLX package on the Intel build', () => {
-    edition.mlx = false
-    expect(() => engineFor(job('flux2_klein_mlx'))).toThrow()
   })
 
   it('refuses an MLX package with an input picture, a mask or a control picture', () => {
@@ -80,5 +73,16 @@ describe('engineFor after MLX refused a Qwen-Image 2.1 job', () => {
     const first = job('qwen_image21', { runtime: 'diffusers' })
     refusedByMlx(first, 'memory')
     expect(engineFor({ model_dir: first.model_dir })).toBe('diffusers')
+  })
+})
+
+describe('engineFor: a restricted build without ComfyUI', () => {
+  afterEach(() => { edition.comfyui = true })
+
+  it('refuses a ComfyUI model there and runs it otherwise', () => {
+    const comfy = job('ming', { runtime: 'comfyui' })
+    expect(engineFor(comfy)).toBe('comfyui')
+    edition.comfyui = false
+    expect(() => engineFor(comfy)).toThrow(/does not include/)
   })
 })

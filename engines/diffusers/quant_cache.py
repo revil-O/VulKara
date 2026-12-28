@@ -31,7 +31,7 @@ def _versions():
     def version(p):
         try:
             return md.version(p)
-        except md.PackageNotFoundError:  # the Intel build has no optimum-quanto
+        except md.PackageNotFoundError:  # the MLX and ComfyUI runtimes have no optimum-quanto
             return "-"
     return {p: version(p) for p in ("torch", "optimum-quanto", "transformers", "diffusers")}
 

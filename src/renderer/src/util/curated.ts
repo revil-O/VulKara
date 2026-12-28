@@ -4,7 +4,7 @@
 
 import list from '@shared/data/curated_models.json'
 import licences from '@shared/data/licenses.json'
-import { EDITION, INTEL_FAMILIES, commerciallyUsable, type Edition } from '@shared/edition'
+import { EDITION, commerciallyUsable, type Edition } from '@shared/edition'
 import type { ImportRequest } from '@shared/api'
 import type { LoraHit } from '@shared/lora_bases'
 import type { Asset } from '@shared/types'
@@ -45,8 +45,6 @@ const ALL = list as CuratedModel[]
 export const offers = (e: Edition, m: CuratedModel): boolean => (!e.commercialModelsOnly || commerciallyUsable(licences.models.find((l) => l.id === m.id)))
   && (e.explicitContent === 'choice' || !m.nsfw)
   && (e.comfyui || !COMFY_ONLY.includes(m.family))
-  && (e.arch === 'arm64' || INTEL_FAMILIES.includes(m.family))
-  && (e.mlx || !m.mlx)
 
 /** The recommended models this edition offers. */
 export const CURATED = ALL.filter((m) => offers(EDITION, m))

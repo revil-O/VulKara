@@ -175,17 +175,16 @@ export function engineFor(job: Record<string, unknown>): RuntimeId {
   const m = readManifest(String(job.model_dir ?? ''))
   if (!m) throw new Error(t('main.engines.modelGone'))
   if (m.runtime === 'comfyui') {
-    if (!EDITION.comfyui) throw new Error(t('main.engines.needsAppleChipComfy'))  // the Intel build
+    if (!EDITION.comfyui) throw new Error(t('main.engines.comfyNotInBuild'))  // a restricted build
     return 'comfyui'
   }
   if (m.arch && MLX_ONLY.includes(m.arch)) {
-    if (!EDITION.mlx) throw new Error(t('main.engines.needsAppleChip'))  // the Intel build
     const pictures = job.input_image || job.mask_image || job.controlnet_image || (job.reference_images as unknown[] | undefined)?.length
     if (MLX_TEXT_ONLY.includes(m.arch) && pictures) throw new Error(t('main.engines.mlxTextOnly'))
     return 'mlx'
   }
   const preferred = getSettings().runtime
-  const mlxCan = EDITION.mlx && !!m.arch && MLX_ALSO.includes(m.arch) && m.layout === 'repo' && !job.input_image && !job.controlnet_image
+  const mlxCan = !!m.arch && MLX_ALSO.includes(m.arch) && m.layout === 'repo' && !job.input_image && !job.controlnet_image
   const roomy = !tooLargeForMlx.has(String(job.model_dir ?? '')) && !loraRefused.has(job)
   if (mlxCan && roomy && (preferred === 'mlx' || (preferred === 'auto' && runtimePython('mlx')))) return 'mlx'
   return 'diffusers'

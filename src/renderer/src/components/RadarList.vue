@@ -9,7 +9,7 @@ import type { ImportInfo, RadarEntry, RadarModel, RadarStatus } from '@shared/ap
 import { useAssetsStore } from '../stores/assets'
 import { cleanError } from '../stores/runtimes'
 import { plain, useSettingsStore } from '../stores/settings'
-import { canCheck, canImport, checkable, findEntry, groupRadar, importEntry, radarInstalled, radarResult, factLine, stageBadge } from '../util/model_radar_ui'
+import { canCheck, canImport, checkable, findEntry, groupRadar, importEntry, radarInstalled, radarResult, factLine, meaningText, stageBadge } from '../util/model_radar_ui'
 import { dateTime, t } from '../i18n'
 
 // an entry the info window asked to check: runs once the list is loaded, then the page is told
@@ -126,7 +126,7 @@ watch(() => props.autoCheck, async (id) => {
             <span class="radar-tag" :class="stageBadge(m.stage).tone">{{ t(stageBadge(m.stage).key) }}</span>
             <span v-if="m.entries.some((e) => radarInstalled(e, assets.all))" class="installed"><Check :size="14" /> {{ t('models.radar.installed') }}</span>
           </div>
-          <span>{{ t(`models.radar.info.meaning.${m.stage}`) }}</span>
+          <span>{{ meaningText(m, t) }}</span>
           <span class="dim facts">{{ factLine(m, t) }}</span>
           <p v-if="failed && failed.id === checkable(m)?.id" class="error selectable">{{ failed.text }}</p>
         </div>
