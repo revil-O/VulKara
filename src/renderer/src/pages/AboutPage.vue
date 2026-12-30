@@ -4,15 +4,14 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageFrame from '../components/PageFrame.vue'
-import ReportDialog from '../components/ReportDialog.vue'
 import { useSettingsStore } from '../stores/settings'
 import { openLink } from '../util/links'
+import { openReport } from '../util/report_open'
 import { t } from '../i18n'
 import { DISCORD_URL, LICENCE_NAME, LICENCE_URL, REPO_URL, SUPPORT_URL } from '@shared/links'
 
 const info = ref<{ name: string; version: string; electron: string; platform: string; ramGb: number; mac: string; os: string }>()
 const settings = useSettingsStore()
-const reporting = ref(false)
 // the rows of the table of what the licences require (app.about.rules)
 const RULES = ['krea', 'flux', 'ideogram', 'stability', 'euAct'] as const
 onMounted(async () => {
@@ -91,7 +90,7 @@ onMounted(async () => {
         <template v-if="REPO_URL"> {{ t('app.about.licence.sourceBefore') }} <a href="#" @click.prevent="openLink(REPO_URL)">GitHub</a>{{ t('app.about.licence.sourceAfter') }}</template>
       </p>
       <p>
-        {{ t('app.about.licence.problemBefore') }} <a href="#" @click.prevent="reporting = true">{{ t('app.about.licence.problemLink') }}</a>{{ t('app.about.licence.problemAfter') }}
+        {{ t('app.about.licence.problemBefore') }} <a href="#" @click.prevent="openReport()">{{ t('app.about.licence.problemLink') }}</a>{{ t('app.about.licence.problemAfter') }}
       </p>
       <p>
         {{ t('app.about.licence.communityBefore') }}
@@ -106,7 +105,6 @@ onMounted(async () => {
       <p>{{ t('app.about.credits.text') }}</p>
       <p class="dim">{{ t('app.about.credits.copyright') }}</p>
     </article>
-    <ReportDialog v-if="reporting" @close="reporting = false" />
   </PageFrame>
 </template>
 

@@ -560,11 +560,39 @@ two spaces, the text) to the file of this session: `logTo(<data>/logs)` at start
   files named by each part's first time stamp (the file's modification time for lines without one), then deleted.
   `pixelforge.log` is left alone.
 - `logs:sessions` lists the files (start, end = last time stamp, lines, lines matching `error|failed|traceback`,
-  current); `logs:report` takes a session id, accepts it only when it is a name of that list (`readSession`, never a
-  path from the page), redacts it and returns the text, the counts, the summary and a header (app version, macOS,
-  `describeMac`). `logs:openIssue` opens `REPO_URL/issues/new` with a title and a short body (`src/shared/report.ts`);
-  the main process builds the address, the page can not choose it. The log never goes into the URL: the page copies
-  it (`reportText`, a Markdown code block; `issueReport` keeps the newest lines within 60,000 characters).
+  current). `logs:report` takes `{ session, jobId?, description, steps }`; `reportInput` keeps only those four strings
+  (capped), so a page can send nothing else. The session id is accepted only when it is a name of that list
+  (`readSession`, never a path from the page). The main process redacts the log, the description, the steps and the
+  job with `machineContext` and returns the parts (`ReportParts`: header, description, steps, environment, job, log),
+  the counts and the summary, which also count the description, the steps and the job. It caches the parts it showed
+  per window (`webContents` id, dropped when the window is destroyed).
+- `logs:saveReport` and `logs:openIssue` take the same request but use only the cached parts (`shownParts`); when
+  the request differs from what was shown (the text was changed, or nothing was shown) they refuse with
+  `main.logs.reportNotShown`. `saveReport` (in `report_context.ts`) writes `VulKara-report-YYYY-MM-DD_HH-MM.txt`
+  (`reportFileName`) into the Downloads folder with flag `wx` (never overwrites: ` 2`, ` 3`; a write that fails removes its half file), the whole text from
+  `reportFile`, and the Finder shows it. `logs:openIssue` opens `reportIssueUrl(linkParts(parts))`: the main process
+  builds the address, the page can not choose it. Title `Problem: <start of the description>`, body with description,
+  steps, environment and job; the link stays within `ISSUE_URL_MAX` (7,500 characters) by cutting long texts, the
+  error keeps its last 800 characters in the link. The log never goes into the URL: before opening it the page copies
+  only the log for the issue (`issueLog`: the header line and the newest log lines in a code block, within `ISSUE_MAX`
+  = 60,000 characters minus `ISSUE_URL_MAX`, so pasted below the prefilled body it stays within GitHub's limit).
+  **Copy** copies the whole report (`reportBody`: header, sections and the newest log lines within `ISSUE_MAX`).
+- `src/main/report_context.ts`: `environmentLines` (VulKara, macOS, Mac model with chip and memory, free memory and
+  swap, free space on the models disk, versions of the runtimes Diffusers, MLX and ComfyUI or "not installed", the
+  settings that change a job; no folders, no keys), `jobLines`/`jobBlock` (the failed job: page, model with
+  family/arch, runtime, error, size, steps, guidance, sampler/schedule, seed, LoRA count, video length/fps/resolution,
+  the prompt only as `**** (n characters)`, start and end; model, error and note in code spans with `inert`, so an
+  `@name` or `#123` stays inert on GitHub), `linkParts`, `reportHeader`, `redactUserParts`
+  (description and steps), `shownParts`, `reportFileName`, `saveReport`. `src/shared/report.ts`: `ReportParts`,
+  `reportBody`, `issueLog`, `reportFile`, `reportIssueUrl`, `inert`. Known limit: the job block names the model's runtime; which engine
+  really ran is not recorded.
+- Renderer: `util/report_open.ts` (`openReport(jobId?)`, `pickSession`, `plainRequest`). The dialog is one for the
+  whole app (`App.vue`); the header button, **Report** on a failed job, Logs and About open it. `pickSession` takes
+  the session holding the job's start, else the newest earlier session with errors, else the newest.
+  `plainRequest` sends a plain object over IPC because Electron cannot clone a Vue proxy. The `logs:*` channels are
+  not in `REMOTE_CHANNELS`, so the report is not available in the remote web UI.
+- The queue writes one line when a job fails: `[queue] job <id> failed (<page>, <model folder name>): <error>`
+  (no prompt, no full path), so a failed job shows up in the session log.
 
 `src/main/log_redact.ts` (`redact(text, machineContext())`, pure, tested in `log_redact.test.ts`) replaces with
 `****`, in this order:
@@ -600,8 +628,9 @@ two spaces, the text) to the file of this session: `logTo(<data>/logs)` at start
    start-up disk, a link in `/Volumes`) as words anywhere; a folder name hidden in a path also where it appears on
    its own, unless it is kept after an app folder in another path.
 
-The dialog (`ReportDialog.vue`, opened from the Logs page and About) shows `hiddenSummary`, e.g. *Hidden: 41 paths,
-2 tokens, 3 prompts and texts*. When a log shows something these rules miss, add a realistic line to
+The dialog (`ReportDialog.vue`) builds its own summary from `counts` in the app's language (`app.report.hidden`,
+e.g. *Replaced by ****: 41 paths, 2 tokens, 3 prompts and texts*); `hiddenSummary` gives the same in English for the
+report's header line (*Log of the session started …, 120 lines. Replaced by ****: 41 paths, …*). When a log shows something these rules miss, add a realistic line to
 `log_redact.test.ts` first.
 
 ## System stats and the Hardware page

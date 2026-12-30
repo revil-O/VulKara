@@ -106,7 +106,8 @@
    "clearFinished": "Erledigte entfernen",
    "none": "Noch keine Aufträge.",
    "noPrompt": "(kein Prompt)",
-   "removeFromList": "Aus der Liste entfernen"
+   "removeFromList": "Aus der Liste entfernen",
+   "report": "Melden"
   },
   "labels": {
    "upscale": "Vergrößert ×{factor}",
@@ -1419,7 +1420,7 @@
      "github": "Release auf GitHub öffnen"
     },
     "report": {
-     "button": "Läuft bei mir melden",
+     "button": "Testergebnis melden",
      "title": "Meldung an GitHub",
      "explain": "VulKara öffnet ein vorausgefülltes Issue im Browser. Gesendet wird erst, wenn du es auf GitHub abschickst (dafür brauchst du ein GitHub-Konto). Du siehst vorher jede Zeile.",
      "result": "Ergebnis",
@@ -1432,7 +1433,8 @@
      "notePlaceholder": "optional, z. B. Bildgröße oder Fehlermeldung",
      "preview": "So geht es an GitHub:",
      "cancel": "Abbrechen",
-     "open": "Auf GitHub öffnen"
+     "open": "Auf GitHub öffnen",
+     "needChoice": "Erst Ergebnis und „Womit“ wählen."
     }
    },
    "headline": "Modell-Radar: Was gibt es Neues – und kann VulKara es?",
@@ -2108,7 +2110,7 @@
    }
   },
   "report": {
-   "hidden": "Ausgeblendet: {list}",
+   "hidden": "Ersetzt durch ****: {list}",
    "nothingFound": "Nichts Persönliches gefunden",
    "counts": {
     "paths": {
@@ -2150,7 +2152,7 @@
    },
    "title": "Problem melden",
    "choose": "Wähle die Sitzung, in der das Problem aufgetreten ist. Jeder Start von VulKara schreibt ein eigenes Protokoll; die letzten 10 werden aufbewahrt.",
-   "chooseHint": "Das Protokoll wird dir gezeigt, bevor irgendetwas die App verlässt. Dein Benutzer- und Mac-Name, die Namen deiner Volumes und Ordner, Bild- und Videonamen, Prompts, Bildbeschreibungen, Notizen, Tokens, E-Mail- und Netzwerkadressen werden durch **** ersetzt. Modellnamen, Runtime-Dateien und Fehlermeldungen bleiben: Sie zeigen, was schiefging. VulKara sendet nichts: Du kopierst das Protokoll und postest es selbst.",
+   "chooseHint": "Das Protokoll wird dir gezeigt, bevor irgendetwas die App verlässt. Dein Benutzer- und Mac-Name, die Namen deiner Volumes und Ordner, Bild- und Videonamen, Prompts, Bildbeschreibungen, Notizen, Tokens, E-Mail- und Netzwerkadressen werden durch **** ersetzt. Modellnamen, Runtime-Dateien und Fehlermeldungen bleiben: Sie zeigen, was schiefging. Der Bericht ergänzt deine Beschreibung, die Umgebung und den fehlgeschlagenen Auftrag. Du sicherst ihn als Datei, kopierst ihn oder öffnest ein vorausgefülltes GitHub-Issue; VulKara sendet nichts.",
    "noSessions": "Noch keine Sitzungsprotokolle.",
    "session": "Sitzung",
    "span": "{start} bis {end} ({length})",
@@ -2166,16 +2168,29 @@
     "other": "{n} Fehlerzeilen"
    },
    "preparing": "Wird vorbereitet …",
-   "showLog": "Protokoll zeigen",
-   "hiddenHint": "Ausgeblendet heißt durch **** ersetzt: Pfade bis zu den eigenen Ordnern der App (Modelle, LoRAs, Runtimes), die Namen deines Benutzers, Macs, deiner Volumes und Ordner, Bild- und Videonamen, Prompts und andere Texte, die du geschrieben hast, Tokens und Schlüssel, die Query-Teile von Links, E-Mail- und Netzwerkadressen, IDs. Prüfsummen, Modellnamen und Fehlermeldungen bleiben.",
-   "readFirst": "Lies das Protokoll, bevor du es postest: Ein GitHub-Issue ist öffentlich. Wenn du etwas von dir siehst, lösche es nach dem Einfügen.",
-   "logLabel": "Das Protokoll, wie es gepostet wird",
-   "dropped": "Für das Issue werden die neuesten Zeilen kopiert: {n} frühere Zeilen passen nicht in ein GitHub-Issue. „Kopieren“ nimmt das ganze Protokoll.",
+   "hiddenHint": "Durch **** ersetzt werden: Pfade bis zu den eigenen Ordnern der App (Modelle, LoRAs, Runtimes), die Namen deines Benutzers, Macs, deiner Volumes und Ordner, Bild- und Videonamen, Prompts und andere Texte, die du geschrieben hast, Tokens und Schlüssel, die Query-Teile von Links, E-Mail- und Netzwerkadressen, IDs. Prüfsummen, Modellnamen und Fehlermeldungen bleiben.",
+   "readFirst": "Lies den Text einmal durch: Steht noch etwas Privates darin, geh zurück und ändere deinen Text oder schließ das Fenster.",
+   "dropped": "In die Zwischenablage kommen die neuesten Zeilen: {n} ältere Zeilen passen nicht in ein GitHub-Issue. Die gesicherte Datei enthält das ganze Protokoll.",
    "copiedDone": "Kopiert. Füge es dort ein, wo es hilft.",
-   "issueDone": "Kopiert. Beschreibe im Browser das Problem und füge das Protokoll (⌘V) unter dem Text ein.",
-   "otherSession": "Andere Sitzung",
+   "issueDone": "Kopiert. Füge im Browser das Protokoll (⌘V) unter dem Text ein oder häng die gesicherte Datei an.",
    "copy": "Kopieren",
-   "openIssue": "GitHub-Issue öffnen"
+   "openIssue": "Auf GitHub öffnen",
+   "intro": "Beschreibe kurz, was passiert ist. VulKara legt alles bei, was zum Nachstellen nötig ist, und ersetzt persönliche Daten durch ****. Du siehst jede Zeile, bevor etwas rausgeht; gesendet wird erst auf GitHub.",
+   "description": "Was ist passiert, und was hast du erwartet?",
+   "steps": "Schritte zum Nachstellen",
+   "optional": "(optional)",
+   "job": "Auftrag",
+   "includeJob": "Fehlgeschlagenen Auftrag beilegen",
+   "failedAt": "fehlgeschlagen {time}",
+   "jobError": "Fehler: {error}",
+   "log": "Protokoll",
+   "always": "Wird immer beigelegt: VulKara-Version, macOS, Mac (Modell, Chip, Arbeitsspeicher), freier Speicher und Swap, freier Platz auf der Modellplatte, Versionen der Laufzeiten (Diffusers, MLX, ComfyUI) und die Einstellungen, die einen Auftrag verändern. Keine Ordner, keine Schlüssel, keine Prompts.",
+   "showReport": "Bericht anzeigen",
+   "reportLabel": "Bericht",
+   "back": "Zurück",
+   "save": "Als Datei sichern",
+   "savedDone": "Gespeichert in Downloads: {name} (im Finder gezeigt). Zieh die Datei ins GitHub-Issue.",
+   "explain": "„Auf GitHub öffnen“ füllt Titel, Beschreibung, Schritte, Umgebung und Auftrag ins Issue und legt das Protokoll in die Zwischenablage. Das Protokoll fügst du mit ⌘V ein oder hängst die gesicherte Datei an. Gesendet wird erst, wenn du es auf GitHub abschickst (dafür brauchst du ein GitHub-Konto)."
   },
   "contentPolicy": {
    "consent": "Dein Prompt verlangt intime Inhalte und geht von einem Bild aus.\n\nZeigt das Bild eine reale Person, brauchst du ihre Einwilligung. Intime Bilder oder Deepfakes realer Personen ohne Einwilligung sind durch die Modelllizenzen verboten (z. B. die Richtlinien zur zulässigen Nutzung von Krea 2, Stability AI und Ideogram) und in vielen Ländern strafbar.\n\nZeigt das Bild keine reale Person, oder hast du die Einwilligung der abgebildeten Person?",
@@ -2293,7 +2308,7 @@
    "captioning": "Ein Prompt wird aus einem Bild geschrieben: Erstelle Bilder, wenn er fertig ist oder abgebrochen wurde.",
    "incomplete": "Dieser Auftrag ist unvollständig.",
    "videoTooLong": "Das Video ist zu lang: dieses Modell macht höchstens {max} s.",
-   "video1080p": "1080p braucht ein Modell mit LTX-2.3 und mindestens 24 GB Arbeitsspeicher.",
+   "video1080p": "1080p braucht LTX-2.3 oder LTX-2.5 und mindestens 24 GB Arbeitsspeicher.",
    "notCommercial": "Dieser Auftrag nutzt ein Modell mit nicht-kommerzieller Lizenz, das diese Ausgabe von VulKara nicht anbietet.",
    "needsFilter": "Der Inhaltsfilter braucht die Diffusers-Runtime: Installiere sie unter Einstellungen → Runtimes.",
    "notPassed": "Das Ergebnis hat den Inhaltsfilter nicht bestanden.",
@@ -2471,6 +2486,7 @@
   },
   "logs": {
    "noLogFile": "In dieser Sitzung gibt es keine Protokolldatei.",
+   "reportNotShown": "Zeig den Bericht noch einmal an: Er hat sich geändert, seit er angezeigt wurde, und gespeichert oder gesendet wird nur, was du gesehen hast.",
    "noSession": "Diese Protokollsitzung gibt es nicht."
   },
   "scans": {

@@ -37,6 +37,7 @@ export default {
     none: 'No jobs yet.',
     noPrompt: '(no prompt)',
     removeFromList: 'Remove from the list',
+    report: 'Report',
   },
   // the labels a job keeps in English (src/renderer/src/util/labels.ts shows them in the app's language)
   labels: {

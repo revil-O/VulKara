@@ -518,7 +518,7 @@ Macht ein kurzes Video. Das können zwei Arten von Modellen (Modelle → Empfohl
 - **Länge**: 1–5 Sekunden, mit LTX-2.3 und LTX-2.5 bis 20 Sekunden (auf einem Mac mini M4 mit 16 GB brauchten 10 s etwa 15 Minuten, 20 s etwa 35 in 768 × 512; LTX-2.5 in 704 × 704 etwa 21 und 52; der Speicher bleibt gleich).
 - **Automatisch** (nur LTX-2.5, anfangs aus): Das Modell wählt die Länge nach der Beschreibung, höchstens bis zur Höchstlänge des Macs (20 s); der Regler ruht so lange. Im Test wählte es für drei Prompts 3,7 bis 5,7 s, je etwa 8 bis 11 Minuten.
 - **Bildrate** (LTX-2.3, LTX-2.5): 24 oder 30 fps.
-- **Auflösung**: 480p oder 720p, mit LTX-2.3 auf einem Mac ab 24 GB auch 1080p (LTX-2.5 bis 720p, bis es auf 24 GB gemessen ist; LTX-2.3 rundet die Seiten auf Schritte von 64 px; auf 16 GB brauchte 1080p den ganzen Speicher und etwa eine Stunde für 5 s).
+- **Auflösung**: 480p oder 720p, mit LTX-2.3 oder LTX-2.5 auf einem Mac ab 24 GB auch 1080p (LTX-2.5 dort bis 10 s: auf einem MacBook Pro M2 mit 24 GB brauchten 5 s in 1080p 75 Minuten; LTX rundet die Seiten auf Schritte von 64 px; auf 16 GB brauchte 1080p den ganzen Speicher und etwa eine Stunde für 5 s).
 - **Mit Ton** (LTX-2.3, LTX-2.5): aus macht das Video ohne Tonspur.
 
 ## 9. Vergrößern
@@ -1315,7 +1315,7 @@ etwa 4 Sekunden und fand 59 Modelle.
 
 Die Tabelle zeigt *Familie* (oder *noch keiner zugeordnet*), *Format* (z. B. *Einzeldatei*, mit dem Bibliotheks-Tag), *Größe*, *Lizenz*, *Zugang*, *Gefunden* und *Pipeline*. Die *Größe* wird beim Öffnen des Fensters bei Hugging Face bzw. Civitai gelesen und 30 Tage gemerkt: bei Hugging Face und Comfy-Org ist es das ganze Repo (alle Dateien zusammen; was VulKara davon herunterladen würde, zeigt **Prüfen**), bei Civitai der Download der neuesten Version, bei mflux gibt es keine Größe. Jede Quelle hat einen Link (**Auf Hugging Face öffnen**, **Auf Civitai öffnen**, **Release auf GitHub öffnen**), der im Browser aufgeht. Bei einem Modell, das die Laufzeit schon kann, VulKara aber noch nicht, sagt der Satz unter *Was heißt das für dich?* genauer, warum (ein ComfyUI-Paket von Comfy-Org, eine mflux-Version oder eine Familie, die VulKara kennt, aber noch nicht ausführen kann).
 
-**Läuft bei mir melden** hilft dem Projekt zu erfahren, was funktioniert: Wähle das *Ergebnis* (*Läuft* oder *Läuft nicht*) und *Womit* du es betrieben hast (VulKara, ComfyUI oder mflux), dazu optional die *Zeit je Bild* in Sekunden und einen Hinweis (bis 300 Zeichen). Das Fenster zeigt den englischen Text, der an GitHub geht, Zeile für Zeile. **Auf GitHub öffnen** (aktiv, sobald Ergebnis und Programm gewählt sind) öffnet ein vorausgefülltes Issue im Browser; gesendet wird erst, wenn du es dort abschickst (dafür brauchst du ein GitHub-Konto). Der Text enthält Modell, Quell-Link, Stufe, deine Angaben, Name, Chip und Speicher des Macs sowie die Versionen von macOS und VulKara, aber keine Pfade, keinen Benutzernamen und kein Protokoll.
+**Testergebnis melden** hilft dem Projekt zu erfahren, was funktioniert: Wähle das *Ergebnis* (*Läuft* oder *Läuft nicht*) und *Womit* du es betrieben hast (VulKara, ComfyUI oder mflux), dazu optional die *Zeit je Bild* in Sekunden und einen Hinweis (bis 300 Zeichen). Das Fenster zeigt den englischen Text, der an GitHub geht, Zeile für Zeile. **Auf GitHub öffnen** (aktiv, sobald Ergebnis und Programm gewählt sind; bis dahin steht darunter, was fehlt, und das Formular beginnt bei seiner ersten Auswahl) öffnet ein vorausgefülltes Issue im Browser; gesendet wird erst, wenn du es dort abschickst (dafür brauchst du ein GitHub-Konto). Der Text enthält Modell, Quell-Link, Stufe, deine Angaben, Name, Chip und Speicher des Macs sowie die Versionen von macOS und VulKara, aber keine Pfade, keinen Benutzernamen und kein Protokoll.
 
 Wie weit das Radar zurückschaut: Die Hugging-Face-Liste neuer Modelle enthält jeden Text-zu-Bild-Upload, auch LoRAs (im Dezember 2026 etwa 60 am Tag); das Radar liest davon etwa die letzten 8 Tage, neue GGUF-Dateien (kaum LoRAs) über mehrere Wochen. *Empfohlen, auf 24 GB getestet* ist grün wie *auf 16 GB gemessen*, aber umrandet. Prüfst du ein Modell in der Liste, zeigt ein offenes Infofenster dazu das Ergebnis sofort.
 
@@ -1723,33 +1723,51 @@ Alle Einstellungen bleiben über Neustarts hinweg erhalten.
 
 ### Ein Problem melden
 
-**Problem melden** auf der Seite Protokolle (auch verlinkt unter *Lizenz und Unterstützung* auf der Seite Über)
-bereitet ein Protokoll für ein GitHub-Issue vor. Nichts verlässt den Mac, außer du postest es selbst.
+**Problem melden** im Seitenkopf (neben den Knöpfen für Version und Discord) bereitet einen Bericht für ein
+GitHub-Issue vor. Ein fehlgeschlagener Auftrag in der Auftragsleiste hat daneben einen Knopf **Melden**, der dasselbe
+tut; auch die Seiten Protokolle und Über (*Lizenz und Unterstützung*) öffnen denselben Dialog. Im Fernzugriff über
+den Browser wird der Bericht nicht angeboten. Nichts verlässt den Mac, außer du postest es selbst.
 
 <table>
 <tr>
-<td width="50%"><img src="../screenshots/de/report_sessions.jpg" alt="Die Sitzung auswählen"></td>
-<td width="50%"><img src="../screenshots/de/report_log.jpg" alt="Das Protokoll, auf persönliche Daten geprüft"></td>
+<td width="50%"><img src="../screenshots/de/report_sessions.jpg" alt="Schritt 1: Beschreibung, Auftrag und Sitzung"></td>
+<td width="50%"><img src="../screenshots/de/report_log.jpg" alt="Schritt 2: der Bericht, auf persönliche Daten geprüft"></td>
 </tr>
 </table>
 
-1. **Wähle die Sitzung**, in der das Problem aufgetreten ist. Die Liste zeigt die letzten 10 mit dem Tag, der Zeit vom
-   Start bis zur letzten Zeile, der Zahl der Zeilen, wie viele Zeilen von einem Fehler berichten (*error*, *failed*,
-   *Traceback*) und welche *Diese Sitzung* ist. Anfangs ist die neueste frühere Sitzung mit Fehlern gewählt.
-2. **Lies das Protokoll.** **Protokoll zeigen** zeigt es mit persönlichen Daten, die durch `****` ersetzt sind, und
-   einer Zusammenfassung dessen, was ausgeblendet wurde (zum Beispiel *Hidden: 41 paths, 2 tokens, 3 prompts and
-   texts*). Ausgeblendet werden: dein Benutzername und dein Benutzerordner (als `~` gezeigt), der Name des Macs, die
-   Namen deiner Laufwerke und deiner eigenen Ordner, Dateinamen von Bildern und Videos, Prompts, Negativ-Prompts,
-   Bildbeschreibungen, Notizen, Titel und Beschreibungen, Zugriffstoken und Schlüssel, die Abfragen von Links, E-Mail-,
-   IP- und MAC-Adressen sowie IDs. Namen von Modellen und LoRAs, die eigenen Ordner der App (`models`, `loras`,
-   `runtimes`, …), Prüfsummen und Fehlermeldungen bleiben, weil sie zeigen, was schiefgelaufen ist. Lies es trotzdem,
-   bevor du es postest: Ein Issue ist öffentlich.
-3. **Kopieren** legt das Protokoll mit einem kurzen Kopf (VulKara-Version, macOS-Version, das Mac-Modell mit Chip und
-   Arbeitsspeicher) in die Zwischenablage. **GitHub-Issue öffnen** kopiert dasselbe und öffnet im Browser ein neues
-   Issue von VulKara mit einem Titel und einem kurzen Text zum Ausfüllen; füge das Protokoll darunter ein (⌘V). Ein
-   GitHub-Issue fasst etwa 65.000 Zeichen: Bei einem längeren Protokoll werden die neuesten Zeilen für das Issue kopiert,
-   und der Dialog sagt, wie viele frühere Zeilen weggelassen wurden. **Andere Sitzung** geht zurück zur Liste,
-   **Schließen** beendet.
+1. **Beschreibe es.** **Was ist passiert, und was hast du erwartet?** ist der Text des Issues; **Schritte zum
+   Nachstellen** (optional) helfen dem, der es liest. **Auftrag** erscheint, wenn du den Dialog an einem
+   fehlgeschlagenen Auftrag geöffnet hast: Seite, Modell, Zeit, Größe, Schritte, Seed und Fehler des Auftrags, mit
+   dem Kästchen **Fehlgeschlagenen Auftrag beilegen**. Unter **Protokoll** wählst du eine der letzten 10 Sitzungen:
+   von einem Auftrag aus ist die Sitzung gewählt, in der der Auftrag gestartet wurde, sonst die neueste frühere
+   Sitzung mit Fehlern, sonst diese. Eine Zeile darunter sagt, was immer beigelegt wird: VulKara-Version, macOS, Mac
+   (Modell, Chip, Arbeitsspeicher), freier Speicher und Swap, freier Platz auf dem Laufwerk der Modelle,
+   Laufzeit-Versionen und die Einstellungen, die einen Auftrag verändern. Keine Ordner, keine Schlüssel, keine
+   Prompts. **Abbrechen** schließt, **Bericht anzeigen** geht weiter.
+2. **Prüfe den Bericht.** Er ist auf Englisch geschrieben, für ein öffentliches Issue: **What happened**, **Steps to
+   reproduce**, **Environment** (VulKara, macOS und Mac; freier Speicher und Swap; freier Platz auf dem Laufwerk der
+   Modelle; die installierten Versionen von Diffusers, MLX und ComfyUI oder *not installed*; Sprache, SSD-Streaming,
+   ComfyUI-Streaming, Schrittcache und *allow explicit*), **Failed job** (Seite, Modell mit Familie und Architektur,
+   Laufzeit, Fehler, Größe, Schritte, Guidance, Sampler und Zeitplan, Seed, Zahl der LoRAs, Länge, Bildrate und
+   Auflösung bei einem Video, Start und Ende; der Prompt nur als `**** (n characters)`) und das Sitzungsprotokoll.
+   Eine Zusammenfassung sagt, was durch `****` ersetzt wurde: dein Benutzername und dein Benutzerordner (als `~`
+   gezeigt), der Name des Macs, die Namen deiner Laufwerke und eigenen Ordner, Namen von Bildern und Videos, Prompts,
+   Bildbeschreibungen, Notizen, Titel, Token und Schlüssel, die Abfragen von Links, E-Mail-, IP- und MAC-Adressen und
+   IDs, auch in deiner eigenen Beschreibung und deinen Schritten. Namen von Modellen und LoRAs, die eigenen Ordner der
+   App, Prüfsummen und Fehlermeldungen bleiben, weil sie zeigen, was schiefgelaufen ist. Lies den ganzen Bericht
+   trotzdem: Ein Issue ist öffentlich. **Zurück** geht zu Schritt 1.
+3. **Weitergeben.** **Als Datei sichern** legt `VulKara-report-JJJJ-MM-TT_HH-MM.txt` im Ordner Downloads ab (eine
+   vorhandene Datei wird nie überschrieben) und zeigt sie im Finder; sie enthält den ganzen Text. **Kopieren** legt
+   den ganzen Bericht in die Zwischenablage, zum Einfügen überall: die neuesten Protokollzeilen, die in etwa 60.000
+   Zeichen passen, mit einem Hinweis, wie viele frühere Zeilen weggelassen wurden. **Auf GitHub öffnen** öffnet ein
+   neues Issue mit dem Titel *Problem: …* und schon ausgefüllter Beschreibung, Schritten, Umgebung und Auftrag und
+   legt nur das Protokoll in die Zwischenablage (die neuesten Zeilen, die neben diesem Text ins Issue passen). Der
+   Link bleibt kurz (unter etwa 7.500 Zeichen): Lange Texte werden dort gekürzt, der volle Text steht in der
+   gesicherten Datei. Füge das Protokoll mit ⌘V unter dem Text ein oder hänge die gesicherte Datei an. Nichts wird
+   gesendet, bis du das Issue auf GitHub abschickst (dafür brauchst du ein GitHub-Konto).
+
+**Als Datei sichern** und **Auf GitHub öffnen** verwenden genau den Bericht, der gezeigt wurde. Änderst du den
+Text, wähle noch einmal **Bericht anzeigen**; sonst weist der Dialog darauf hin.
 
 ## 21. Inhaltsregeln
 

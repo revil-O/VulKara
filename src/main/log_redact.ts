@@ -60,10 +60,10 @@ const LABELS: Record<RedactCategory, [string, string]> = {
   ids: ['ID', 'IDs'],
 }
 
-/** "Hidden: 41 paths, 2 tokens, 3 prompts and texts", or that nothing was found. */
+/** "Replaced by ****: 41 paths, 2 tokens, 3 prompts and texts", or that nothing was found. */
 export function hiddenSummary(counts: RedactCounts): string {
   const parts = CATEGORIES.filter((c) => counts[c] > 0).map((c) => `${counts[c]} ${LABELS[c][counts[c] === 1 ? 0 : 1]}`)
-  return parts.length ? `Hidden: ${parts.join(', ')}` : 'Nothing personal found'
+  return parts.length ? `Replaced by ****: ${parts.join(', ')}` : 'Nothing personal found'
 }
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

@@ -490,7 +490,7 @@ Makes a short video. Two kinds of models do it (Models → Recommended):
 - **Length**: 1–5 seconds, with LTX-2.3 and LTX-2.5 up to 20 seconds (on a Mac mini M4 with 16 GB 10 s took about 15 minutes, 20 s about 35 at 768 × 512; LTX-2.5 at 704 × 704 about 21 and 52; the memory stays the same).
 - **Automatic** (LTX-2.5 only, off by default): the model chooses the length from the description, at most the Mac's maximum (20 s); the slider rests meanwhile. In the test it chose 3.7 to 5.7 s for three prompts, about 8 to 11 minutes each.
 - **Frame rate** (LTX-2.3, LTX-2.5): 24 or 30 fps.
-- **Resolution**: 480p or 720p, with LTX-2.3 on a Mac from 24 GB also 1080p (LTX-2.5 up to 720p until it is measured on 24 GB; LTX-2.3 rounds the sides to steps of 64 px; on 16 GB 1080p needed all the memory and about an hour for 5 s).
+- **Resolution**: 480p or 720p, with LTX-2.3 or LTX-2.5 on a Mac from 24 GB also 1080p (LTX-2.5 there up to 10 s: on a MacBook Pro M2 with 24 GB, 5 s at 1080p took 75 minutes; LTX rounds the sides to steps of 64 px; on 16 GB 1080p needed all the memory and about an hour for 5 s).
 - **With sound** (LTX-2.3, LTX-2.5): off makes the video without a sound track.
 
 ## 9. Upscale
@@ -1229,7 +1229,7 @@ Mac mini M4 the first run took about 4 seconds and found 59 models.
 
 The table of facts shows *Family* (or *not assigned yet*), *Format* (for example *single file*, with the library tag), *Size*, *Licence*, *Access*, *Found* and *Pipeline*. *Size* is read from Hugging Face or Civitai when the window opens and kept for 30 days: for Hugging Face and Comfy-Org it is the whole repository (all files together; what VulKara would download shows **Check**), for Civitai the download of the newest version, for mflux there is no size. Each source has a link (**Open on Hugging Face**, **Open on Civitai**, **Open the release on GitHub**) that opens in the browser. For a model the runtime can run but VulKara not yet, the sentence under *What does this mean for you?* says why (a ComfyUI package from Comfy-Org, an mflux version, or a family VulKara knows but cannot run yet).
 
-**Report: runs for me** helps the project learn what works: choose the *Result* (*Runs* or *Does not run*) and *With* what you ran it (VulKara, ComfyUI or mflux), optionally the *Time per picture* in seconds and a note (up to 300 characters). The window shows the English text that goes to GitHub, line by line. **Open on GitHub** (enabled once result and runner are chosen) opens a prefilled issue in the browser; nothing is sent until you submit it there (a GitHub account is needed). The text holds the model, the source link, the stage, your answers, the Mac's name, chip and memory, the macOS and VulKara versions, but no paths, no user name and no log.
+**Report a test** helps the project learn what works: choose the *Result* (*Runs* or *Does not run*) and what you ran it with (*Run with*: VulKara, ComfyUI or mflux), optionally the *Time per picture* in seconds and a note (up to 300 characters). The window shows the English text that goes to GitHub, line by line. **Open on GitHub** (enabled once result and runner are chosen; until then a line below it says so, and the form starts on its first choice) opens a prefilled issue in the browser; nothing is sent until you submit it there (a GitHub account is needed). The text holds the model, the source link, the stage, your answers, the Mac's name, chip and memory, the macOS and VulKara versions, but no paths, no user name and no log.
 
 How far the radar looks back: the Hugging Face list of new models holds every text-to-image upload, LoRAs included (about 60 a day in December 2026), so the radar reads about the last 8 days of it, and new GGUF files (few LoRAs) for several weeks. *Recommended, tested on 24 GB* is green like *measured on 16 GB*, but outlined. When you check a model in the list, an open info window of it shows the result at once.
 
@@ -1609,31 +1609,47 @@ All settings are kept across restarts.
 
 ### Reporting a problem
 
-**Report a problem** on the Logs page (also linked under *Licence and support* on the About page) prepares a log
-for a GitHub issue. Nothing leaves the Mac unless you post it yourself.
+**Report a problem** in the page header (next to the version and Discord buttons) prepares a report for a GitHub
+issue. A failed job in the job bar has a **Report** button beside it that does the same, and the Logs page and the
+About page (*Licence and support*) open the same dialog. In the remote web UI the report is not offered. Nothing
+leaves the Mac unless you post it yourself.
 
 <table>
 <tr>
-<td width="50%"><img src="screenshots/report_sessions.jpg" alt="Choosing the session"></td>
-<td width="50%"><img src="screenshots/report_log.jpg" alt="The log, checked for personal data"></td>
+<td width="50%"><img src="screenshots/report_sessions.jpg" alt="Step 1: description, job and session"></td>
+<td width="50%"><img src="screenshots/report_log.jpg" alt="Step 2: the report, checked for personal data"></td>
 </tr>
 </table>
 
-1. **Choose the session** in which the problem happened. The list shows the last 10 with the day, the time from
-   start to the last line, the number of lines, how many lines tell of an error (*error*, *failed*, *Traceback*),
-   and which one is *This session*. The newest earlier session with errors is chosen to begin with.
-2. **Read the log.** **Show log** shows it with personal data replaced by `****`, and a summary of what was hidden
-   (for example *Hidden: 41 paths, 2 tokens, 3 prompts and texts*). Hidden are: your user name and home folder
-   (shown as `~`), the Mac's name, the names of your disks and of your own folders, picture and video file names,
-   prompts, negative prompts, captions, notes, titles and descriptions, access tokens and keys, the queries of links,
-   e-mail, IP and MAC addresses and IDs. Model and LoRA names, the app's own folders (`models`, `loras`, `runtimes`,
-   …), checksums and error messages stay, because they show what went wrong. Read it anyway before you post it: an
-   issue is public.
-3. **Copy** puts the log on the clipboard with a short header (VulKara version, macOS version, the Mac's model with
-   chip and memory). **Open GitHub issue** copies the same and opens a new issue of VulKara in the browser, with a
-   title and a short text to fill in; paste the log below it (⌘V). A GitHub issue takes about 65,000 characters: for
-   a longer log, the newest lines are copied for the issue and the dialog says how many earlier lines were left
-   out. **Other session** goes back to the list, **Close** ends.
+1. **Describe it.** **What happened, and what did you expect?** is the text of the issue; **Steps to reproduce**
+   (optional) helps whoever reads it. **Job** appears when you opened the dialog from a failed job: the job's page,
+   model, time, size, steps, seed and error, with a checkbox **Include the failed job**. Under **Log** choose one of
+   the last 10 sessions: from a job, the session in which the job started is chosen, otherwise the newest earlier
+   session with errors, otherwise this one. A line below says what is always attached: VulKara version, macOS, Mac
+   (model, chip, memory), free memory and swap, free space on the models disk, runtime versions and the settings that
+   change a job. No folders, no keys, no prompts. **Cancel** closes, **Show report** goes on.
+2. **Check the report.** It is written in English, for a public issue: **What happened**, **Steps to reproduce**,
+   **Environment** (VulKara, macOS and Mac; free memory and swap; free space on the models disk; the installed
+   versions of Diffusers, MLX and ComfyUI or *not installed*; language, SSD streaming, ComfyUI streaming, step cache
+   and *allow explicit*), **Failed job** (page, model with family and architecture, runtime, error, size, steps,
+   guidance, sampler and schedule, seed, number of LoRAs, length, frame rate and resolution of a video, start and
+   end; the prompt only as `**** (n characters)`) and the session log. A summary says what was replaced by `****`:
+   your user name and home folder (shown as `~`), the Mac's name, the names of your disks and own folders, picture
+   and video names, prompts, captions, notes, titles, tokens and keys, the queries of links, e-mail, IP and MAC
+   addresses and IDs, also in your own description and steps. Model and LoRA names, the app's own folders,
+   checksums and error messages stay, because they show what went wrong. Read the whole report anyway: an issue is
+   public. **Back** returns to step 1.
+3. **Send it on.** **Save as file** puts `VulKara-report-YYYY-MM-DD_HH-MM.txt` in the Downloads folder (an existing
+   file is never overwritten) and shows it in the Finder; it holds the whole text. **Copy** puts the whole report on
+   the clipboard, for pasting anywhere: the newest log lines that fit about 60,000 characters, with a note of how
+   many earlier lines were left out. **Open on GitHub** opens a new issue with the title *Problem: …* and the
+   description, steps, environment and job already filled in, and puts only the log on the clipboard (the newest
+   lines that fit into the issue beside that text). The link is kept short (under about 7,500 characters): long
+   texts are cut there, the full text is in the saved file. Paste the log with ⌘V below the text or attach the saved
+   file. Nothing is sent until you submit the issue on GitHub (you need a GitHub account for that).
+
+**Save as file** and **Open on GitHub** use exactly the report that was shown. If you change the text, choose
+**Show report** again; otherwise the dialog says so.
 
 ## 21. Content rules
 

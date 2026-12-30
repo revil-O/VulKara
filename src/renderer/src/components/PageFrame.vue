@@ -4,10 +4,11 @@
 // the right for the settings of the page.
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowUpCircle, MessagesSquare, Tag } from '@lucide/vue'
+import { ArrowUpCircle, Bug, MessagesSquare, Tag } from '@lucide/vue'
 import { DISCORD_URL } from '@shared/links'
 import { isRemote } from '../remote_vk'
 import { openLink } from '../util/links'
+import { openReport } from '../util/report_open'
 import { useAppUpdateStore } from '../stores/appUpdate'
 import { t } from '../i18n'
 
@@ -29,6 +30,9 @@ onMounted(() => { if (community) updates.start() })
       </div>
       <div class="actions">
         <slot name="actions" />
+        <button v-if="community" type="button" class="btn community report" @click="openReport()">
+          <Bug :size="15" :stroke-width="1.8" />{{ t('app.report.title') }}
+        </button>
         <template v-if="community && updates.state">
           <button v-if="updates.state.available" type="button" class="btn community" @click="updates.show()">
             <ArrowUpCircle :size="15" :stroke-width="1.8" />{{ t('app.update.header', { version: updates.state.available }) }}

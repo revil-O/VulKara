@@ -84,15 +84,15 @@ const samplerShown = computed({
 const controlTypes = computed(() => (does.control ? controlTypesFor(model.value?.meta) : []))
 const controlType = computed(() => controlTypes.value.find((ct) => ct.id === form.controlType))
 const autoLength = computed(() => form.videoAuto && takesAutoLength(model.value?.meta))
-// 1080p video: LTX-2.3 only, and only from 24 GB (on 16 GB it needed 15.96 GB, swapped and took an hour for 5 s)
+// 1080p video: LTX-2.3 and LTX-2.5 (10 s there), only from 24 GB (on 16 GB it needed 15.96 GB, swapped and took an hour for 5 s)
 const system = useSystemStore()
 system.loadHardware().catch(() => {})  // the remote web UI may not ask; 1080p then stays hidden
 const offers1080p = computed(() => takes1080p(model.value?.meta) && (system.hardware?.ramGb ?? 0) >= VIDEO_1080P_MIN_RAM_GB)
 // immediate: a saved 1080p (or length) is checked at mount too; before the model is known nothing is changed, before the hardware is known only the length is cut
-watch([offers1080p, () => model.value?.meta, () => system.hardware], () => {
+watch([offers1080p, () => model.value?.meta, () => system.hardware, () => form.videoResolution], () => {
   if (!model.value) return
   if (system.hardware && form.videoResolution === '1080p' && !offers1080p.value) form.videoResolution = '720p'
-  form.videoSeconds = Math.min(form.videoSeconds, maxVideoSeconds(model.value?.meta))
+  form.videoSeconds = Math.min(form.videoSeconds, maxVideoSeconds(model.value?.meta, form.videoResolution))
 }, { immediate: true })
 const sizes = computed(() => model.value?.meta.resolutions?.length ? model.value.meta.resolutions : DEFAULT_SIZES)
 const native = computed<[number, number]>(() => {
@@ -511,14 +511,14 @@ const labelPreview = computed(() => {
 
           <template v-if="mode === 'video'">
             <label class="field">
-              <span>{{ t('generate.panel.length') }} <b>{{ autoLength ? t('generate.panel.lengthUpTo', { max: maxVideoSeconds(model?.meta) }) : `${form.videoSeconds} s` }}</b></span>
-              <input v-model.number="form.videoSeconds" type="range" min="1" :max="maxVideoSeconds(model?.meta)" :disabled="autoLength" />
+              <span>{{ t('generate.panel.length') }} <b>{{ autoLength ? t('generate.panel.lengthUpTo', { max: maxVideoSeconds(model?.meta, form.videoResolution) }) : `${form.videoSeconds} s` }}</b></span>
+              <input v-model.number="form.videoSeconds" type="range" min="1" :max="maxVideoSeconds(model?.meta, form.videoResolution)" :disabled="autoLength" />
               <!-- Automatic may make the longest video: its hint tells the time of that -->
               <small class="dim">{{ t(autoLength || form.videoSeconds > 5 ? 'generate.panel.lengthLongHint' : 'generate.panel.lengthHint') }}</small>
             </label>
             <label v-if="takesAutoLength(model?.meta)" class="check">
               <input v-model="form.videoAuto" type="checkbox" /> {{ t('generate.panel.lengthAuto') }}
-              <HintBadge :text="t('generate.panel.lengthAutoHint', { max: maxVideoSeconds(model?.meta) })" />
+              <HintBadge :text="t('generate.panel.lengthAutoHint', { max: maxVideoSeconds(model?.meta, form.videoResolution) })" />
             </label>
             <label v-if="takesFps(model?.meta)" class="field">
               <span>{{ t('generate.panel.frameRate') }}</span>

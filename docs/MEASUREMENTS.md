@@ -4331,3 +4331,65 @@ warm-up), which the queue's average includes, the same effect as the +55 % first
 would have shown about −31 % at the end of stage 1 here. Leaving the warm-up out of the queue's estimate is a later
 item (it changes every engine's time left).
 
+## 7dw. The time left without a slow first step, all engines (2026-12-29, Mac mini M4 16 GB)
+
+Question (0.11.19): 7du and 7dv showed the time left too long early in an LTX video, because the queue's estimate
+(`queue.ts`: the average time per percent since the first progress report) keeps a slow first step gap. Is that so for
+every engine, and does counting from the second report help?
+
+Setup: test build of 0.11.18 from a mounted DMG, own profile, one job per model one after the other under the shared
+test queue lock, no other job; the page read the queue every 250 ms and stamped every progress change. Prompt "a red fox
+sitting in fresh snow in a pine forest, morning light, detailed fur" (videos: "a red fox walks through fresh snow in a
+pine forest, morning light, quiet wind"), seed 7, pictures 1024×1024 (DreamShaper 512×512) with 20 steps, videos
+704×704. Both estimates replayed from the same stamps: *old* counts from the first report, *new* gives the same first
+value and from the third report on counts from the second. Off = shown minus real time left, of the real time left.
+
+| Model (engine) | Whole job | Gaps between the first reports | Off, old | Off, new |
+|---|---:|---|---|---|
+| RealVisXL V5.0 (Diffusers) | 180 s | 3.8 s each | −5 … −9 % to the middle | same |
+| DreamShaper 8 (Diffusers) | 16 s | 0.5–0.8 s | +12 % at 15 %, then −1 … −12 % | +34 % at 15 %, then same |
+| FLUX.2 [klein] 4B (Diffusers) | 233 s | 11 s each | −2 … −4 % | same |
+| FLUX.3 [klein] 6 bit (MLX) | 283 s | 13 s each | −1 … −4 % | same |
+| Anima Turbo (ComfyUI) | 151 s | 5.8 s each | −7 … −13 % | same |
+| Z-Image Turbo (Diffusers) | 360 s | 17 s each | 0 … −3 % | same |
+| LTX-2.3 MLX 4 bit, 4 s | 581 s | 23 s, **47 s**, 33 s, 23 s | +51 / +28 / +16 / +9 % (steps 3–6) | +23 / +3 / −4 / −8 % |
+| LTX-2.5 MLX 4 bit, 2 s | 321 s | 18 s each | +9 … +13 % in stage 1 | same |
+
+No picture model has a slow first step: the load before the first report is not counted today either. DreamShaper's
++34 % is one report 0.5 s after the last, about one poll's resolution. In this LTX-2.3 run the second stage-1 step took
+twice as long as the others (it ran right after Z-Image; not checked why); counting from the second report brings the
+time left within ±10 % from 20 % on instead of from 35 %. LTX-2.5 showed no slow step in this run.
+
+Since 0.11.19 the queue counts so (`etaStart` in `queue.ts`); the seconds per step and the load time still count from the
+first report, so benchmark numbers stay comparable. Check with the 0.11.19 test build, the same LTX-2.3 job: whole job
+515 s, every stage-1 step 22.6–23.1 s (no slow step this time); shown time left −5 / −8 / −8 / −9 / −9 / −10 / −11 %
+in stage 1, −7 % and −8 % after the stage-2 steps, −17 % when the decode starts — the new estimate as replayed (1–2
+points more than the old one without a slow step).
+
+Seen on the way, not changed: pictures end with the decode and saving after the 100 % report (RealVisXL about 8 s), so
+the last reports show too little (−20 % at 77 %, −60 % at 95 %); LTX-2.3 jumps to +30 % (new +20 %) when stage 2
+starts; a 2 s LTX-2.5 clip shows +11 … +24 %.
+
+## 7dx. LTX-2.5 at 1080p on 24 GB (2026-12-29/30, MacBook Pro M2 24 GB)
+
+The Mac mini has 16 GB, so this one was measured on the M2 (the user's one-off exception to "every test on the mini").
+VulKara and large programs closed, no restart, swap 1.2 GB at the start. Probe through the engine's own `ltx23.run`
+(arch `ltx25`, ltx-2.5-mlx-q4 copied to the internal SSD), 1920 × 1088, 24 fps, prompt "a red fox walks through fresh
+snow in a pine forest, morning light, quiet wind", seed 7, one process per run, one after another. Guard: a run stops
+when swap grows more than 8 GB over its start, or after 90 min (1 + 1 steps) or 3.5 h (full steps). With 1 + 1 steps the
+memory is that of the length (7dp), so they find the limit fast; the full run gives time and picture.
+
+| Run | Stage 1 | Stage 2 | Decoding | Whole job | MLX peak | Swap growth | Result |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 5 s, 121 frames, 1 + 1 steps | 148 s (8,160 tokens) | 1,041 s (32,640) | 259 s | 1,493 s | 15.96 GB | +2.8 GB | runs |
+| 10 s, 241 frames, 1 + 1 steps | 364 s (15,810) | 3,263 s (63,240) | 528 s | 4,203 s | 16.24 GB | +2.4 GB | runs |
+| 20 s, 481 frames, 1 + 1 steps | 1,006 s | not done after 72 min (124,440) | – | stopped at 90 min | – | up to +6.9 GB | stopped by the time guard; no Metal error |
+| **5 s, 121 frames, full steps (8 + 3)** | 8 × ~148 s | 3 × ~1,000 s | 243 s | **4,475 s (75 min)** | 15.96 GB | none | runs |
+
+The memory held at every length (no `metal::malloc`, the lazy AdaLN of 7dp carries over to LTX-2.5); what grows is the
+time: a stage-2 step takes about three times as long at twice the length. Projected with full steps (not measured):
+10 s about 3.7 h, 20 s over 10 h. Seen (first, middle and last frame, the middle one at full size): the same fox
+throughout, four legs and tail, sharp fur, trees and snow; AAC sound track at -24 dB mean.
+
+Result: since 0.11.19 LTX-2.5 takes 1080p on Macs from 24 GB, at most 10 s there (`maxVideoSecondsFor` in
+`video_limits.ts`, `LTX25_1080P_MAX_SECONDS` in `ltx23.py`, also for Automatic); 720p stays at 20 s.

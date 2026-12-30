@@ -212,6 +212,7 @@ describe('radar info window', () => {
     for (const library of ['weird', null, 'constructor']) expect(meaning(model({ ...tatami, library }))).toEqual({ key: 'models.radar.info.meaning.D_comfy_any' })
     expect(meaning(model(iris))).toEqual({ key: 'models.radar.info.meaning.D_mflux', params: { release: '0.24.0' } })
     expect(meaning(model(entry('mflux', { stage: 'D', url: 'https://github.com/mflux-community/mflux/releases' }))).key).toBe('models.radar.info.meaning.D_mflux_any')
+    expect(meaning(model(entry('mflux', { stage: 'D', url: 'https://github.com/mflux-community/mflux/releases/tag/v.0.24' }))).key).toBe('models.radar.info.meaning.D_mflux_any')
     const foreign = { ...tatami, reason: 'foreign family', family: 'moss_image' }
     expect(meaning(model(foreign))).toEqual({ key: 'models.radar.info.meaning.D_foreign', params: { family: 'MOSS-Image' } })
     expect(meaning(model(entry('hf', { stage: 'D' }))).key).toBe('models.radar.info.meaning.D')

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { ISSUE_BODY, issueReport, issueUrl, radarReportText, radarReportUrl, reportText } from './report'
+import { ISSUE_MAX, issueLog, issueReport, radarReportText, radarReportUrl, reportBody, reportFile, reportIssueUrl, reportText, type ReportParts } from './report'
 
 describe('problem report', () => {
   it('puts the log into a code block under the header', () => {
@@ -21,13 +21,6 @@ describe('problem report', () => {
     expect(issueReport('header', 'short')).toEqual({ text: reportText('header', 'short'), dropped: 0 })
   })
 
-  it('opens the new-issue page of the repository with a title and body, never the log', () => {
-    const url = new URL(issueUrl('https://github.com/owner/App'))
-    expect(url.origin + url.pathname).toBe('https://github.com/owner/App/issues/new')
-    expect(url.searchParams.get('title')).toBe('Problem: ')
-    expect(url.searchParams.get('body')).toBe(ISSUE_BODY)
-    expect(issueUrl()).toMatch(/^https:\/\/github\.com\/revil-O\/VulKara\/issues\/new\?title=/)
-  })
 })
 
 describe('radar report', () => {
@@ -65,5 +58,100 @@ describe('radar report', () => {
     const u = new URL(radarReportUrl(text, 'Comfy-Tatami'))
     expect(u.searchParams.get('body')).toBe(text)
     expect(u.searchParams.get('title')).toBe('Radar: Comfy-Tatami')
+  })
+})
+
+describe('problem report 2', () => {
+  const parts: ReportParts = {
+    header: 'VulKara 0.11.19 · macOS 27.0', description: 'It crashes', steps: '1. Open\n2. Generate',
+    environment: ['VulKara 0.11.19 · macOS 27.0 · Mac mini, M4, 16 GB', 'Free memory: 3 GB'],
+    job: ['Page: Image', 'Prompt: **** (42 characters)'], log: 'line a\nline b\n',
+  }
+  const at = (t: string, h: string): number => { const i = t.indexOf(h); expect(i).toBeGreaterThanOrEqual(0); return i }
+
+  it('lists the sections in order with English headings and the log fence last', () => {
+    const t = reportFile(parts)
+    const order = ['**What happened**', '**Steps to reproduce**', '**Environment**', '**Failed job**', '```text'].map((h) => at(t, h))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(t.startsWith('VulKara 0.11.19 · macOS 27.0\n\n')).toBe(true)
+    expect(t).toContain('Free memory: 3 GB')
+    expect(t.endsWith('```\n')).toBe(true)
+  })
+  it('gives (not given) for an empty description or steps and skips the job block without a job', () => {
+    const t = reportFile({ ...parts, description: ' ', steps: '', job: undefined })
+    expect(t).toContain('**What happened**\n(not given)')
+    expect(t).toContain('**Steps to reproduce**\n(not given)')
+    expect(t).not.toContain('**Failed job**')
+  })
+  it('reportFile keeps the whole log, reportBody keeps the newest lines that fit', () => {
+    const log = Array.from({ length: 2000 }, (_x, i) => `line ${i} ${'x'.repeat(90)}`).join('\n')
+    expect(reportFile({ ...parts, log })).toContain('line 0 ')
+    const { text, dropped } = reportBody({ ...parts, log }, 20_000)
+    expect(text.length).toBeLessThanOrEqual(20_000)
+    expect(dropped).toBeGreaterThan(0)
+    expect(text).toContain('line 1999 ')
+    expect(reportBody(parts).dropped).toBe(0)
+  })
+  it('copies only the log for the issue, the page already holds the sections; both together within ISSUE_MAX', () => {
+    const log = Array.from({ length: 2000 }, (_x, i) => `line ${i} ${'x'.repeat(90)}`).join('\n')
+    const p = { ...parts, description: 'd'.repeat(10_000), log }
+    const { text, dropped } = issueLog(p)
+    expect(text.startsWith(`${p.header}\n\n\`\`\`text\n`)).toBe(true)
+    expect(text).toContain('line 1999 ')
+    expect(dropped).toBeGreaterThan(0)
+    for (const s of ['**What happened**', '**Steps to reproduce**', '**Environment**', '**Failed job**']) expect(text).not.toContain(s)
+    const body = new URL(reportIssueUrl(p)).searchParams.get('body') ?? ''
+    expect(text.length + body.length).toBeLessThanOrEqual(ISSUE_MAX)
+    expect(issueLog(parts)).toEqual({ text: '```text\nline a\nline b\n```\n'.replace(/^/, `${parts.header}\n\n`), dropped: 0 })
+  })
+  it('builds the issue link without the log, title from the description', () => {
+    const u = new URL(reportIssueUrl({ ...parts, description: 'A & B #1\nÄrger' }, 'https://github.com/o/A'))
+    expect(u.origin + u.pathname).toBe('https://github.com/o/A/issues/new')
+    expect(u.searchParams.get('title')).toBe('Problem: A & B #1 Ärger')
+    const body = u.searchParams.get('body') ?? ''
+    expect(body).toContain('A & B #1\nÄrger')
+    expect(body).toContain('Free memory: 3 GB')
+    expect(body).toContain('The log: attached as a file or pasted below (VulKara copied it with personal data replaced by ****).')
+    expect(body).not.toContain('line a')
+    expect(u.searchParams.get('title')?.length).toBeLessThanOrEqual('Problem: '.length + 60)
+  })
+  it('keeps the link within 7,500 characters for a 10,000-character description and says so', () => {
+    const url = reportIssueUrl({ ...parts, description: 'Ä&#\n'.repeat(2500) })
+    expect(url.length).toBeLessThanOrEqual(7500)
+    const body = new URL(url).searchParams.get('body') ?? ''
+    expect(body).toContain('… (full text in the attached report)')
+    expect(body).toContain('Free memory: 3 GB')
+    expect(body).toContain('The log: attached')
+  })
+  it('cuts steps, then job lines, when a job error of 50 lines is too much; never the environment', () => {
+    const job = ['Page: Image', ...Array.from({ length: 50 }, (_x, i) => `Error: line ${i} ${'ö&'.repeat(40)}`)]
+    const url = reportIssueUrl({ ...parts, description: 'd'.repeat(10_000), steps: 's'.repeat(10_000), job })
+    expect(url.length).toBeLessThanOrEqual(7500)
+    const body = new URL(url).searchParams.get('body') ?? ''
+    expect(body).toContain('Free memory: 3 GB')
+    expect(body).toContain('The log: attached')
+    expect(body).toContain('Page: Image')
+    expect(body).not.toContain('Error: line 49 ')
+    expect(body).toContain('… (more in the attached report)')
+    expect(body.match(/… \(full text in the attached report\)/g)?.length).toBeGreaterThanOrEqual(1)
+  })
+  it('keeps a short description when the steps are what is too long', () => {
+    const body = new URL(reportIssueUrl({ ...parts, steps: 's'.repeat(10_000) })).searchParams.get('body') ?? ''
+    expect(body).toContain('It crashes')
+    expect(body).not.toContain('… (full text in the attached report)\n\n**Steps')
+    expect(body).toContain('… (full text in the attached report)')
+  })
+  it('keeps description and steps when only the job error is too long', () => {
+    const job = ['Page: Image', ...Array.from({ length: 50 }, (_x, i) => `Error: line ${i} ${'ö&'.repeat(40)}`)]
+    const url = reportIssueUrl({ ...parts, job })
+    expect(url.length).toBeLessThanOrEqual(7500)
+    const body = new URL(url).searchParams.get('body') ?? ''
+    expect(body).toContain('It crashes')
+    expect(body).toContain('1. Open\n2. Generate')
+    expect(body).not.toContain('(full text in the attached report)')
+    expect(body).toContain('… (more in the attached report)')
+  })
+  it('never splits a surrogate pair when cutting', () => {
+    expect(() => reportIssueUrl({ ...parts, description: '😀'.repeat(5000) })).not.toThrow()
   })
 })

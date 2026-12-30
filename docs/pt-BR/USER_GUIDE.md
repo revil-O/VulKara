@@ -502,7 +502,7 @@ Cria um vídeo curto. Dois tipos de modelos fazem isso (Modelos → Recomendados
 - **Duração**: 1–5 segundos, com o LTX-2.3 e o LTX-2.5 até 20 segundos (num Mac mini M4 com 16 GB, 10 s levaram cerca de 15 minutos e 20 s cerca de 35 em 768 × 512; o LTX-2.5 em 704 × 704 cerca de 21 e 52; a memória continua a mesma).
 - **Automática** (só LTX-2.5, desligada de início): o modelo escolhe a duração a partir da descrição, no máximo a duração máxima do Mac (20 s); enquanto isso o controle deslizante fica parado. No teste escolheu de 3,7 a 5,7 s para três prompts, cerca de 8 a 11 minutos cada.
 - **Quadros por segundo** (LTX-2.3, LTX-2.5): 24 ou 30 fps.
-- **Resolução**: 480p ou 720p, com o LTX-2.3 num Mac a partir de 24 GB também 1080p (o LTX-2.5 até 720p enquanto não for medido com 24 GB; o LTX-2.3 arredonda os lados para passos de 64 px; com 16 GB, 1080p usou toda a memória e cerca de uma hora para 5 s).
+- **Resolução**: 480p ou 720p, com o LTX-2.3 ou o LTX-2.5 num Mac a partir de 24 GB também 1080p (o LTX-2.5 ali até 10 s: num MacBook Pro M2 com 24 GB, 5 s em 1080p levaram 75 minutos; o LTX arredonda os lados para passos de 64 px; com 16 GB, 1080p usou toda a memória e cerca de uma hora para 5 s).
 - **Com som** (LTX-2.3, LTX-2.5): desligado, cria o vídeo sem faixa de som.
 
 ## 9. Ampliar
@@ -1256,7 +1256,7 @@ primeira busca levou uns 4 segundos e encontrou 59 modelos.
 
 A tabela mostra *Família* (ou *ainda não atribuída*), *Formato* (p. ex. *arquivo único*, com a etiqueta da biblioteca), *Tamanho*, *Licença*, *Acesso*, *Encontrado* e *Pipeline*. O *Tamanho* é lido no Hugging Face ou no Civitai ao abrir a janela e guardado por 30 dias: no Hugging Face e no Comfy-Org é o repositório inteiro (todos os arquivos juntos; **Verificar** mostra o que o VulKara baixaria), no Civitai o download da versão mais recente, e no mflux não há tamanho. Cada fonte tem um link (**Abrir no Hugging Face**, **Abrir no Civitai**, **Abrir o release no GitHub**) que abre no navegador. Num modelo que o runtime já roda mas o VulKara ainda não, a frase sob *O que isso significa para você?* diz por quê (um pacote do ComfyUI da Comfy-Org, uma versão do mflux ou uma família que o VulKara conhece mas ainda não consegue rodar).
 
-**Informar que roda aqui** ajuda o projeto a saber o que funciona: escolha o *Resultado* (*Roda* ou *Não roda*) e *Com o quê* você rodou (VulKara, ComfyUI ou mflux), e opcionalmente o *Tempo por imagem* em segundos e uma observação (até 300 caracteres). A janela mostra, linha a linha, o texto em inglês que vai para o GitHub. **Abrir no GitHub** (ativo quando resultado e programa estão escolhidos) abre no navegador uma issue já preenchida; nada é enviado até você publicá-la lá (é preciso uma conta do GitHub). O texto contém o modelo, o link da fonte, a etapa, suas respostas, nome, chip e memória do Mac e as versões do macOS e do VulKara, mas nenhum caminho, nenhum nome de usuário e nenhum log.
+**Informar um teste** ajuda o projeto a saber o que funciona: escolha o *Resultado* (*Roda* ou *Não roda*) e *Com o quê* você rodou (VulKara, ComfyUI ou mflux), e opcionalmente o *Tempo por imagem* em segundos e uma observação (até 300 caracteres). A janela mostra, linha a linha, o texto em inglês que vai para o GitHub. **Abrir no GitHub** (ativo quando resultado e programa estão escolhidos; até lá uma linha abaixo diz o que falta, e o formulário começa na primeira escolha) abre no navegador uma issue já preenchida; nada é enviado até você publicá-la lá (é preciso uma conta do GitHub). O texto contém o modelo, o link da fonte, a etapa, suas respostas, nome, chip e memória do Mac e as versões do macOS e do VulKara, mas nenhum caminho, nenhum nome de usuário e nenhum log.
 
 Até onde o radar olha para trás: a lista de modelos novos do Hugging Face contém cada envio de texto para imagem, inclusive LoRAs (cerca de 60 por dia em dezembro de 2026); o radar lê dela aproximadamente os últimos 8 dias, e os arquivos GGUF novos (poucos LoRAs) de várias semanas. *Recomendado, testado com 24 GB* é verde como *medido com 16 GB*, mas com contorno. Se você verificar um modelo na lista, uma janela de informações aberta dele mostra o resultado na hora.
 
@@ -1650,31 +1650,49 @@ Todos os ajustes são mantidos entre reinicializações.
 
 ### Relatar um problema
 
-**Relatar um problema** na página Registros (também com link em *Licença e suporte* na página Sobre) prepara um registro
-para uma issue no GitHub. Nada sai do Mac, a menos que você mesmo publique.
+**Relatar um problema** no cabeçalho da página (ao lado dos botões da versão e do Discord) prepara um relatório para
+uma issue no GitHub. Uma tarefa que falhou na barra de tarefas tem ao lado um botão **Relatar** que faz o mesmo, e as
+páginas Registros e Sobre (*Licença e suporte*) abrem o mesmo diálogo. No acesso remoto pelo navegador o relatório não
+é oferecido. Nada sai do Mac, a menos que você mesmo publique.
 
 <table>
 <tr>
-<td width="50%"><img src="../screenshots/pt-BR/report_sessions.jpg" alt="Escolhendo a sessão"></td>
-<td width="50%"><img src="../screenshots/pt-BR/report_log.jpg" alt="O registro, verificado quanto a dados pessoais"></td>
+<td width="50%"><img src="../screenshots/pt-BR/report_sessions.jpg" alt="Passo 1: descrição, tarefa e sessão"></td>
+<td width="50%"><img src="../screenshots/pt-BR/report_log.jpg" alt="Passo 2: o relatório, verificado quanto a dados pessoais"></td>
 </tr>
 </table>
 
-1. **Escolha a sessão** em que o problema aconteceu. A lista mostra as últimas 10 com o dia, o horário do início até a
-   última linha, o número de linhas, quantas linhas falam de um erro (*error*, *failed*, *Traceback*) e qual é a
-   *Esta sessão*. A sessão anterior mais recente com erros vem escolhida de início.
-2. **Leia o registro.** **Mostrar registro** o mostra com os dados pessoais substituídos por `****`, e um resumo do que
-   foi ocultado (por exemplo, *Hidden: 41 paths, 2 tokens, 3 prompts and texts*). São ocultados: seu nome de usuário e
-   sua pasta pessoal (mostrada como `~`), o nome do Mac, os nomes dos seus discos e das suas próprias pastas, nomes de
-   arquivos de imagem e vídeo, prompts, prompts negativos, legendas, notas, títulos e descrições, tokens de acesso e
-   chaves, as queries de links, endereços de e-mail, IP e MAC, e IDs. Nomes de modelos e LoRAs, as pastas do próprio app
-   (`models`, `loras`, `runtimes`, …), checksums e mensagens de erro ficam, porque mostram o que deu errado. Leia mesmo
-   assim antes de publicar: uma issue é pública.
-3. **Copiar** coloca o registro na área de transferência com um cabeçalho curto (versão do VulKara, versão do macOS, o
-   modelo do Mac com chip e memória). **Abrir issue no GitHub** copia o mesmo e abre uma nova issue do VulKara no
-   navegador, com um título e um texto curto a preencher; cole o registro abaixo dele (⌘V). Uma issue do GitHub aceita
-   cerca de 65.000 caracteres: para um registro mais longo, as linhas mais recentes são copiadas para a issue e o
-   diálogo diz quantas linhas anteriores ficaram de fora. **Outra sessão** volta à lista, **Fechar** encerra.
+1. **Descreva.** **O que aconteceu e o que você esperava?** é o texto da issue; **Passos para reproduzir** (opcional)
+   ajuda quem a ler. **Tarefa** aparece quando você abriu o diálogo a partir de uma tarefa que falhou: página, modelo,
+   horário, tamanho, passos, seed e erro da tarefa, com a caixa **Anexar a tarefa que falhou**. Em **Registro** você
+   escolhe uma das últimas 10 sessões: a partir de uma tarefa vem escolhida a sessão em que ela começou, senão a
+   sessão anterior mais recente com erros, senão esta. Uma linha abaixo diz o que sempre é anexado: versão do
+   VulKara, macOS, Mac (modelo, chip, memória), memória livre e swap, espaço livre no disco dos modelos, versões dos
+   runtimes e as configurações que mudam uma tarefa. Sem pastas, sem chaves, sem prompts. **Cancelar** fecha,
+   **Mostrar relatório** continua.
+2. **Confira o relatório.** Ele é escrito em inglês, para uma issue pública: **What happened**, **Steps to
+   reproduce**, **Environment** (VulKara, macOS e Mac; memória livre e swap; espaço livre no disco dos modelos; as
+   versões instaladas de Diffusers, MLX e ComfyUI ou *not installed*; idioma, streaming por SSD, streaming do
+   ComfyUI, cache de passos e *allow explicit*), **Failed job** (página, modelo com família e arquitetura, runtime,
+   erro, tamanho, passos, guidance, sampler e schedule, seed, número de LoRAs, duração, quadros por segundo e
+   resolução de um vídeo, início e fim; o prompt só como `**** (n characters)`) e o registro da sessão. Um resumo diz
+   o que foi substituído por `****`: seu nome de usuário e sua pasta pessoal (mostrada como `~`), o nome do Mac, os
+   nomes dos seus discos e pastas próprias, nomes de imagens e vídeos, prompts, legendas, notas, títulos, tokens e
+   chaves, as queries de links, endereços de e-mail, IP e MAC e IDs, também na sua própria descrição e nos seus
+   passos. Nomes de modelos e LoRAs, as pastas do próprio app, checksums e mensagens de erro ficam, porque mostram o
+   que deu errado. Leia o relatório inteiro mesmo assim: uma issue é pública. **Voltar** retorna ao passo 1.
+3. **Envie.** **Salvar como arquivo** coloca `VulKara-report-AAAA-MM-DD_HH-MM.txt` na pasta Downloads (um arquivo
+   existente nunca é sobrescrito) e o mostra no Finder; ele contém o texto completo. **Copiar** coloca o relatório
+   inteiro na área de transferência, para colar em qualquer lugar: as linhas mais recentes do registro que cabem em
+   cerca de 60.000 caracteres, com um aviso de quantas linhas anteriores ficaram de fora. **Abrir no GitHub** abre
+   uma nova issue com o título *Problem: …* e a descrição, os passos, o ambiente e a tarefa já preenchidos, e coloca
+   só o registro na área de transferência (as linhas mais recentes que cabem na issue junto com esse texto). O link é
+   mantido curto (abaixo de cerca de 7.500 caracteres): textos longos são cortados ali, o texto completo está no
+   arquivo salvo. Cole o registro com ⌘V abaixo do texto ou anexe o arquivo salvo. Nada é enviado até você publicar a
+   issue no GitHub (para isso você precisa de uma conta do GitHub).
+
+**Salvar como arquivo** e **Abrir no GitHub** usam exatamente o relatório que foi mostrado. Se você mudar o texto,
+escolha **Mostrar relatório** de novo; senão o diálogo avisa.
 
 ## 21. Regras de conteúdo
 

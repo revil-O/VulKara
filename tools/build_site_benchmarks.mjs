@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7dv). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7dx). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -1130,6 +1130,24 @@ const MORE = [
       ['after stage-2 step 1', '+8 %', 424, ['424 s', '391 s']],
       ['after stage-2 step 2', '+9 %', 247, ['247 s', '226 s']],
       ['decode starts', '+18 %', 77, ['77 s', '65 s']]] }] },
+  { id: 'time-left-first-step', tip: '7dw', title: 'The time left without a slow first step, all engines',
+    sub: 'One job per model on a Mac mini M4 with 16 GB, every progress report stamped, both ways of counting replayed from the same stamps: from the first report (up to 0.11.18) and, from the third report on, from the second (since 0.11.19). No picture model has a slow first step; in an LTX-2.3 video the second step took twice as long, and counting from the second report brings the time left within ±10 % from a fifth of the job on. Seconds per step and load time are counted as before.',
+    tables: [{ bar: true, heads: ['Model (engine), gaps between the first reports', 'whole job', 'whole job', 'off, from the first report', 'off, from the second'], rows: [
+      ['RealVisXL V5.0 (Diffusers)', '3.8 s each', 180, ['180 s', '−5 … −9 %', 'same']],
+      ['DreamShaper 8 (Diffusers)', '0.5–0.8 s', 16, ['16 s', '+12 % at 15 %, then −1 … −12 %', '+34 % at 15 %, then same']],
+      ['FLUX.2 [klein] 4B (Diffusers)', '11 s each', 233, ['233 s', '−2 … −4 %', 'same']],
+      ['FLUX.3 [klein] 6 bit (MLX)', '13 s each', 283, ['283 s', '−1 … −4 %', 'same']],
+      ['Anima Turbo (ComfyUI)', '5.8 s each', 151, ['151 s', '−7 … −13 %', 'same']],
+      ['Z-Image Turbo (Diffusers)', '17 s each', 360, ['360 s', '0 … −3 %', 'same']],
+      ['LTX-2.3 MLX 4 bit, 704², 4 s', '23 s, 47 s, 33 s, 23 s', 581, ['581 s', '+51 / +28 / +16 / +9 %', '+23 / +3 / −4 / −8 %']],
+      ['LTX-2.5 MLX 4 bit, 704², 2 s', '18 s each', 321, ['321 s', '+9 … +13 %', 'same']]] }] },
+  { id: 'ltx25-1080p', tip: '7dx', title: 'LTX-2.5 at 1080p on 24 GB',
+    sub: 'A MacBook Pro M2 with 24 GB, 1920 × 1088, 24 fps, one process per run. With one step per stage the memory of each length shows fast; the full run gives the time. The memory held at every length, the time grows steeply: LTX-2.5 takes 1080p from 24 GB, at most 10 s.',
+    tables: [{ bar: true, heads: ['Run (steps)', 'whole job', 'whole job', 'MLX peak', 'swap growth'], rows: [
+      ['5 s, 121 frames', '1 + 1 steps', 1493, ['1,493 s', '15.96 GB', '+2.8 GB']],
+      ['10 s, 241 frames', '1 + 1 steps', 4203, ['4,203 s', '16.24 GB', '+2.4 GB']],
+      ['20 s, 481 frames', '1 + 1 steps, stopped at 90 min', 5400, ['over 5,400 s', '–', 'up to +6.9 GB']],
+      ['5 s, 121 frames', 'full steps (8 + 3)', 4475, ['4,475 s', '15.96 GB', 'none']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {

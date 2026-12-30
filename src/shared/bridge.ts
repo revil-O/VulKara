@@ -217,8 +217,9 @@ export function makeApi(call: Call, on: On, extra: BridgeExtra): VulkaraApi {
     },
     report: {
       sessions: () => call('logs:sessions'),
-      session: (id) => call('logs:report', id),
-      openIssue: () => call('logs:openIssue'),
+      session: (input) => call('logs:report', input),
+      save: (input) => call('logs:saveReport', input),
+      openIssue: (input) => call('logs:openIssue', input),
     },
   }
 }

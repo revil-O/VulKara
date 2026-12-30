@@ -181,7 +181,7 @@ export function meaning(m: RadarModel): { key: string; params?: Record<string, s
   }
   const mflux = m.sources.find((e) => e.source === 'mflux')
   if (mflux) {
-    const release = /\/tag\/v\.?(\d+(?:\.\d+)+)$/.exec(mflux.url)?.[1]
+    const release = /\/tag\/v\.?(\d+\.\d+\.\d+)$/.exec(mflux.url)?.[1]
     return release ? { key: base + 'D_mflux', params: { release } } : { key: base + 'D_mflux_any' }
   }
   return { key: base + 'D' }

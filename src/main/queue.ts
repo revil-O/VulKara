@@ -39,6 +39,8 @@ interface Entry<E> extends QueuedJob {
   delivery: Promise<void>
   /** first progress report: [time, percent] */
   progressStart?: [number, number]
+  /** second progress report: the time left counts from here, past a slow first step (MEASUREMENTS 7dw) */
+  etaStart?: [number, number]
 }
 
 const MAX_FINISHED = 200
@@ -234,8 +236,15 @@ export class JobQueue<E = string> {
     const [t0, v0] = entry.progressStart
     if (value <= v0) return
     const perPercent = (now - t0) / 1000 / (value - v0)
-    entry.eta = Math.max(0, Math.round(perPercent * (100 - value)))
     if (entry.job.steps) entry.secondsPerStep = Math.round(perPercent * (100 / entry.job.steps) * 100) / 100
+    if (!entry.etaStart) {
+      entry.eta = Math.max(0, Math.round(perPercent * (100 - value)))
+      entry.etaStart = [now, value]
+      return
+    }
+    const [e0, ev] = entry.etaStart
+    if (value <= ev) return  // the same value again: the time left stays
+    entry.eta = Math.max(0, Math.round(((now - e0) / 1000 / (value - ev)) * (100 - value)))
   }
 
   private finish(entry: Entry<E>): void {
@@ -249,6 +258,9 @@ export class JobQueue<E = string> {
       entry.state = 'failed'
       entry.error = t('main.queue.noResult')
     }
+    // finish runs once per job: one line, whichever failure point set the error; never the prompt or the model's path
+    if (entry.state === 'failed')
+      this.deps.log?.(`[queue] job ${entry.job.id} failed (${entry.job.page}, ${basename(entry.job.modelDir)}): ${(entry.error ?? '').trim().replace(/\s*\n\s*/g, ' / ')}`)
     try {
       const seconds = entry.startedAt !== undefined ? Math.round((entry.finishedAt - entry.startedAt) / 100) / 10 : undefined
       const loadSeconds = loadTime(entry)

@@ -7,6 +7,8 @@ import NavRail from './components/NavRail.vue'
 import JobBar from './components/JobBar.vue'
 import ImagePicker from './components/ImagePicker.vue'
 import UpdateBanner from './components/UpdateBanner.vue'
+import ReportDialog from './components/ReportDialog.vue'
+import { closeReport, reportOpen } from './util/report_open'
 import { isRemote } from './remote_vk'
 import ViewerPage from './pages/ViewerPage.vue'
 import { useFavoritesStore } from './stores/favorites'
@@ -92,6 +94,7 @@ function onOverlayAct(action: ViewerAction): void {
       <JobBar />
       <ImagePicker />
       <UpdateBanner v-if="!remote" />
+      <ReportDialog v-if="reportOpen && !remote" :job-id="reportOpen.jobId" @close="closeReport" />
     </div>
   </template>
   <div v-if="viewerOverlay" class="viewer-overlay">

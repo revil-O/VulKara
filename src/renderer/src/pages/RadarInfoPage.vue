@@ -2,7 +2,7 @@
 <script setup lang="ts">
 // A radar model's info, alone in its window (like the large view of History): what the stage means, what the model
 // is, where it lies and what a check found, with the buttons to check or import it. Esc closes it.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ExternalLink, X } from '@lucide/vue'
 import type { RadarAction, RadarModel, RadarReportInput } from '@shared/api'
 import { canImport, checkResult, checkable, formatWord, importEntry, infoFacts, licenceWord, meaningText, reportInput, refreshedModel, sourceKind, sourceLink, sourceNote, stageBadge } from '../util/model_radar_ui'
@@ -91,6 +91,14 @@ const secs = ref<number | string>('')
 const note = ref('')
 const issueText = ref<string>()
 const ready = computed(() => !!pick.value.result && !!pick.value.runner)
+// the form opens below the button: the focus goes to its first choice, and back to the button when it closes
+const form = ref<HTMLElement>()
+const reportButton = ref<HTMLButtonElement>()
+watch(reporting, async (open) => {
+  await nextTick()
+  if (open) form.value?.querySelector<HTMLButtonElement>('.grid button')?.focus()
+  else reportButton.value?.focus()
+})
 const input = computed((): RadarReportInput | undefined => {
   if (!model.value) return undefined
   return reportInput(model.value.lead.id, pick.value, secs.value, note.value)
@@ -155,9 +163,9 @@ const sendReport = async (): Promise<void> => {
           <span v-for="(r, i) in result" :key="i" class="dim selectable">{{ 'gb' in r ? t('models.radar.info.download', { gb: r.gb }) : r.reason }}</span>
         </section>
         <div class="buttons">
-          <button class="btn" @click="reporting = true">{{ t('models.radar.info.report.button') }}</button>
+          <button ref="reportButton" class="btn" @click="reporting = true">{{ t('models.radar.info.report.button') }}</button>
         </div>
-        <section v-if="reporting" class="card form">
+        <section v-if="reporting" ref="form" class="card form">
           <strong>{{ t('models.radar.info.report.title') }}</strong>
           <span class="dim small">{{ t('models.radar.info.report.explain') }}</span>
           <div class="grid">
@@ -183,8 +191,9 @@ const sendReport = async (): Promise<void> => {
           </template>
           <div class="buttons">
             <button class="btn" @click="reporting = false">{{ t('models.radar.info.report.cancel') }}</button>
-            <button class="btn primary" :disabled="!ready" @click="void sendReport()">{{ t('models.radar.info.report.open') }}</button>
+            <button class="btn primary" :aria-disabled="!ready" :aria-describedby="ready ? undefined : 'rp-need'" @click="void sendReport()">{{ t('models.radar.info.report.open') }}</button>
           </div>
+          <span v-if="!ready" id="rp-need" class="dim small need">{{ t('models.radar.info.report.needChoice') }}</span>
         </section>
         <div v-if="toCheck || toImport" class="buttons">
           <button v-if="toCheck" class="btn" @click="void act('check', toCheck.id)">{{ t('models.radar.check') }}</button>
@@ -328,6 +337,10 @@ const sendReport = async (): Promise<void> => {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.need {
+  text-align: right;
 }
 
 .radar-tag {

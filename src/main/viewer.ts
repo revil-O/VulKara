@@ -8,6 +8,8 @@
 import { app, BrowserWindow, nativeTheme, shell, type WebContents } from 'electron'
 import { PAGE_URL, PRELOAD } from './pages'
 import type { RadarAction, RadarEntry, RadarModel, RadarReportInput, ViewerPayload } from '@shared/api'
+import { radarReportText, radarReportUrl } from '@shared/report'
+import type { AboutFetch } from './model_radar'
 
 type Payload = { kind: 'viewer'; data: ViewerPayload } | { kind: 'radar'; data: RadarModel }
 interface Look { route: string; width: number; height: number; minWidth: number; minHeight: number }
@@ -55,6 +57,20 @@ export function radarReport(a: unknown, shown: RadarModel | undefined): RadarRep
 
 /** GitHub opens only for a report with both result and runner chosen. */
 export const radarReportComplete = (r: RadarReportInput): boolean => !!r.result && !!r.runner
+
+/** What radar:report hands out: the text main builds (live while the form is filled in) and, with result and runner
+ *  chosen, the GitHub page to open; nothing for an entry the window does not show. */
+export function radarReportFor(a: unknown, shown: RadarModel | undefined, stored: RadarEntry[], env: { mac: string; macos: string; version: string }): { text: string; url?: string } | undefined {
+  const r = radarReport(a, shown)
+  const entry = r && shown && reportedEntry(r.id, shown, stored)
+  if (!r || !shown || !entry) return undefined
+  const text = radarReportText({ ...r, model: shown.name, url: entry.url, stage: entry.stage, ...env })
+  return radarReportComplete(r) ? { text, url: radarReportUrl(text, shown.name) } : { text }
+}
+
+/** What radar:size hands out: the size only of an entry the window shows. */
+export const radarSize = <T>(id: unknown, shown: RadarModel | undefined, radar: { size: (id: string, fetch: AboutFetch) => Promise<T> }, fetch: AboutFetch): Promise<T> | undefined =>
+  radarShows(id, shown) ? radar.size(id, fetch) : undefined
 
 /** Tells the open radar info windows (a check changed the stored entries). */
 export function sendToRadarInfo(channel: string, ...args: unknown[]): void {

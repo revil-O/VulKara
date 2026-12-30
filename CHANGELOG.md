@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.19 – 2026-12-30
+
+- **Time left without a slow first step**: the queue's time left now counts from the second progress report, so a
+  slow first step (seen in LTX-2.3 videos: +51 % early, now +23 %, and within ±10 % from a fifth of the job on) no
+  longer stretches it. The seconds per step and the load time are counted as before (MEASUREMENTS 7dw).
+- **Radar info window, small fixes**: the report button is now **Report a test** (it also reports a model that does
+  not run) and its field **Run with**; while **Open on GitHub** is not yet enabled, a line below it says what is
+  missing, and the form starts on its first choice. A Civitai model's description and size come from one answer
+  instead of two, a size that could not be read is asked again only after 10 minutes, and an mflux release is
+  named only with a full version number.
+- **LTX-2.5 at 1080p**: on Macs from 24 GB, LTX-2.5 now makes 1080p videos too, up to 10 s (also with
+  Automatic); 720p stays at 20 s. Measured on a MacBook Pro M2 with 24 GB: 5 s at 1080p take 75 minutes, 10 s still fit
+  in memory, 20 s did not finish in time (MEASUREMENTS 7dx).
+- **Report a problem**: a button in the page header and a **Report** button on a failed job open a dialog where you
+  describe what happened and the steps. VulKara adds the environment (versions, Mac, memory, runtimes, settings) and
+  the failed job for reproducing it; personal data, also in your own text, is replaced by `****`. Save the report as a
+  file in Downloads or copy it, or open a prefilled GitHub issue (nothing is sent before you submit it). A job that
+  fails now also writes a line into the session log.
+
 ## 0.11.18 – 2026-12-28
 
 - **Radar info window**: it now shows the format and the size of the model (read when the window opens), a link per

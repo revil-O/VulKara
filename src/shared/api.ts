@@ -8,6 +8,7 @@ import type { FolderKey, Settings } from './settings'
 import type { Language } from './i18n'
 import type { Allowed } from './licence_terms'
 import type { LoraSearchPage, LoraSearchRequest } from './lora_bases'
+import type { ReportParts } from './report'
 
 export interface RuntimeInfo {
   id: 'diffusers' | 'mlx' | 'comfyui'
@@ -357,13 +358,23 @@ export interface LogSession {
   current: boolean
 }
 
-/** A session log made fit to be posted: personal data replaced by ****. */
+/** What a page asks the problem report for: plain text and ids only (main picks the file, the folder and the address). */
+export interface ReportRequest {
+  /** a session id from report.sessions() */
+  session: string
+  /** a job of the queue; unknown or removed: no job block */
+  jobId?: string
+  description: string
+  steps: string
+}
+
+/** The problem report made fit to be posted: personal data replaced by ****, the user's description and steps too. */
 export interface LogReport {
-  id: string
-  /** app version, macOS, Mac model with chip and memory; no names */
+  /** when the log started, its lines and what the report had replaced (English) */
   header: string
-  text: string
-  /** "Hidden: 41 paths, 2 tokens, 3 prompts and texts" */
+  /** header, description, steps, environment, job and the redacted log (report.ts builds the texts from it) */
+  parts: ReportParts
+  /** "Replaced by ****: 41 paths, 2 tokens, 3 prompts and texts" */
   summary: string
   counts: Record<string, number>
 }
@@ -964,9 +975,11 @@ export interface VulkaraApi {
   report: {
     /** the kept session logs, newest first */
     sessions(): Promise<LogSession[]>
-    /** one of them (by its id from sessions()), redacted */
-    session(id: string): Promise<LogReport>
-    /** opens the new-issue page of the app's GitHub repository in the browser */
-    openIssue(): Promise<void>
+    /** the report for one of them (by its id from sessions()), with the job and the user's text, redacted */
+    session(input: ReportRequest): Promise<LogReport>
+    /** saves the report as VulKara-report-….txt in Downloads (main picks name and folder) and shows it in the Finder */
+    save(input: ReportRequest): Promise<{ name: string }>
+    /** opens the new-issue page of the app's GitHub repository, prefilled with the report without the log */
+    openIssue(input: ReportRequest): Promise<void>
   }
 }

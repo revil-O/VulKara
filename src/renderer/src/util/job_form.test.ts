@@ -293,6 +293,7 @@ describe('generate form', () => {
     const ltx = model('ltx', { arch: 'ltx23', family: 'ltx', runtime: 'mlx', kind: 'video', negativePrompt: false, defaults: { num_steps: 11, guidance_scale: 1, width: 768, height: 512 } })
     const wan = model('wan', { kind: 'video', family: 'wan' })
     expect([maxVideoSeconds(ltx.meta), maxVideoSeconds(wan.meta), takesFps(ltx.meta), takesFps(wan.meta)]).toEqual([20, 5, true, false])
+    expect([maxVideoSeconds({ ...ltx.meta, arch: 'ltx25' } as typeof ltx.meta, '1080p'), maxVideoSeconds({ ...ltx.meta, arch: 'ltx25' } as typeof ltx.meta, '720p')]).toEqual([10, 20])
     const form = { ...emptyForm('video'), prompt: 'a fox', inputImage: '/in.png', videoSeconds: 20, videoFps: 30 as const, videoResolution: '1080p' as const }
     const long = buildJob('video', form, ltx, [], { inputSize: [1920, 1080] })
     expect([long.videoSeconds, long.videoFps, long.width, long.height]).toEqual([20, 30, 1920, 1088])
@@ -303,8 +304,8 @@ describe('generate form', () => {
     expect([back.videoSeconds, back.videoFps]).toEqual([20, 30])
   })
 
-  it('offers 1080p for LTX-2.3 only, not for LTX-2.5 (not measured there yet)', () => {
-    expect([takes1080p(model('a', { arch: 'ltx23' }).meta), takes1080p(model('b', { arch: 'ltx25' }).meta), takes1080p(VIDEO.meta)]).toEqual([true, false, false])
+  it('offers 1080p for LTX-2.3 and LTX-2.5, not for other video models', () => {
+    expect([takes1080p(model('a', { arch: 'ltx23' }).meta), takes1080p(model('b', { arch: 'ltx25' }).meta), takes1080p(VIDEO.meta)]).toEqual([true, true, false])
   })
 
   it('makes LTX-2.5 videos like LTX-2.3 without the helper model, with the length Automatic on LTX-2.5 only', () => {
@@ -316,7 +317,12 @@ describe('generate form', () => {
     expect(emptyForm('video').videoAuto).toBe(false)  // the fixed length stays the default
     const form = { ...emptyForm('video'), prompt: 'a fox', videoSeconds: 4, videoAuto: true, videoResolution: '1080p' as const }
     const auto = buildJob('video', form, ltx25, [])
-    expect([auto.videoAuto, 'videoSeconds' in auto, auto.width, auto.height]).toEqual([true, false, 1280, 704])  // 1080p is LTX-2.3's only
+    expect([auto.videoAuto, 'videoSeconds' in auto, auto.width, auto.height]).toEqual([true, false, 1920, 1088])  // LTX-2.5 takes 1080p too (10 s at most there)
+    // the length is cut by the size the job gets, also without the page's watch: 1080p 10 s, 720p 20 s
+    const long = { ...form, videoAuto: false, videoSeconds: 15 }
+    expect(buildJob('video', long, ltx25, []).videoSeconds).toBe(10)
+    expect(buildJob('video', { ...long, videoResolution: '720p' as const }, ltx25, []).videoSeconds).toBe(15)
+    expect(buildJob('video', long, ltx23, []).videoSeconds).toBe(15)
     // another model in the form: Automatic falls away, the fixed length counts
     const fixed = buildJob('video', form, ltx23, [])
     expect([fixed.videoAuto, fixed.videoSeconds]).toEqual([undefined, 4])

@@ -197,7 +197,7 @@ describe('redact: counts', () => {
     expect(counts.paths).toBe(2)
     expect(counts.tokens).toBe(1)
     expect(counts.prompts).toBe(1)
-    expect(hiddenSummary(counts)).toBe('Hidden: 2 paths, 1 prompt or text, 1 token')
+    expect(hiddenSummary(counts)).toBe('Replaced by ****: 2 paths, 1 prompt or text, 1 token')
     expect(hiddenSummary(redact('nothing here', ctx).counts)).toBe('Nothing personal found')
   })
 

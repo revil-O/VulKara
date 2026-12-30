@@ -106,7 +106,8 @@
    "clearFinished": "Limpar concluídas",
    "none": "Nenhuma tarefa ainda.",
    "noPrompt": "(sem prompt)",
-   "removeFromList": "Remover da lista"
+   "removeFromList": "Remover da lista",
+   "report": "Relatar"
   },
   "labels": {
    "upscale": "Ampliar ×{factor}",
@@ -1419,7 +1420,7 @@
      "github": "Abrir o release no GitHub"
     },
     "report": {
-     "button": "Informar que roda aqui",
+     "button": "Informar um teste",
      "title": "Relato para o GitHub",
      "explain": "O VulKara abre no navegador uma issue já preenchida. Ela só é enviada quando você a publica no GitHub (você precisa de uma conta do GitHub). Antes você vê cada linha.",
      "result": "Resultado",
@@ -1432,7 +1433,8 @@
      "notePlaceholder": "opcional, p. ex. tamanho da imagem ou mensagem de erro",
      "preview": "Assim ela chega ao GitHub:",
      "cancel": "Cancelar",
-     "open": "Abrir no GitHub"
+     "open": "Abrir no GitHub",
+     "needChoice": "Escolha primeiro o resultado e com o quê rodou."
     }
    },
    "headline": "Radar de modelos: o que há de novo e o VulKara consegue rodar?",
@@ -2108,7 +2110,7 @@
    }
   },
   "report": {
-   "hidden": "Ocultos: {list}",
+   "hidden": "Substituído por ****: {list}",
    "nothingFound": "Nada pessoal encontrado",
    "counts": {
     "paths": {
@@ -2150,7 +2152,7 @@
    },
    "title": "Relatar um problema",
    "choose": "Escolha a sessão em que o problema aconteceu. Cada início do VulKara grava seu próprio registro; os últimos 10 são mantidos.",
-   "chooseHint": "O registro é mostrado a você antes que qualquer coisa saia do app. Seus nomes de usuário e de Mac, os nomes dos seus discos e pastas, nomes de imagens e vídeos, prompts, legendas, notas, tokens, endereços de e-mail e de rede são substituídos por ****. Nomes de modelos, arquivos de runtime e mensagens de erro permanecem: eles mostram o que deu errado. O VulKara não envia nada: você copia o registro e o publica por conta própria.",
+   "chooseHint": "O registro é mostrado a você antes que qualquer coisa saia do app. Seus nomes de usuário e de Mac, os nomes dos seus discos e pastas, nomes de imagens e vídeos, prompts, legendas, notas, tokens, endereços de e-mail e de rede são substituídos por ****. Nomes de modelos, arquivos de runtime e mensagens de erro permanecem: eles mostram o que deu errado. O relatório acrescenta sua descrição, o ambiente e a tarefa que falhou. Você o salva como arquivo, o copia ou abre uma issue do GitHub já preenchida; o VulKara não envia nada.",
    "noSessions": "Ainda não há registros de sessão.",
    "session": "Sessão",
    "span": "{start} até {end} ({length})",
@@ -2166,16 +2168,29 @@
     "other": "{n} linhas de erro"
    },
    "preparing": "Preparando …",
-   "showLog": "Mostrar registro",
-   "hiddenHint": "Oculto significa substituído por ****: caminhos até as pastas próprias do app (modelos, LoRAs, runtimes), os nomes do seu usuário, Mac, discos e pastas, nomes de imagens e vídeos, prompts e outros textos que você escreveu, tokens e chaves, os parâmetros de links, endereços de e-mail e de rede, IDs. Checksums, nomes de modelos e mensagens de erro permanecem.",
-   "readFirst": "Leia o registro antes de publicá-lo: uma issue no GitHub é pública. Se vir algo seu, apague depois de colar.",
-   "logLabel": "O registro como será publicado",
-   "dropped": "Para a issue, as linhas mais recentes são copiadas: {n} linhas anteriores não cabem em uma issue do GitHub. Copiar leva o registro inteiro.",
+   "hiddenHint": "É substituído por ****: caminhos até as pastas próprias do app (modelos, LoRAs, runtimes), os nomes do seu usuário, Mac, discos e pastas, nomes de imagens e vídeos, prompts e outros textos que você escreveu, tokens e chaves, os parâmetros de links, endereços de e-mail e de rede, IDs. Checksums, nomes de modelos e mensagens de erro permanecem.",
+   "readFirst": "Leia o texto uma vez: se ainda houver algo privado, volte e altere seu texto ou feche a janela.",
+   "dropped": "Para a área de transferência vão as linhas mais recentes: {n} linhas anteriores não cabem em uma issue do GitHub. O arquivo salvo contém o registro inteiro.",
    "copiedDone": "Copiado. Cole onde for útil.",
-   "issueDone": "Copiado. No navegador, descreva o problema e cole o registro (⌘V) abaixo do texto.",
-   "otherSession": "Outra sessão",
+   "issueDone": "Copiado. No navegador, cole o registro (⌘V) abaixo do texto ou anexe o arquivo salvo.",
    "copy": "Copiar",
-   "openIssue": "Abrir issue no GitHub"
+   "openIssue": "Abrir no GitHub",
+   "intro": "Descreva rapidamente o que aconteceu. O VulKara anexa tudo o que é preciso para reproduzir e substitui dados pessoais por ****. Você vê cada linha antes de qualquer coisa sair; o envio só acontece no GitHub.",
+   "description": "O que aconteceu e o que você esperava?",
+   "steps": "Passos para reproduzir",
+   "optional": "(opcional)",
+   "job": "Tarefa",
+   "includeJob": "Anexar a tarefa que falhou",
+   "failedAt": "falhou {time}",
+   "jobError": "Erro: {error}",
+   "log": "Registro",
+   "always": "Sempre anexado: versão do VulKara, macOS, Mac (modelo, chip, memória), memória livre e swap, espaço livre no disco dos modelos, versões dos runtimes (Diffusers, MLX, ComfyUI) e os ajustes que mudam uma tarefa. Sem pastas, sem chaves, sem prompts.",
+   "showReport": "Mostrar relatório",
+   "reportLabel": "Relatório",
+   "back": "Voltar",
+   "save": "Salvar como arquivo",
+   "savedDone": "Salvo em Downloads: {name} (mostrado no Finder). Arraste o arquivo para a issue do GitHub.",
+   "explain": "“Abrir no GitHub” preenche título, descrição, passos, ambiente e tarefa na issue e coloca o registro na área de transferência. Cole o registro com ⌘V ou anexe o arquivo salvo. Nada é enviado até você publicar no GitHub (para isso você precisa de uma conta no GitHub)."
   },
   "contentPolicy": {
    "consent": "Seu prompt pede conteúdo íntimo e parte de uma imagem.\n\nSe a imagem mostra uma pessoa real, você precisa do consentimento dela. Imagens íntimas ou deepfakes de pessoas reais sem consentimento são proibidos pelas licenças dos modelos (por exemplo, as políticas de uso aceitável do Krea 2, da Stability AI e do Ideogram) e são ilegais em muitos países.\n\nA imagem não mostra nenhuma pessoa real, ou você tem o consentimento da pessoa retratada?",
@@ -2293,7 +2308,7 @@
    "captioning": "Um prompt está sendo escrito a partir de uma imagem: gere quando terminar ou for cancelado.",
    "incomplete": "Esta tarefa está incompleta.",
    "videoTooLong": "O vídeo é longo demais: este modelo faz no máximo {max} s.",
-   "video1080p": "1080p exige LTX-2.3 e pelo menos 24 GB de memória.",
+   "video1080p": "1080p exige LTX-2.3 ou LTX-2.5 e pelo menos 24 GB de memória.",
    "notCommercial": "Esta tarefa usa um modelo com licença não comercial, que esta versão do VulKara não oferece.",
    "needsFilter": "O filtro de conteúdo requer o runtime Diffusers: instale-o em Ajustes → Runtimes.",
    "notPassed": "O filtro de conteúdo não aprovou o resultado.",
@@ -2471,6 +2486,7 @@
   },
   "logs": {
    "noLogFile": "Não há arquivo de registro nesta sessão.",
+   "reportNotShown": "Mostre o relatório de novo: ele mudou desde que foi mostrado, e só é salvo ou enviado o que você viu.",
    "noSession": "Essa sessão de registro não existe."
   },
   "scans": {

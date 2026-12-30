@@ -93,7 +93,7 @@ export default {
     captioning: 'A prompt is being written from a picture: generate when it is finished or stopped.',
     incomplete: 'This job is incomplete.',
     videoTooLong: 'The video is too long: this model makes {max} s at most.',
-    video1080p: '1080p needs LTX-2.3 and at least 24 GB of memory.',
+    video1080p: '1080p needs LTX-2.3 or LTX-2.5 and at least 24 GB of memory.',
     notCommercial: 'This job uses a model with a non-commercial licence, which this version of VulKara does not offer.',
     needsFilter: 'The content filter needs the Diffusers runtime: install it in Settings → Runtimes.',
     notPassed: 'The content filter did not pass the result.',
@@ -279,6 +279,7 @@ export default {
   },
   logs: {
     noLogFile: 'There is no log file in this session.',
+    reportNotShown: 'Show the report again: it changed since it was shown, and only what you saw is saved or sent.',
     noSession: 'No such log session.',
   },
 } as const

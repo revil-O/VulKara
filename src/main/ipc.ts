@@ -6,6 +6,7 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeIm
 import { type ChildProcess, execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { statfs } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { totalmem } from 'node:os'
 import { describeMac, macModel } from './mac_model'
@@ -26,10 +27,11 @@ import { SystemMonitor, hardwareInfo, treeFootprintGb } from './system_stats'
 import { Benchmarks } from './benchmark'
 import { currentSession, log, logFolder, logLines, logOutput, onLog } from './log'
 import { hiddenSummary, redact } from './log_redact'
-import { listSessions, machineContext, readSession, sessionStart, stamp } from './log_sessions'
-import { issueUrl, radarReportText, radarReportUrl } from '@shared/report'
+import { listSessions, machineContext, readSession, sessionStart } from './log_sessions'
+import { reportIssueUrl, type ReportParts } from '@shared/report'
+import { environmentLines, jobBlock, linkParts, reportHeader, redactUserParts, reportInput, saveReport, shownParts } from './report_context'
 import { EDITION } from '@shared/edition'
-import { maxVideoSecondsFor, videoLimitProblem } from '@shared/video_limits'
+import { is1080pSize, maxVideoSecondsFor, videoLimitProblem } from '@shared/video_limits'
 import { cachedLicence, fetchLicence, setOrigin } from './licence_info'
 import { cachedInfo, fetchInfo } from './lora_info'
 import { loraDetails, setCategory, setTriggerWords } from './loras'
@@ -42,21 +44,21 @@ import { DEFAULT_SETTINGS, DEVELOP_EXT, DEVELOP_PHOTO, cleanSettings } from '../
 import { Trainer, folderImages } from './training'
 import { JobQueue } from './queue'
 import { runTool } from './tool_process'
-import { dirSize, engineCommand, installRuntime, listRuntimes, removeRuntime, staleRuntimes, updateTargets, type RuntimeId } from './runtimes'
-import { AUTO_INTERVAL, UpdateChecker } from './runtime_updates'
+import { dirSize, engineCommand, installRuntime, listRuntimes, removeRuntime, runtimeDir, runtimePython, staleRuntimes, updateTargets, type RuntimeId } from './runtimes'
+import { AUTO_INTERVAL, UpdateChecker, installedPackageVersion, versionInFile } from './runtime_updates'
 import { ABOUT_MAX_BYTES, ModelRadar, type AboutFetch, readCapped, type RadarRun } from './model_radar'
 import { ModelUpdates, tokenOnRetry } from './model_updates'
 import curatedModels from '@shared/data/curated_models.json'
 import { APP_CHECK_INTERVAL, AppUpdater, appCheckDue } from './app_update'
 import { checkToken, getToken, hasToken, setToken, type TokenService } from './secrets'
-import { closeViewers, isRadarInfo, isViewer, openRadarInfo, openViewer, radarAction, radarInfoPayload, radarReport, radarReportComplete, radarShows, reportedEntry, sendToRadarInfo, viewerPayload } from './viewer'
+import { closeViewers, isRadarInfo, isViewer, openRadarInfo, openViewer, radarAction, radarInfoPayload, radarReportFor, radarShows, radarSize, sendToRadarInfo, viewerPayload } from './viewer'
 import { isMonitor, monitorContents } from './monitor_window'
 import { confirmSplash, isSplash, splashState } from './splash'
 import { engineLine, mainLanguage, t } from './i18n'
 import { MAX_REFERENCES } from '@shared/engine_job'
 import { engineEnv, getSettings, helpersDir, historyDir, imagesDir, isValidSetting, modelsDir, scanExportDir, settableByPage, lorasDir, onSettingChanged, setSetting } from './settings'
 import type { LoraSearchRequest } from '@shared/lora_bases'
-import type { AppUpdateState, FoundPhotos, ImportJob, ImportRequest, QueueSnapshot, RadarModel, TrainingRequest, UpdateWork, ViewerAction, ViewerItem } from '@shared/api'
+import type { AppUpdateState, FoundPhotos, ImportJob, ImportRequest, QueueSnapshot, RadarModel, ReportRequest, TrainingRequest, UpdateWork, ViewerAction, ViewerItem } from '@shared/api'
 import { FOLDER_KEYS, type FolderKey, type Settings } from '@shared/settings'
 import type { Job } from '@shared/types'
 
@@ -99,6 +101,43 @@ export const remoteBridge = {
 // snapshots at most every 100 ms: an engine reports progress far more often than a page needs it
 let snapshotTimer: NodeJS.Timeout | undefined
 const snapshot = (): QueueSnapshot => ({ jobs: queue.snapshot(), engineReady: anyEngineInstalled() })
+
+// the packages whose installed versions the problem report names (read from the venv, no Python started)
+const REPORT_RUNTIMES: [RuntimeId, string, string[]][] = [
+  ['diffusers', 'Diffusers', ['diffusers', 'torch', 'transformers']], ['mlx', 'MLX', ['mflux', 'mlx']], ['comfyui', 'ComfyUI', ['comfyui', 'torch']],
+]
+
+/** The problem report of a page's request, everything redacted with the same context as the log. */
+async function problemReport(input: ReportRequest): Promise<{ header: string; parts: ReportParts; summary: string; counts: Record<string, number> }> {
+  const folder = logFolder()
+  if (!folder) throw new Error(t('main.logs.noLogFile'))
+  const ctx = machineContext()
+  const { text, counts } = redact(await readSession(folder, input.session), ctx)
+  // the summary and the header name what the description, the steps and the job lost too
+  const user = redactUserParts(input, counts, ctx)
+  const modelsFreeBytes = await statfs(modelsDir()).then((f) => f.bavail * f.bsize, () => undefined)
+  const runtimes = REPORT_RUNTIMES.filter(([id]) => id !== 'comfyui' || EDITION.comfyui).map(([id, name, packages]) => ({
+    name,
+    packages: runtimePython(id) ? packages.map((p): [string, string | undefined] => [p, p === 'comfyui'
+      ? versionInFile(join(runtimeDir(id), 'ComfyUI', 'comfyui_version.py'))
+      : installedPackageVersion(join(runtimeDir(id), 'venv'), p)]) : undefined,
+  }))
+  const s = getSettings()
+  const stats = monitor.current
+  const environment = environmentLines({
+    version: app.getVersion(), macos: process.getSystemVersion(), mac: describeMac(macModel()),
+    totalGb: stats.totalGb, usedGb: stats.usedGb, swapGb: stats.swapGb, modelsFreeBytes, runtimes,
+    settings: { language: mainLanguage().lang, ssdStreaming: s.ssdStreaming, comfyStreaming: s.comfyStreaming, stepCache: s.stepCache, allowExplicit: s.allowExplicit },
+  })
+  const job = input.jobId ? jobBlock(queue.snapshot(), input.jobId, (id) => {
+    const a = listAssets().find((m) => m.type === 'model' && m.id === id)
+    return a && { name: a.title, meta: a.meta }
+  }, ctx, counts) : undefined
+  const summary = hiddenSummary(counts)
+  const header = reportHeader(sessionStart(input.session) ?? 0, text.split('\n').filter(Boolean).length, summary)
+  const parts: ReportParts = { header, ...user, environment, job, log: text }
+  return { header, parts, summary, counts }
+}
 
 const queue: JobQueue<RuntimeId> = new JobQueue<RuntimeId>({
   dispatch: (job, listener) => dispatch('generate', job, listener),
@@ -677,10 +716,7 @@ export function registerIpc(): void {
     if (!radarShows(id, radarInfoPayload(event.sender))) throw new Error('Invalid radar id')
     return modelRadar().about(id, radarFetch, !getSettings().allowExplicit)
   })
-  handleFrom('radar:size', (event, id: unknown) => {
-    if (!radarShows(id, radarInfoPayload(event.sender))) return undefined
-    return modelRadar().size(id, radarFetch)
-  })
+  handleFrom('radar:size', (event, id: unknown) => radarSize(id, radarInfoPayload(event.sender), modelRadar(), radarFetch))
   handle('radar:setResult', (id: string, r: { stage: 'C' | 'E'; plan?: unknown; reason?: string }) => {
     if (typeof id !== 'string' || !r || (r.stage !== 'C' && r.stage !== 'E')) throw new Error('Invalid radar result')
     const result = modelRadar().setResult(id, { stage: r.stage, plan: r.plan, reason: typeof r.reason === 'string' ? r.reason : undefined })
@@ -701,13 +737,9 @@ export function registerIpc(): void {
     win.focus()
   })
   handleFrom('radar:report', (event, a: unknown, open: boolean) => {
-    const shown = radarInfoPayload(event.sender)
-    const r = radarReport(a, shown)
-    const entry = r && shown && reportedEntry(r.id, shown, modelRadar().status().entries)
-    if (!r || !shown || !entry) return undefined
-    const text = radarReportText({ ...r, model: shown.name, url: entry.url, stage: entry.stage, mac: describeMac(macModel()), macos: process.getSystemVersion(), version: app.getVersion() })
-    if (open === true && radarReportComplete(r)) void shell.openExternal(radarReportUrl(text, shown.name))
-    return text
+    const r = radarReportFor(a, radarInfoPayload(event.sender), modelRadar().status().entries, { mac: describeMac(macModel()), macos: process.getSystemVersion(), version: app.getVersion() })
+    if (open === true && r?.url) void shell.openExternal(r.url)
+    return r?.text
   })
   handle('modelUpdates:status', () => modelUpdates().status())
   handle('modelUpdates:check', async () => {
@@ -733,7 +765,7 @@ export function registerIpc(): void {
     // the form keeps these limits, but the remote web UI and the history send jobs around it
     const manifest = readManifest(job.modelDir)
     const problem = videoLimitProblem(job, manifest?.arch, Math.round(totalmem() / 1024 ** 3), manifest?.kind === 'video')
-    if (problem === 'tooLong') throw new Error(t('main.queue.videoTooLong', { max: maxVideoSecondsFor(manifest?.arch) }))
+    if (problem === 'tooLong') throw new Error(t('main.queue.videoTooLong', { max: maxVideoSecondsFor(manifest?.arch, is1080pSize(job.width, job.height)) }))
     if (problem === '1080p') throw new Error(t('main.queue.video1080p'))
     if (EDITION.commercialModelsOnly && usesNonCommercialHelper(job)) throw new Error(t('main.queue.notCommercial'))
     // Auto takes ObjectClear when it is there (MEASUREMENTS 7cb); whatever the sender said, this build decides
@@ -1413,22 +1445,29 @@ export function registerIpc(): void {
     const folder = logFolder()
     return folder ? listSessions(folder, currentSession()) : []
   })
-  handle('logs:report', async (id: string) => {
-    const folder = logFolder()
-    if (!folder) throw new Error(t('main.logs.noLogFile'))
-    const raw = await readSession(folder, id)
-    const { text, counts } = redact(raw, machineContext())
-    const summary = hiddenSummary(counts)
-    const lines = text.split('\n').filter(Boolean).length
-    const os = process.platform === 'darwin' ? `macOS ${process.getSystemVersion()}` : `${process.platform} ${process.getSystemVersion()}`
-    const header = [
-      `${app.getName()} ${app.getVersion()} · ${os} · ${describeMac(macModel())}`,
-      `Log of the session started ${stamp(sessionStart(id) ?? 0)}, ${lines} lines. ${summary} (replaced by ****).`,
-    ].join('\n')
-    return { id, header, text, summary, counts }
+  // what each page was shown last: saving and the issue take exactly that, never a report built anew and unseen
+  const shownReports = new Map<number, { input: ReportRequest; parts: ReportParts }>()
+  handleFrom('logs:report', async (event, raw: unknown) => {
+    const input = reportInput(raw)
+    const report = await problemReport(input)
+    const id = event.sender.id
+    if (!shownReports.has(id)) event.sender.once('destroyed', () => shownReports.delete(id))
+    shownReports.set(id, { input, parts: report.parts })
+    return report
   })
-  // the one page of GitHub this call opens, built here: a page can not choose the address
-  handle('logs:openIssue', () => shell.openExternal(issueUrl()))
+  const shown = (event: IpcMainInvokeEvent, raw: unknown): ReportParts => {
+    const parts = shownParts(shownReports.get(event.sender.id), reportInput(raw))
+    if (!parts) throw new Error(t('main.logs.reportNotShown'))
+    return parts
+  }
+  // the file goes to Downloads under a name made here: a page sends only text and ids, never a path or a name
+  handleFrom('logs:saveReport', (event, raw: unknown) => {
+    const { path, name } = saveReport(app.getPath('downloads'), shown(event, raw), new Date())
+    shell.showItemInFolder(path)
+    return { name }
+  })
+  // the one page of GitHub this call opens, built here from the shown report: a page can not choose the address
+  handleFrom('logs:openIssue', (event, raw: unknown) => shell.openExternal(reportIssueUrl(linkParts(shown(event, raw)))))
   handle('remote:info', async () => {
     const r = await import('./remote')
     return { running: r.remoteRunning(), addresses: r.remoteAddresses(), https: r.remoteHttps() }

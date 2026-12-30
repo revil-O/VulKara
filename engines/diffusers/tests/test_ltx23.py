@@ -190,6 +190,14 @@ def test_auto_length_only_for_ltx25_and_clamped(auto_duration):
     # an LTX-2.3 job keeps its fixed length even with video_auto set
     assert ltx23.frames_request({"video_auto": True, "video_seconds": 5}, 24, "ltx23") == ltx23.frames_for(5, 24)
     assert ltx23.frames_request({"video_seconds": 5}, 24, "ltx25") == ltx23.frames_for(5, 24)
+
+
+def test_auto_length_at_1080p_clamped_to_10_seconds(auto_duration):
+    # 1080p on 24 GB: 10 s at most (MEASUREMENTS 7dx); 720p and the 1080p square keep their own clamp
+    assert ltx23.frames_request({"video_auto": True, "width": 1920, "height": 1088}, 24, "ltx25").max_seconds == ltx23.LTX25_1080P_MAX_SECONDS == 10
+    assert ltx23.frames_request({"video_auto": True, "width": 1088, "height": 1088}, 24, "ltx25").max_seconds == 10
+    assert ltx23.frames_request({"video_auto": True, "width": 1280, "height": 704}, 24, "ltx25").max_seconds == ltx23.LTX25_MAX_SECONDS
+    assert ltx23.frames_request({"video_auto": True, "width": 704, "height": 1280}, 24, "ltx25").max_seconds == ltx23.LTX25_MAX_SECONDS
     assert ltx23.frames_request({}, 24, "ltx23") == ltx23.frames_for(2, 24)  # the engine's default length
 
 

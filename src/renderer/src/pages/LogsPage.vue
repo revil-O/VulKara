@@ -6,7 +6,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Bug } from '@lucide/vue'
 import PageFrame from '../components/PageFrame.vue'
-import ReportDialog from '../components/ReportDialog.vue'
+import { openReport } from '../util/report_open'
 import { t } from '../i18n'
 import type { LogLine } from '@shared/api'
 
@@ -14,7 +14,6 @@ const MAX_LINES = 4000
 const lines = ref<LogLine[]>([])
 const box = ref<HTMLElement>()
 const copied = ref(false)
-const reporting = ref(false)
 
 const two = (n: number): string => String(n).padStart(2, '0')
 function stamp(time: number): string {
@@ -54,9 +53,8 @@ async function copy(): Promise<void> {
   <PageFrame :title="t('app.logs.title')" :subtitle="t('app.logs.subtitle')">
     <template #actions>
       <button class="btn" :disabled="!lines.length" @click="copy">{{ copied ? t('app.logs.copied') : t('app.logs.copyAll') }}</button>
-      <button class="btn primary" @click="reporting = true"><Bug :size="14" /> {{ t('app.logs.report') }}</button>
+      <button class="btn primary" @click="openReport()"><Bug :size="14" /> {{ t('app.logs.report') }}</button>
     </template>
-    <ReportDialog v-if="reporting" @close="reporting = false" />
     <div ref="box" class="log selectable">
       <p v-if="!lines.length" class="dim">{{ t('app.logs.empty') }}</p>
       <div v-for="(l, i) in lines" :key="i" class="line">

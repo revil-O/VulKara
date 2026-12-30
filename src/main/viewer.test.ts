@@ -82,6 +82,32 @@ describe('secondary windows', () => {
     expect(v.radarReportComplete({ id: 'a', result: 'runs', runner: 'mflux' })).toBe(true)
   })
 
+  it('builds the report as the handler hands it out: the text always, the GitHub page only with result and runner', () => {
+    const shown = { name: 'K', lead: { id: 'hf:a' }, entries: [{ id: 'hf:a', stage: 'D', url: 'https://huggingface.co/a' }] } as RadarModel
+    const env = { mac: 'Mac mini M4 16 GB', macos: '26.2', version: '0.11.19' }
+    const live = v.radarReportFor({ id: 'hf:a', result: 'runs' }, shown, [], env)!
+    expect(live.text).toContain('Runner: [choose]')
+    expect(live.text).toContain('Stage: D')
+    expect(live.url).toBeUndefined()
+    const full = v.radarReportFor({ id: 'hf:a', result: 'fails', runner: 'mflux' }, shown, [{ id: 'hf:a', stage: 'C', url: 'https://huggingface.co/a' }] as RadarModel['entries'], env)!
+    expect(full.text).toContain('Stage: C')
+    expect(full.text).toContain('VulKara: 0.11.19')
+    expect(full.url).toMatch(/^https:\/\/github\.com\/.+\/issues\/new\?title=Radar%3A%20K&body=/)
+    expect(v.radarReportFor({ id: 'hf:b', result: 'runs', runner: 'mflux' }, shown, [], env)).toBeUndefined()
+    expect(v.radarReportFor({ id: 'hf:a' }, undefined, [], env)).toBeUndefined()
+  })
+
+  it('fetches a size only for an id the window shows', async () => {
+    const shown = { entries: [{ id: 'hf:a' }] } as RadarModel
+    const asked: string[] = []
+    const radar = { size: async (id: string) => { asked.push(id); return { bytes: 1, kind: 'repo' as const } } }
+    const f = async () => ({ ok: true })
+    expect(await v.radarSize('hf:a', shown, radar, f)).toEqual({ bytes: 1, kind: 'repo' })
+    expect(await v.radarSize('hf:b', shown, radar, f)).toBeUndefined()
+    expect(await v.radarSize('hf:a', undefined, radar, f)).toBeUndefined()
+    expect(asked).toEqual(['hf:a'])
+  })
+
   it('drops a bad number and cuts a long note', () => {
     const m = { lead: { id: 'hf:a' }, entries: [{ id: 'hf:a' }] } as RadarModel
     const r = v.radarReport({ id: 'hf:a', result: 'fails', runner: 'mflux', seconds: -3, note: 'x'.repeat(10_000) }, m)!

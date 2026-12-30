@@ -4,7 +4,7 @@
 import { jobLabel } from '../util/labels'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ChevronUp, Cpu, Gpu, HardDrive, MemoryStick, Square, Trash2, X } from '@lucide/vue'
+import { Bug, ChevronUp, Cpu, Gpu, HardDrive, MemoryStick, Square, Trash2, X } from '@lucide/vue'
 import { useAssetsStore } from '../stores/assets'
 import { useQueueStore } from '../stores/queue'
 import LevelMeter from './LevelMeter.vue'
@@ -12,6 +12,8 @@ import { gb, useSystemStore } from '../stores/system'
 import { jobFacts, jobProgress, pageName } from '../util/format'
 import { t } from '../i18n'
 import { viewerOverlay } from '../viewer_overlay'
+import { openReport, reportOpen } from '../util/report_open'
+import { isRemote } from '../remote_vk'
 
 const queue = useQueueStore()
 // what the Mac is doing, like a resource monitor: memory of VulKara and its engines, CPU, the streaming caches
@@ -19,8 +21,10 @@ const system = useSystemStore()
 const router = useRouter()
 onMounted(() => void system.start())
 const open = ref(false)
+// the report dialog needs the Mac's logs: not in the remote web UI
+const canReport = !isRemote()
 // Esc closes the list of jobs
-const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.defaultPrevented && !viewerOverlay.value) open.value = false }
+const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.defaultPrevented && !viewerOverlay.value && !reportOpen.value) open.value = false }
 onMounted(() => window.addEventListener('keydown', key))
 onBeforeUnmount(() => window.removeEventListener('keydown', key))
 const listed = computed(() => [...queue.open, ...[...queue.finished].reverse().slice(0, 30)])
@@ -86,6 +90,9 @@ const modelName = (dir: string): string => assets.titleOf(dir)
             <div class="dim">{{ jobFacts(q) }}</div>
             <div class="state">{{ jobProgress(q) }}</div>
           </div>
+          <button v-if="q.state === 'failed' && canReport" class="btn small report" @click="openReport(q.job.id)">
+            <Bug :size="12" /> {{ t('jobs.bar.report') }}
+          </button>
           <button
             class="btn small" :class="{ danger: q.state === 'running' }"
             :title="q.state === 'running' ? t('jobs.bar.stop') : t('jobs.bar.removeFromList')" @click="queue.cancel(q.job.id)"

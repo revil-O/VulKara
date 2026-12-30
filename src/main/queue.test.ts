@@ -13,6 +13,7 @@ function setup(verdict: { ok: boolean; reason?: string } = { ok: true }) {
   const stopped: string[] = []
   let time = 0
   let failDispatch = ''
+  const logged: string[] = []
   const queue = new JobQueue<string>({
     dispatch(job, listener) {
       if (failDispatch) throw new Error(failDispatch)
@@ -23,9 +24,10 @@ function setup(verdict: { ok: boolean; reason?: string } = { ok: true }) {
     check: async () => verdict,
     now: () => time,
     changed: () => {},
+    log: (l) => logged.push(l),
   })
   const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
-  return { queue, sent, stopped, settle, tick: (ms: number) => { time += ms }, failNext: (m: string) => { failDispatch = m } }
+  return { queue, sent, stopped, settle, logged, tick: (ms: number) => { time += ms }, failNext: (m: string) => { failDispatch = m } }
 }
 
 describe('job queue', () => {
@@ -153,6 +155,47 @@ describe('job queue', () => {
     tick(4000)
     sent[0].emit({ event: 'progress', value: 30 })
     expect(queue.snapshot()[0]).toMatchObject({ progress: 30, eta: 14, secondsPerStep: 2 })
+  })
+
+  it('leaves a slow first step out of the time left, not out of the pace', () => {
+    const { queue, sent, tick } = setup()
+    queue.add(JOB)
+    sent[0].emit({ event: 'progress', value: 10 })
+    tick(8000)
+    sent[0].emit({ event: 'progress', value: 20 })
+    expect(queue.snapshot()[0]).toMatchObject({ eta: 64 })
+    tick(4000)
+    sent[0].emit({ event: 'progress', value: 30 })
+    expect(queue.snapshot()[0]).toMatchObject({ eta: 28, secondsPerStep: 6 })
+  })
+
+  it('keeps the time left when a report repeats the value before it', () => {
+    const { queue, sent, tick } = setup()
+    queue.add(JOB)
+    sent[0].emit({ event: 'progress', value: 10 })
+    tick(8000)
+    sent[0].emit({ event: 'progress', value: 20 })
+    tick(4000)
+    sent[0].emit({ event: 'progress', value: 20 })  // the same value again: no jump back to the pace from the first report
+    expect(queue.snapshot()[0]).toMatchObject({ eta: 64 })
+  })
+
+  it('writes one log line per failed job: page, model folder and error, never the prompt', async () => {
+    const { queue, sent, settle, failNext, logged } = setup()
+    failNext('The model of this job is not installed any more.')
+    queue.add({ ...JOB, modelDir: '/Users/bob/VulKara/models/FLUX.1-dev' })
+    const id = queue.snapshot()[0].job.id
+    expect(logged).toEqual([`[queue] job ${id} failed (text, FLUX.1-dev): The model of this job is not installed any more.`])
+    failNext('')
+    queue.add(JOB)
+    // two failure points of one job (the error event, then the engine going idle without a result): one line
+    sent[0].emit({ event: 'error', message: 'Traceback\nValueError: bad' })
+    sent[0].emit({ event: 'state', state: 'idle' })
+    await settle()
+    expect(logged).toHaveLength(2)
+    expect(logged[1]).toBe(`[queue] job ${queue.snapshot()[1].job.id} failed (text, m): Traceback / ValueError: bad`)
+    expect(logged.join('\n')).not.toContain('lighthouse')
+    expect(logged.join('\n')).not.toContain('/Users/bob')
   })
 
   it('ignores late events of a finished job', async () => {

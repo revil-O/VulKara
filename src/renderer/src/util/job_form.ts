@@ -8,7 +8,7 @@ import { MAX_REFERENCES, MLX_TEXT_ONLY } from '@shared/engine_job'
 import { familyTitle, loraFits, modelVariant } from '@shared/lora_fit'
 import { SIGMA_SCHEDULES, samplersFor } from '@shared/samplers'
 import type { AiLabel, Asset, Job } from '@shared/types'
-import { maxVideoSecondsFor, takes1080pFor } from '@shared/video_limits'
+import { is1080pSize, maxVideoSecondsFor, snapLtx, takes1080pFor } from '@shared/video_limits'
 import { DEFAULT_SIZES, sizeForRatio, videoSize, type VideoResolution } from './sizes'
 import { t, type PlainKey } from '../i18n'
 
@@ -277,8 +277,8 @@ const isLtx = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx2
 export const takesTextToVideo = isLtx
 /** Models whose steps and guidance are fixed (LTX's distilled 8 + 3 steps without guidance): no sliders. */
 export const fixedSampling = isLtx
-/** The longest video a model makes (LTX 20 s, others 5 s: src/shared/video_limits.ts). */
-export const maxVideoSeconds = (meta: Asset['meta'] | undefined): number => maxVideoSecondsFor(meta?.arch)
+/** The longest video a model makes (LTX 20 s, LTX-2.5 at 1080p 10 s, others 5 s: src/shared/video_limits.ts). */
+export const maxVideoSeconds = (meta: Asset['meta'] | undefined, resolution?: string): number => maxVideoSecondsFor(meta?.arch, resolution === '1080p')
 /** Models whose frame rate can be chosen (LTX: 24 or 30 fps). */
 export const takesFps = isLtx
 /** Models that make a video with sound (LTX). */
@@ -325,10 +325,9 @@ export function buildJob(mode: Mode, form: GenerateForm, model: Asset, loras: As
   if (mode === 'video') {
     job.inputImage = form.inputImage
     if (form.videoAuto && takesAutoLength(model.meta)) job.videoAuto = true
-    else job.videoSeconds = Math.min(form.videoSeconds, maxVideoSeconds(model.meta))
     if (form.videoFps === 30 && takesFps(model.meta)) job.videoFps = 30
     if (!form.videoSound && takesSound(model.meta)) job.videoMute = true
-    // 1080p is offered for LTX-2.3 only (and only on Macs from 24 GB, the page decides that)
+    // 1080p is offered for LTX-2.3 and LTX-2.5 (and only on Macs from 24 GB, the page decides that)
     const resolution = form.videoResolution === '1080p' && !takes1080p(model.meta) ? '720p' : form.videoResolution
     ;[job.width, job.height] = videoSize(form.inputImage ? opts.inputSize : undefined, resolution)
     if (fixedSampling(model.meta)) {
@@ -336,8 +335,10 @@ export function buildJob(mode: Mode, form: GenerateForm, model: Asset, loras: As
       // the history, carries what the video really gets
       delete job.steps
       delete job.guidance
-      ;[job.width, job.height] = [job.width, job.height].map((v) => Math.max(256, Math.round(v / 64) * 64))
+      ;[job.width, job.height] = snapLtx(job.width, job.height)
     }
+    // cut by the size the job gets (LTX-2.5 at 1080p: 10 s), not only by the page's watch
+    if (!job.videoAuto) job.videoSeconds = Math.min(form.videoSeconds, maxVideoSecondsFor(model.meta.arch, is1080pSize(job.width, job.height)))
   } else if (mode === 'illusion') {
     if (model.meta.family === 'sd1') {
       const f = Math.min(1, SD1_ILLUSION_MAX / Math.max(form.width, form.height))

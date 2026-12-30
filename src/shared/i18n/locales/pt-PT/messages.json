@@ -106,7 +106,8 @@
    "clearFinished": "Limpar concluídas",
    "none": "Ainda não há tarefas.",
    "noPrompt": "(sem prompt)",
-   "removeFromList": "Remover da lista"
+   "removeFromList": "Remover da lista",
+   "report": "Comunicar"
   },
   "labels": {
    "upscale": "Ampliar ×{factor}",
@@ -1419,7 +1420,7 @@
      "github": "Abrir o release no GitHub"
     },
     "report": {
-     "button": "Comunicar que funciona aqui",
+     "button": "Comunicar um teste",
      "title": "Comunicação ao GitHub",
      "explain": "O VulKara abre no navegador um issue já preenchido. Só é enviado quando o publicares no GitHub (precisas de uma conta do GitHub). Antes vês cada linha.",
      "result": "Resultado",
@@ -1432,7 +1433,8 @@
      "notePlaceholder": "opcional, p. ex. tamanho da imagem ou mensagem de erro",
      "preview": "Assim chega ao GitHub:",
      "cancel": "Cancelar",
-     "open": "Abrir no GitHub"
+     "open": "Abrir no GitHub",
+     "needChoice": "Escolhe primeiro o resultado e com quê foi executado."
     }
    },
    "headline": "Radar de modelos: o que há de novo e o VulKara consegue executar?",
@@ -2108,7 +2110,7 @@
    }
   },
   "report": {
-   "hidden": "Ocultos: {list}",
+   "hidden": "Substituído por ****: {list}",
    "nothingFound": "Nada pessoal encontrado",
    "counts": {
     "paths": {
@@ -2150,7 +2152,7 @@
    },
    "title": "Comunicar um problema",
    "choose": "Escolha a sessão em que o problema aconteceu. Cada arranque do VulKara grava o seu próprio registo; são mantidos os últimos 10.",
-   "chooseHint": "O registo é-lhe mostrado antes de qualquer coisa sair da app. Os seus nomes de utilizador e de Mac, os nomes dos seus discos e pastas, nomes de imagens e vídeos, prompts, legendas, notas, tokens, endereços de e-mail e de rede são substituídos por ****. Nomes de modelos, ficheiros de runtime e mensagens de erro permanecem: mostram o que correu mal. O VulKara não envia nada: é o utilizador que copia o registo e o publica.",
+   "chooseHint": "O registo é-lhe mostrado antes de qualquer coisa sair da app. Os seus nomes de utilizador e de Mac, os nomes dos seus discos e pastas, nomes de imagens e vídeos, prompts, legendas, notas, tokens, endereços de e-mail e de rede são substituídos por ****. Nomes de modelos, ficheiros de runtime e mensagens de erro permanecem: mostram o que correu mal. O relatório acrescenta a sua descrição, o ambiente e a tarefa que falhou. Pode guardá-lo como ficheiro, copiá-lo ou abrir uma issue do GitHub já preenchida; o VulKara não envia nada.",
    "noSessions": "Ainda não há registos de sessões.",
    "session": "Sessão",
    "span": "{start} até {end} ({length})",
@@ -2166,16 +2168,29 @@
     "other": "{n} linhas de erro"
    },
    "preparing": "A preparar …",
-   "showLog": "Mostrar registo",
-   "hiddenHint": "Oculto significa substituído por ****: caminhos até às pastas próprias da app (modelos, LoRAs, runtimes), os nomes do seu utilizador, Mac, discos e pastas, nomes de imagens e vídeos, prompts e outros textos que escreveu, tokens e chaves, os parâmetros de ligações, endereços de e-mail e de rede, IDs. Checksums, nomes de modelos e mensagens de erro permanecem.",
-   "readFirst": "Leia o registo antes de o publicar: uma issue no GitHub é pública. Se vir algo seu, apague-o depois de colar.",
-   "logLabel": "O registo tal como será publicado",
-   "dropped": "Para a issue, são copiadas as linhas mais recentes: {n} linhas anteriores não cabem numa issue do GitHub. Copiar leva o registo inteiro.",
+   "hiddenHint": "É substituído por ****: caminhos até às pastas próprias da app (modelos, LoRAs, runtimes), os nomes do seu utilizador, Mac, discos e pastas, nomes de imagens e vídeos, prompts e outros textos que escreveu, tokens e chaves, os parâmetros de ligações, endereços de e-mail e de rede, IDs. Checksums, nomes de modelos e mensagens de erro permanecem.",
+   "readFirst": "Leia o texto uma vez: se ainda houver algo privado, volte atrás e altere o seu texto ou feche a janela.",
+   "dropped": "Para a área de transferência vão as linhas mais recentes: {n} linhas anteriores não cabem numa issue do GitHub. O ficheiro guardado contém o registo inteiro.",
    "copiedDone": "Copiado. Cole onde for útil.",
-   "issueDone": "Copiado. No navegador, descreva o problema e cole o registo (⌘V) por baixo do texto.",
-   "otherSession": "Outra sessão",
+   "issueDone": "Copiado. No navegador, cole o registo (⌘V) por baixo do texto ou anexe o ficheiro guardado.",
    "copy": "Copiar",
-   "openIssue": "Abrir issue no GitHub"
+   "openIssue": "Abrir no GitHub",
+   "intro": "Descreva brevemente o que aconteceu. O VulKara anexa tudo o que é preciso para o reproduzir e substitui os dados pessoais por ****. Verá cada linha antes de algo sair; só é enviado no GitHub.",
+   "description": "O que aconteceu e o que esperava?",
+   "steps": "Passos para reproduzir",
+   "optional": "(opcional)",
+   "job": "Tarefa",
+   "includeJob": "Anexar a tarefa que falhou",
+   "failedAt": "falhou {time}",
+   "jobError": "Erro: {error}",
+   "log": "Registo",
+   "always": "Anexado sempre: versão do VulKara, macOS, Mac (modelo, chip, memória), memória livre e swap, espaço livre no disco dos modelos, versões dos runtimes (Diffusers, MLX, ComfyUI) e as definições que alteram uma tarefa. Sem pastas, sem chaves, sem prompts.",
+   "showReport": "Mostrar relatório",
+   "reportLabel": "Relatório",
+   "back": "Voltar",
+   "save": "Guardar como ficheiro",
+   "savedDone": "Guardado em Transferências: {name} (mostrado no Finder). Arraste o ficheiro para a issue do GitHub.",
+   "explain": "“Abrir no GitHub” preenche título, descrição, passos, ambiente e tarefa na issue e coloca o registo na área de transferência. Cole o registo com ⌘V ou anexe o ficheiro guardado. Nada é enviado até o publicar no GitHub (para isso precisa de uma conta no GitHub)."
   },
   "contentPolicy": {
    "consent": "O seu prompt pede conteúdo íntimo e parte de uma imagem.\n\nSe a imagem mostra uma pessoa real, precisa do consentimento dela. Imagens íntimas ou deepfakes de pessoas reais sem consentimento são proibidos pelas licenças dos modelos (por exemplo, as políticas de utilização aceitável do Krea 2, da Stability AI e do Ideogram) e são ilegais em muitos países.\n\nA imagem não mostra nenhuma pessoa real, ou tem o consentimento da pessoa retratada?",
@@ -2293,7 +2308,7 @@
    "captioning": "Está a ser escrito um prompt a partir de uma imagem: gere quando terminar ou for cancelado.",
    "incomplete": "Esta tarefa está incompleta.",
    "videoTooLong": "O vídeo é demasiado longo: este modelo faz no máximo {max} s.",
-   "video1080p": "1080p exige LTX-2.3 e pelo menos 24 GB de memória.",
+   "video1080p": "1080p exige LTX-2.3 ou LTX-2.5 e pelo menos 24 GB de memória.",
    "notCommercial": "Esta tarefa usa um modelo com licença não comercial, que esta versão do VulKara não oferece.",
    "needsFilter": "O filtro de conteúdo requer o runtime Diffusers: instale-o em Definições → Runtimes.",
    "notPassed": "O filtro de conteúdo não aprovou o resultado.",
@@ -2471,6 +2486,7 @@
   },
   "logs": {
    "noLogFile": "Não há ficheiro de registo nesta sessão.",
+   "reportNotShown": "Mostra o relatório outra vez: mudou desde que foi mostrado, e só é guardado ou enviado o que viste.",
    "noSession": "Essa sessão de registo não existe."
   },
   "scans": {

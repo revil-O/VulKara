@@ -233,13 +233,13 @@ export default {
         github: 'Open the release on GitHub',
       },
       report: {
-        button: 'Report: runs for me',
+        button: 'Report a test',
         title: 'Report to GitHub',
         explain: 'VulKara opens a prefilled issue in the browser. It is only sent when you submit it on GitHub (you need a GitHub account). You see every line first.',
         result: 'Result',
         runs: 'Runs',
         fails: 'Does not run',
-        runner: 'With',
+        runner: 'Run with',
         seconds: 'Time per picture',
         secondsUnit: 'seconds (optional)',
         note: 'Notes',
@@ -247,6 +247,7 @@ export default {
         preview: 'This is what goes to GitHub:',
         cancel: 'Cancel',
         open: 'Open on GitHub',
+        needChoice: 'Choose the result and what it ran with first.',
       },
       whereTitle: 'Where it lies',
       kind: {

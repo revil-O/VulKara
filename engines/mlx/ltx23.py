@@ -26,6 +26,7 @@ SAMPLE_RATE = 48000
 BITS_PER_PIXEL = 0.4  # about 3.8 Mbit/s at 768 × 512, 24 fps
 GEMMA_HELPER = "ltx23_gemma"  # engines/diffusers/helpers.json
 LTX25_MAX_SECONDS = 20  # mirrors src/shared/video_limits.ts; final value after the 16 GB measurements
+LTX25_1080P_MAX_SECONDS = 10  # mirrors src/shared/video_limits.ts: 1080p on 24 GB (MEASUREMENTS 7dx)
 LABELS = {"ltx23": "LTX-2.3", "ltx25": "LTX-2.5"}
 
 
@@ -37,10 +38,12 @@ def frames_for(seconds, fps=FPS):
 
 def frames_request(job, fps, arch):
     """The frames to make: the asked length, or with video_auto on LTX-2.5 the length the model chooses, at most
-    LTX25_MAX_SECONDS (ltx-2-mlx's AutoDuration, put on the 8n + 1 grid there)."""
+    LTX25_MAX_SECONDS, at 1080p LTX25_1080P_MAX_SECONDS (ltx-2-mlx's AutoDuration, put on the 8n + 1 grid there)."""
     if job.get("video_auto") and arch == "ltx25":
         from ltx_pipelines_mlx.utils.types import AutoDuration
-        return AutoDuration(min_seconds=1.0, max_seconds=LTX25_MAX_SECONDS)
+        w, h = snap(int(job.get("width") or 768), int(job.get("height") or 512))
+        big = min(w, h) > 704 or max(w, h) > 1280  # more than 720p, as src/shared/video_limits.ts counts it
+        return AutoDuration(min_seconds=1.0, max_seconds=LTX25_1080P_MAX_SECONDS if big else LTX25_MAX_SECONDS)
     return frames_for(float(job.get("video_seconds") or 2), fps)
 
 

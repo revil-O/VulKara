@@ -14,6 +14,7 @@ const DAY = 86_400_000
 export const KEEP_MS = 60 * DAY
 const MIN_GAP = 3_600_000
 const ABOUT_TTL = 30 * DAY
+const SIZE_RETRY = 10 * 60_000
 
 export type AboutFetch = (url: string) => Promise<{ ok: boolean; status?: number; json?: unknown; text?: string }>
 
@@ -70,6 +71,10 @@ export function shortAbout(paragraphs: string[], max = 400): string | undefined 
 
 export class ModelRadar {
   private stored: RadarStatus = { entries: [], enums: [] }
+  /** when the size of an entry last failed (404, 429, no answer): not asked again for 10 minutes */
+  private sizeMiss = new Map<string, number>()
+  /** answers being fetched: description and size of a Civitai model read the same one */
+  private pending = new Map<string, ReturnType<AboutFetch>>()
   private readonly o: { run: (since: number, enums: string[], safe: boolean) => Promise<RadarRun | undefined>; file: string; now?: () => number; log?: (s: string) => void }
 
   constructor(o: ModelRadar['o']) {
@@ -129,6 +134,16 @@ export class ModelRadar {
     return this.save()
   }
 
+  /** One fetch of a URL at a time: a second caller while it runs gets the same answer. */
+  private once(url: string, fetch: AboutFetch): ReturnType<AboutFetch> {
+    let p = this.pending.get(url)
+    if (!p) {
+      p = fetch(url).finally(() => this.pending.delete(url))
+      this.pending.set(url, p)
+    }
+    return p
+  }
+
   /**
    * The short description of the model card, fetched when the info window opens and kept 30 days (also an empty one).
    * The URLs come only from the stored entry. Saves quietly: no `radar:changed`.
@@ -149,7 +164,7 @@ export class ModelRadar {
       } else if (e.source === 'civitai') {
         const n = /\/models\/(\d+)/.exec(e.url)?.[1]
         if (!n) return undefined
-        const r = await fetch(`https://civitai.com/api/v1/models/${n}`)
+        const r = await this.once(`https://civitai.com/api/v1/models/${n}`, fetch)
         const m = r.ok && r.json && typeof r.json === 'object' ? (r.json as { description?: unknown; nsfw?: unknown }) : undefined
         if (!m) return undefined
         nsfw = m.nsfw === true
@@ -166,23 +181,27 @@ export class ModelRadar {
 
   /**
    * The size shown in the info window: the whole Hugging Face repository (usedStorage) or the files of the newest Civitai version.
-   * Fetched when the window opens, kept 30 days; a failure stores nothing. Saves quietly: no `radar:changed`.
+   * Fetched when the window opens, kept 30 days; after a failure it is not asked again for 10 minutes (only in memory). Saves quietly: no `radar:changed`.
    */
   async size(id: string, fetch: AboutFetch, now = Date.now()): Promise<{ bytes: number; kind: 'repo' | 'files' } | undefined> {
     const e = typeof id === 'string' ? this.stored.entries.find((x) => x.id === id) : undefined
     if (!e) return undefined
     if (e.sizeBytes !== undefined && e.sizeKind && e.sizeAt !== undefined && now - e.sizeAt < ABOUT_TTL) return { bytes: e.sizeBytes, kind: e.sizeKind }
+    if (now - (this.sizeMiss.get(id) ?? -Infinity) < SIZE_RETRY) return undefined
     let got: { bytes: number; kind: 'repo' | 'files' } | undefined
+    let asked = false
     try {
       if (e.source === 'hf' || e.source === 'comfy-org') {
         if (!e.ref || !HF_REPO.test(e.ref)) return undefined
+        asked = true
         const r = await fetch(`https://huggingface.co/api/models/${e.ref}?expand[]=usedStorage`)
         const n = r.ok && r.json && typeof r.json === 'object' ? (r.json as { usedStorage?: unknown }).usedStorage : undefined
         if (typeof n === 'number' && Number.isFinite(n) && n > 0) got = { bytes: n, kind: 'repo' }
       } else if (e.source === 'civitai') {
         const n = /\/models\/(\d+)/.exec(e.url)?.[1]
         if (!n) return undefined
-        const r = await fetch(`https://civitai.com/api/v1/models/${n}`)
+        asked = true
+        const r = await this.once(`https://civitai.com/api/v1/models/${n}`, fetch)
         const files = r.ok && r.json && typeof r.json === 'object' ? (r.json as { modelVersions?: { files?: { sizeKB?: unknown }[] }[] }).modelVersions?.[0]?.files : undefined
         if (Array.isArray(files)) {
           const kb = files.reduce((a, f) => a + (typeof f?.sizeKB === 'number' && Number.isFinite(f.sizeKB) && f.sizeKB > 0 ? f.sizeKB : 0), 0)
@@ -191,9 +210,12 @@ export class ModelRadar {
       }
     } catch (err) {
       this.o.log?.(`[radar] no size: ${(err as Error).message}`)
+    }
+    if (!got) {
+      if (asked) this.sizeMiss.set(id, now)
       return undefined
     }
-    if (!got) return undefined
+    this.sizeMiss.delete(id)
     const { bytes, kind } = got
     this.stored = { ...this.stored, entries: this.stored.entries.map((x) => (x.id === id ? { ...x, sizeBytes: bytes, sizeKind: kind, sizeAt: now } : x)) }
     this.save()

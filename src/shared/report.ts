@@ -28,28 +28,98 @@ export function issueReport(header: string, log: string, max = ISSUE_MAX): { tex
   return { text: reportText(header, [note, ...lines.slice(keep)].join('\n')), dropped }
 }
 
-export const ISSUE_TITLE = 'Problem: '
-export const ISSUE_BODY = [
-  '**What happened, and what did you expect?**',
-  '',
-  '',
-  '**Steps to reproduce** (page, model, settings)',
-  '',
-  '',
-  '**Log**: VulKara copied it with personal data replaced by ****. Paste it below this line (⌘V).',
-  '',
-].join('\n')
+const ISSUE_TITLE = 'Problem: '
 
-/** The new-issue page of the app's repository, with a title and a short body to fill in; no log, no data of the Mac. */
-export function issueUrl(repo = REPO_URL): string {
-  return `${repo}/issues/new?title=${encodeURIComponent(ISSUE_TITLE)}&body=${encodeURIComponent(ISSUE_BODY)}`
+/** What the problem report holds; main fills it (already redacted), the page only shows it. Here, not in api.ts, which imports this file. */
+export type ReportParts = { header: string; description: string; steps: string; environment: string[]; job?: string[]; log: string }
+
+const NOT_GIVEN = '(not given)'
+const CUT_NOTE = '… (full text in the attached report)'
+const LOG_LINE = 'The log: attached as a file or pasted below (VulKara copied it with personal data replaced by ****).'
+/** GitHub takes about 8,000 characters in a link; the length counted is the whole encoded address. */
+export const ISSUE_URL_MAX = 7500
+
+const bullets = (lines: string[]): string => lines.map((l) => `- ${l}`).join('\n')
+
+/** The sections of the issue body: description, steps, environment, the failed job (if any) and the line about the log. */
+function sections(description: string, steps: string, environment: string[], job: string[] | undefined): string {
+  return [
+    `**What happened**\n${description.trim() || NOT_GIVEN}`,
+    `**Steps to reproduce**\n${steps.trim() || NOT_GIVEN}`,
+    `**Environment**\n${bullets(environment)}`,
+    ...(job?.length ? [`**Failed job**\n${bullets(job)}`] : []),
+    LOG_LINE,
+  ].join('\n\n')
+}
+
+const head = (p: ReportParts): string => `${p.header}\n\n${sections(p.description, p.steps, p.environment, p.job)}`
+
+/** Clipboard text: header, sections and the newest log lines that fit an issue. */
+export function reportBody(p: ReportParts, max = ISSUE_MAX): { text: string; dropped: number } {
+  return issueReport(head(p), p.log, max)
+}
+
+/** The clipboard text for "Open on GitHub": only the log under its header line, as the issue page already holds the
+ *  sections. The prefilled body is at most ISSUE_URL_MAX long (the encoded link is never shorter than it), so both
+ *  together stay within ISSUE_MAX. */
+export function issueLog(p: ReportParts, max = ISSUE_MAX): { text: string; dropped: number } {
+  return issueReport(p.header, p.log, max - ISSUE_URL_MAX)
+}
+
+/** The file text: the same, with the whole log. */
+export function reportFile(p: ReportParts): string {
+  return reportText(head(p), p.log)
+}
+
+const JOB_NOTE = '… (more in the attached report)'
+
+/** The longest start of `text` (whole characters, never half a surrogate pair) that `fits` once the cut note follows;
+ *  `ok` is false when not even the note alone fits. */
+function shortened(text: string, fits: (t: string) => boolean): { text: string; ok: boolean } {
+  const cps = Array.from(text.trim())
+  const cut = (n: number): string => cps.slice(0, n).join('').trimEnd() + CUT_NOTE
+  let lo = 0
+  let hi = cps.length
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (fits(cut(mid))) lo = mid
+    else hi = mid - 1
+  }
+  return { text: cut(lo), ok: lo > 0 || fits(CUT_NOTE) }
+}
+
+/** The new-issue page with title, description, steps, environment and job; the log never goes in. Too long for GitHub:
+ *  cut only as much as needed, the description first, then the steps, then the job lines; the environment and the log
+ *  line stay. */
+export function reportIssueUrl(p: ReportParts, repo = REPO_URL): string {
+  const title = `${ISSUE_TITLE}${Array.from(p.description.replace(/\s+/g, ' ').trim()).slice(0, 60).join('')}`
+  const build = (d: string, s: string, j: string[] | undefined): string =>
+    `${repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(sections(d, s, p.environment, j))}`
+  const fits = (d: string, s: string, j: string[] | undefined): boolean => build(d, s, j).length <= ISSUE_URL_MAX
+  const { description, steps, job } = p
+  if (fits(description, steps, job)) return build(description, steps, job)
+  const onlyD = shortened(description, (t) => fits(t, steps, job))
+  if (onlyD.ok) return build(onlyD.text, steps, job)
+  // too much for one part alone: all at the minimum, then give back in the order steps, job lines, description
+  let d = CUT_NOTE
+  let s = shortened(steps, (t) => fits(d, t, job)).text
+  let j = job
+  if (!fits(d, s, j) && job?.length) {
+    let n = job.length
+    while (n > 0 && !fits(d, s, [...job.slice(0, n - 1), JOB_NOTE])) n--
+    j = [...job.slice(0, Math.max(0, n - 1)), JOB_NOTE]
+  }
+  const regrow = (text: string, ok: (t: string) => boolean): string => (ok(text) ? text : shortened(text, ok).text)
+  s = regrow(steps, (t) => fits(d, t, j))
+  d = regrow(description, (t) => fits(t, s, j))
+  return build(d, s, j)
 }
 
 const RUNNERS = { vulkara: 'VulKara', comfyui: 'ComfyUI', mflux: 'mflux' } as const
 
 /** A value of someone else in a code span, so `@user` and links stay inert in Markdown; on one line, as a blank line
  *  would end the span. */
-const inert = (s: string): string => `\`${s.replace(/`/g, '').replace(/\s+/g, ' ')}\``
+export const inert = (s: string): string => `\`${s.replace(/`/g, '').replace(/\s+/g, ' ')}\``
 
 /** The radar report body (English, public repository): model, source, stage, the user's choices and the Mac, nothing else. */
 export function radarReportText(r: RadarReportInput & { model: string; url: string; stage: string; mac: string; macos: string; version: string }): string {

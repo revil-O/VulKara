@@ -314,6 +314,30 @@ describe('ModelRadar.size', () => {
     expect(await r.size('nope', f)).toBeUndefined()
     expect(urls).toEqual([])
   })
+  it('asks again for a size only 10 minutes after a failure', async () => {
+    const r = await ready([co])
+    const t = 1_000_000_000_000
+    const { f, urls } = fetcher({ ok: false, status: 429 })
+    expect(await r.size('hf:Comfy-Org/Comfy-Tatami', f, t)).toBeUndefined()
+    expect(await r.size('hf:Comfy-Org/Comfy-Tatami', f, t + 9 * 60_000)).toBeUndefined()
+    expect(urls.length).toBe(1)
+    const ok = fetcher({ json: { usedStorage: 7 } })
+    expect(await r.size('hf:Comfy-Org/Comfy-Tatami', ok.f, t + 10 * 60_000)).toEqual({ bytes: 7, kind: 'repo' })
+    expect(await r.size('hf:Comfy-Org/Comfy-Tatami', async () => { throw new Error('offline') }, t + 21 * 60_000)).toEqual({ bytes: 7, kind: 'repo' })
+  })
+  it('blocks only an entry whose size was really asked for', async () => {
+    const r = await ready([{ ...entry('mflux:1'), source: 'mflux' }])
+    await r.size('mflux:1', fetcher({}).f)
+    expect((r as unknown as { sizeMiss: Map<string, number> }).sizeMiss.size).toBe(0)
+  })
+  it('reads description and size of a Civitai model from one answer', async () => {
+    const r = await ready([cv])
+    const { f, urls } = fetcher({ json: { description: '<p>A model for nice pictures of cats.</p>', modelVersions: [{ files: [{ sizeKB: 2 }] }] } })
+    const [about, size] = await Promise.all([r.about('civitai:7', f, false), r.size('civitai:7', f)])
+    expect(about).toContain('cats')
+    expect(size).toEqual({ bytes: 2048, kind: 'files' })
+    expect(urls).toEqual(['https://civitai.com/api/v1/models/7'])
+  })
   it('keeps the size when a later check refreshes the entry', async () => {
     const r = await ready([co])
     await r.size('hf:Comfy-Org/Comfy-Tatami', fetcher({ json: { usedStorage: 5 } }).f)
