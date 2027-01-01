@@ -914,7 +914,7 @@ function vmTable() {
     </section>`
 }
 
-// Later measurements as plain tables (MEASUREMENTS 7dc–7dx). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
+// Later measurements as plain tables (MEASUREMENTS 7dc–7dy). Row: [label, note, bar value (seconds) or null, cells as written in MEASUREMENTS]
 const MORE = [
   { id: 'drawthings', tip: '7dc', title: 'Draw Things against VulKara',
     sub: 'Draw Things (draw-things-cli v26.1023.0, offline) against the released VulKara 0.11.4 (MLX, 8 bit) on a Mac mini M4 with 16 GB, one after the other under the queue lock, the same prompt, seed 11, 1024 px, steps and no CFG; second (warm) run of each, total time including loading. Memory is the system maximum of wired + active + compressed (VulKara: the app itself included; app alone 6.9 GB for klein, 9.1 GB for Z-Image). In plain 8 bit Draw Things is as fast as VulKara (5 % less); the gap is its "8-bit S" format (8-bit integer compute): 1.7 times (klein) and 2.1 times (Z-Image) as fast, at the same memory. All pictures were clean. A first comparison against older numbers overstated the gap (2.4–2.7 times). The Neural Engine, measured with powermetrics run by the user: Draw Things uses it on the M4 only with its "8-bit S" models (0.70 W on average, max 2.1 W for klein; 0.66 / 1.5 W for Z-Image), together with the GPU (8.4 and 6.3 W against 16.5 and 18.2 W with plain 8 bit, where the Neural Engine stays at 0 W). How much each part brings is not separable from power alone. A repeated Z-Image "8-bit S" run took 111.7 s against 68.1 s (recording running, cold start): open. The bars are the seconds.',
@@ -1148,6 +1148,11 @@ const MORE = [
       ['10 s, 241 frames', '1 + 1 steps', 4203, ['4,203 s', '16.24 GB', '+2.4 GB']],
       ['20 s, 481 frames', '1 + 1 steps, stopped at 90 min', 5400, ['over 5,400 s', '–', 'up to +6.9 GB']],
       ['5 s, 121 frames', 'full steps (8 + 3)', 4475, ['4,475 s', '15.96 GB', 'none']]] }] },
+  { id: 'develop-detail', tip: '7dy', title: 'Develop: the sharp detail picture when zoomed in',
+    sub: 'A Mac mini M4 with 16 GB, a Canon EOS RP raw file (6240 × 4160), preview frame 804 × 536 px at device scale 1, zoomed to 338 %. The detail picture is asked for 350 ms after the view stops changing; the times run from the change to the loaded picture and include those 350 ms, so the helper decodes the visible part in about 60–160 ms. On a 1× screen the detail comes past 2.5 ×, on a Retina screen from about 125 % (computed, not measured). The bars are the milliseconds.',
+    tables: [{ bar: true, heads: ['Change at 338 %', 'shown after', 'shown after', 'size'], rows: [
+      ['move (one wheel notch)', '', 408, ['408 ms', '804 × 536']],
+      ['slider changed by 5 steps', '', 510, ['510 ms', '804 × 536']]] }] },
 ]
 
 function moreSection({ id, tip, title, sub, tables }) {
