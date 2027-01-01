@@ -13,7 +13,7 @@ import { useQueueStore } from '../stores/queue'
 import { jobLabel } from '../util/labels'
 import { jobFacts, pageName } from '../util/format'
 import { pickSession, plainRequest } from '../util/report_open'
-import { dateTime, t } from '../i18n'
+import { dateTime, t, todayOrDate } from '../i18n'
 import { issueLog, reportBody, reportFile } from '@shared/report'
 import type { LogReport, LogSession, ReportRequest } from '@shared/api'
 
@@ -149,7 +149,7 @@ const close = (): void => emit('close')
             <span class="when">
               <span>
                 <b>{{ job.job.label ? jobLabel(job.job.label) : pageName(job.job.page) }} · {{ assets.titleOf(job.job.modelDir) }}</b>
-                <template v-if="job.finishedAt"> · {{ t('app.report.failedAt', { time: dateTime(job.finishedAt) }) }}</template>
+                <template v-if="job.finishedAt"> · {{ t('app.report.failedAt', { time: todayOrDate(job.finishedAt) }) }}</template>
               </span>
               <span class="dim cut">{{ jobFacts(job) }}<template v-if="job.error"> · {{ t('app.report.jobError', { error: job.error }) }}</template></span>
             </span>

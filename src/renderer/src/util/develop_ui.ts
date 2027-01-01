@@ -85,6 +85,11 @@ export function cropForRatio(ratio: Ratio, w: number, h: number): Crop {
 const MIN = 0.05
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 
+/** A pointer way in pixels as shares of the picture's shown box; under a zoom scale the box is the scaled size, so the share holds. */
+export function dragShares(px: number, py: number, box: { width: number; height: number }): { dx: number; dy: number } | undefined {
+  return box.width && box.height ? { dx: px / box.width, dy: py / box.height } : undefined
+}
+
 /**
  * The frame dragged by (dx, dy) in parts of the picture: 'move' shifts it, a corner resizes it with the opposite
  * corner held. ratio (partsRatio) keeps its shape; the frame never leaves the picture.

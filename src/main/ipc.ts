@@ -40,7 +40,7 @@ import { captionImage, detect, detectPose, findFaces } from './pose'
 import { HeicRenders, checkPhotos, exportCopy } from './scans'
 import { DevelopHelper, exportPhotos, grantPhotos, onlyDropped, photoPath, rememberDropped } from './develop'
 import { loadPresets, loadSettings, removePreset, savePreset, saveSettings } from './develop_store'
-import { DEFAULT_SETTINGS, DEVELOP_EXT, DEVELOP_PHOTO, cleanSettings } from '../shared/develop'
+import { DEFAULT_SETTINGS, DEVELOP_EXT, DEVELOP_PHOTO, cleanSettings, detailSide } from '../shared/develop'
 import { Trainer, folderImages } from './training'
 import { JobQueue } from './queue'
 import { runTool } from './tool_process'
@@ -55,12 +55,14 @@ import { closeViewers, isRadarInfo, isViewer, openRadarInfo, openViewer, radarAc
 import { isMonitor, monitorContents } from './monitor_window'
 import { confirmSplash, isSplash, splashState } from './splash'
 import { engineLine, mainLanguage, t } from './i18n'
+import { englishText } from '@shared/i18n'
 import { MAX_REFERENCES } from '@shared/engine_job'
 import { engineEnv, getSettings, helpersDir, historyDir, imagesDir, isValidSetting, modelsDir, scanExportDir, settableByPage, lorasDir, onSettingChanged, setSetting } from './settings'
 import type { LoraSearchRequest } from '@shared/lora_bases'
 import type { AppUpdateState, FoundPhotos, ImportJob, ImportRequest, QueueSnapshot, RadarModel, ReportRequest, TrainingRequest, UpdateWork, ViewerAction, ViewerItem } from '@shared/api'
 import { FOLDER_KEYS, type FolderKey, type Settings } from '@shared/settings'
 import type { Job } from '@shared/types'
+import { attachZoomKeys, setZoomHover } from './zoom_keys'
 
 let win: BrowserWindow | undefined
 
@@ -129,7 +131,9 @@ async function problemReport(input: ReportRequest): Promise<{ header: string; pa
     totalGb: stats.totalGb, usedGb: stats.usedGb, swapGb: stats.swapGb, modelsFreeBytes, runtimes,
     settings: { language: mainLanguage().lang, ssdStreaming: s.ssdStreaming, comfyStreaming: s.comfyStreaming, stepCache: s.stepCache, allowExplicit: s.allowExplicit },
   })
-  const job = input.jobId ? jobBlock(queue.snapshot(), input.jobId, (id) => {
+  // the job's error may be a text of the app's language (queue.ts): the issue is English
+  const jobs = queue.snapshot().map((q) => (q.job.id === input.jobId && q.error ? { ...q, error: englishText(q.error) } : q))
+  const job = input.jobId ? jobBlock(jobs, input.jobId, (id) => {
     const a = listAssets().find((m) => m.type === 'model' && m.id === id)
     return a && { name: a.title, meta: a.meta }
   }, ctx, counts) : undefined
@@ -555,7 +559,7 @@ function scheduleUpdateChecks(): void {
 
 // what a viewer window may ask for; everything else is for the main window only
 // every window asks for the app's language (i18n:lang) before it shows its page
-const VIEWER_CHANNELS = new Set(['viewer:payload', 'viewer:act', 'files:saveAs', 'files:reveal', 'files:share', 'files:copyImage', 'i18n:lang'])
+const VIEWER_CHANNELS = new Set(['viewer:payload', 'viewer:act', 'files:saveAs', 'files:reveal', 'files:share', 'files:copyImage', 'zoom:hover', 'i18n:lang'])
 // a radar info window only reads its model and its description and hands a check or import back
 const RADAR_CHANNELS = new Set(['radar:infoPayload', 'radar:about', 'radar:size', 'radar:act', 'radar:report', 'i18n:lang'])
 const SPLASH_CHANNELS = new Set(['splash:state', 'splash:confirm', 'app:info', 'i18n:lang'])
@@ -598,6 +602,7 @@ export function registerIpc(): void {
   // pictures made before the flag existed count as well
   if (!getSettings().firstPictureMade && history.list({ limit: 1 }).total > 0) setSetting('firstPictureMade', true)
   handle('settings:get', () => getSettings())
+  handleFrom('zoom:hover', (event, on: boolean) => setZoomHover(event.sender.id, on === true))
   handle('i18n:lang', () => mainLanguage())
   const applySetting = (key: keyof Settings, value: Settings[keyof Settings]): void => {
     if (!isValidSetting(key, value)) throw new Error(t('main.settings.invalidValue', { key: String(key) }))
@@ -1377,6 +1382,10 @@ export function registerIpc(): void {
     // no grant: the data folder is a fileAccess root, and a grant per slider move would flood granted-files.json
     return (await developer().preview(developFile(path), cleanSettings(settings), 2000)).out
   })
+  // the visible part of a zoomed preview, decoded larger (the crop in the settings); same trust as the preview
+  handle('develop:detail', async (path: unknown, settings: unknown, maxSide: unknown) => {
+    return (await developer().preview(developFile(path), cleanSettings(settings), detailSide(maxSide))).out
+  })
   handle('develop:settings', (path: unknown) => loadSettings(dataDir(), developFile(path)))
   handle('develop:save', (path: unknown, settings: unknown) => saveSettings(dataDir(), developFile(path), cleanSettings(settings)))
   handle('develop:presets', () => loadPresets(dataDir()))
@@ -1490,6 +1499,7 @@ export function queueStatus(): { running?: { model: string; progress: number; et
 
 export function bindWindow(w: BrowserWindow): void {
   win = w
+  attachZoomKeys(w.webContents)
   // the viewer windows belong to the main window: back in it, they close
   w.on('closed', () => {
     // a closed window throws at every touch ("Object has been destroyed"): VulKara runs on without one (menu bar)

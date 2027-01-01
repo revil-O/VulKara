@@ -22,6 +22,10 @@ export function makeApi(call: Call, on: On, extra: BridgeExtra): VulkaraApi {
       set: (key, value) => call('settings:set', key, value),
       chooseFolder: (key) => call('settings:chooseFolder', key),
     },
+    zoom: {
+      hover: (on) => call('zoom:hover', on),
+      onKey: (fn) => on('zoom:key', fn),
+    },
     i18n: {
       lang: () => call('i18n:lang'),
       onLang: (fn) => on('i18n:lang', fn),
@@ -162,6 +166,7 @@ export function makeApi(call: Call, on: On, extra: BridgeExtra): VulkaraApi {
       forget: (paths) => call('develop:forget', paths),
       info: (path) => call('develop:info', path),
       preview: (path, settings) => call('develop:preview', path, settings),
+      detail: (path, settings, maxSide) => call('develop:detail', path, settings, maxSide),
       auto: (path) => call('develop:auto', path),
       settings: (path) => call('develop:settings', path),
       save: (path, settings) => call('develop:save', path, settings),

@@ -111,7 +111,7 @@ describe('problem report 2', () => {
     const body = u.searchParams.get('body') ?? ''
     expect(body).toContain('A & B #1\nÄrger')
     expect(body).toContain('Free memory: 3 GB')
-    expect(body).toContain('The log: attached as a file or pasted below (VulKara copied it with personal data replaced by ****).')
+    expect(body).toContain('**The log: press ⌘V here to paste it** (VulKara copied it with personal data replaced by ****), or attach the saved report file.')
     expect(body).not.toContain('line a')
     expect(u.searchParams.get('title')?.length).toBeLessThanOrEqual('Problem: '.length + 60)
   })
@@ -121,7 +121,7 @@ describe('problem report 2', () => {
     const body = new URL(url).searchParams.get('body') ?? ''
     expect(body).toContain('… (full text in the attached report)')
     expect(body).toContain('Free memory: 3 GB')
-    expect(body).toContain('The log: attached')
+    expect(body).toContain('The log: press ⌘V here')
   })
   it('cuts steps, then job lines, when a job error of 50 lines is too much; never the environment', () => {
     const job = ['Page: Image', ...Array.from({ length: 50 }, (_x, i) => `Error: line ${i} ${'ö&'.repeat(40)}`)]
@@ -129,7 +129,7 @@ describe('problem report 2', () => {
     expect(url.length).toBeLessThanOrEqual(7500)
     const body = new URL(url).searchParams.get('body') ?? ''
     expect(body).toContain('Free memory: 3 GB')
-    expect(body).toContain('The log: attached')
+    expect(body).toContain('The log: press ⌘V here')
     expect(body).toContain('Page: Image')
     expect(body).not.toContain('Error: line 49 ')
     expect(body).toContain('… (more in the attached report)')
@@ -150,6 +150,18 @@ describe('problem report 2', () => {
     expect(body).toContain('1. Open\n2. Generate')
     expect(body).not.toContain('(full text in the attached report)')
     expect(body).toContain('… (more in the attached report)')
+  })
+  it('names the failed job\'s model at the top: in the title, as the first line of the body and of the file', () => {
+    const job = ['Page: Image', 'Model: `FLUX.2 [klein] 4B` (flux2 / klein)', 'Prompt: **** (42 characters)']
+    const u = new URL(reportIssueUrl({ ...parts, job }))
+    expect(u.searchParams.get('title')).toBe('Problem (FLUX.2 [klein] 4B): It crashes')
+    expect(u.searchParams.get('body')?.startsWith('Model: `FLUX.2 [klein] 4B` (flux2 / klein)\n\n**What happened**')).toBe(true)
+    expect(reportFile({ ...parts, job }).startsWith(`Model: \`FLUX.2 [klein] 4B\` (flux2 / klein)\n\n${parts.header}\n\n`)).toBe(true)
+    expect(reportBody({ ...parts, job }).text.startsWith('Model: `FLUX.2')).toBe(true)
+  })
+  it('keeps title and top as before without a model line', () => {
+    expect(new URL(reportIssueUrl(parts)).searchParams.get('title')).toBe('Problem: It crashes')
+    expect(new URL(reportIssueUrl(parts)).searchParams.get('body')?.startsWith('**What happened**')).toBe(true)
   })
   it('never splits a surrogate pair when cutting', () => {
     expect(() => reportIssueUrl({ ...parts, description: '😀'.repeat(5000) })).not.toThrow()

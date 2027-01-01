@@ -330,6 +330,11 @@ Transforma uma imagem existente numa nova: outra estação do ano, outro estilo,
   passa então a mover a imagem, tal como arrastar com Espaço premido ou o botão do meio do rato. Os pequenos controlos
   no canto inferior direito (aparecem quando o cursor está sobre a imagem) afastam, aproximam e voltam a ajustar.
   Pintar e clicar continuam a funcionar com a imagem ampliada.
+  Em Ampliar e Melhorar, em Revelar (exceto ao recortar) e na vista grande também pode arrastar com o rato uma
+  imagem ampliada; um clique continua a ser um clique.
+  **⌘+**, **⌘−** e **⌘0** aproximam, afastam e ajustam a imagem enquanto o cursor está sobre ela (⌘= também
+  funciona, tal como num teclado americano); com o cursor noutro sítio, fazem zoom à janela como antes. O mesmo funciona na
+  pré-visualização de Revelar e na vista grande.
 - **Alteração** (0,05–1): quanto o resultado se afasta da imagem. Com 0,3 mudam as cores e os detalhes; com 0,6 muda o
   motivo, mas a composição mantém-se; acima de 0,8 resta pouco da imagem. Os modelos FLUX.2 e Qwen-Image 2.1 não
   utilizam este nivelador; utilizam a imagem como referência. O Fibo 2.0 também não: muda a imagem como o prompt diz
@@ -754,6 +759,14 @@ predefinição, as setas ficam com o campo. Uma moldura de recorte em que clicou
   **Objetiva**: *Correção da objetiva*, só onde a fotografia o permite.
 - **Recortar e rodar**: uma proporção (ou *Livre*), um quarto de rotação no sentido dos ponteiros do relógio e
   *Endireitar*; a parte mais escura é cortada.
+- **Zoom**: ⌘ + deslocar, juntar/afastar os dedos, **⌘+** / **⌘−** / **⌘0** sobre a pré-visualização ou os pequenos
+  controlos no canto inferior direito aproximam até 800 %; deslocar, arrastar com o rato (exceto ao recortar), arrastar com Espaço premido ou o botão do meio do
+  rato movem-na. O quadro de recorte continua utilizável com a imagem ampliada. Quando a vista fica parada um momento,
+  o VulKara volta a descodificar a parte que vê com nitidez total (a pré-visualização normal tem no máximo 2000 píxeis);
+  mover, fazer zoom ou mudar um controlo mostra a pré-visualização normal até a vista voltar a ficar parada.
+
+![Revelar, ampliado](../screenshots/pt-PT/develop_zoom.jpg)
+
 - **Antes / depois** compara a fotografia com a versão da câmara.
 - **Predefinições** guardam os controlos com um nome (guardar, aplicar, eliminar), nunca o recorte nem a rotação.
 - **Outras fotografias**: **Aplicar a todas** copia as definições desta fotografia para as outras (ou para as
@@ -1379,6 +1392,8 @@ app está em ecrã completo, a vista grande abre como uma janela sobre ela, no m
 completo próprio sem barra de título), pelo que nunca deixa a app fora de alcance.
 
 - **←/→** (ou as setas nos lados) passam para a imagem anterior ou seguinte da mesma página.
+- **Zoom**: ⌘ + deslocar, juntar/afastar os dedos, **⌘+** / **⌘−** / **⌘0** sobre a imagem ou os seus pequenos
+  controlos; arrastar com o rato, com Espaço premido ou o botão do meio do rato movem-na. A imagem seguinte abre de novo ajustada.
 - O **×** no canto superior direito, ou **Esc**, fecha a janela; tem um botão de fechar próprio porque uma janela sobre
   uma app em ecrã completo não tem barra de título.
 - O painel lateral tem apenas botões; o prompt e as definições estão no histórico.
@@ -1708,10 +1723,10 @@ não é oferecido. Nada sai do Mac, a menos que o publique.
    ficheiro existente nunca é substituído) e mostra-o no Finder; contém o texto completo. **Copiar** coloca o relatório
    inteiro na área de transferência, para colar em qualquer lado: as linhas mais recentes do registo que cabem em cerca
    de 60 000 carateres, com um aviso de quantas linhas anteriores ficaram de fora. **Abrir no GitHub** abre uma nova
-   issue com o título *Problem: …* e a descrição, os passos, o ambiente e a tarefa já preenchidos, e coloca só o
+   issue com o título *Problem: …* (com uma tarefa falhada *Problem (modelo): …*, e o modelo na primeira linha) e a descrição, os passos, o ambiente e a tarefa já preenchidos, e coloca só o
    registo na área de transferência (as linhas mais recentes que cabem na issue junto a esse texto). A ligação é
    mantida curta (abaixo de cerca de 7 500 carateres): os textos longos são cortados aí, o texto completo está no
-   ficheiro guardado. Cole o registo com ⌘V por baixo do texto ou anexe o ficheiro guardado. Nada é enviado até
+   ficheiro guardado. A issue marca o lugar com **The log: press ⌘V here to paste it**: cole aí o registo com ⌘V ou anexe o ficheiro guardado. Nada é enviado até
    publicar a issue no GitHub (para isso precisa de uma conta do GitHub).
 
 **Guardar como ficheiro** e **Abrir no GitHub** usam exatamente o relatório que foi mostrado. Se alterar o texto,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { CATALOGS, LANG_NAMES, LANGS, LOCALES, pickLang, regionLocale, resolveLang, translate } from '.'
+import { CATALOGS, englishText, LANG_NAMES, LANGS, LOCALES, pickLang, regionLocale, resolveLang, translate } from '.'
 
 type Tree = { [k: string]: string | Tree }
 
@@ -65,6 +65,22 @@ describe('translate', () => {
     expect(pickLang([])).toBe('en')
     expect(resolveLang('es', ['de-DE'])).toBe('es')
     expect(resolveLang('system', ['de-DE'])).toBe('de')
+  })
+})
+
+describe('a main text back in English (for the problem report)', () => {
+  it('finds the text, also with its placeholders filled in', () => {
+    expect(englishText('Die Engine wurde beendet.')).toBe('The engine stopped.')
+    expect(englishText('Die Seite dieser LoRA konnte nicht gelesen werden (HTTP 403).')).toBe('The page of this LoRA could not be read (HTTP 403).')
+  })
+  it('also a text over several lines (a traceback), a text of another language, and never a short template', () => {
+    expect(englishText('Die Engine diffusers wurde beendet: Traceback\n  line 2')).toBe('The diffusers engine stopped: Traceback\n  line 2')
+    expect(englishText('El motor se detuvo.')).toBe('The engine stopped.')
+    expect(englishText('Modell kaputt')).toBe('Modell kaputt')
+  })
+  it('leaves other texts (an engine error, English) as they are', () => {
+    expect(englishText('CUDA out of memory')).toBe('CUDA out of memory')
+    expect(englishText('The engine stopped.')).toBe('The engine stopped.')
   })
 })
 

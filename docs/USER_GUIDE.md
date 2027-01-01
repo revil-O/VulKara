@@ -321,6 +321,11 @@ Turns an existing picture into a new one: another season, another style, a sketc
   selecting objects): ⌘-scroll or pinch zooms towards the pointer, up to 800 %; scrolling then moves the picture,
   and so do Space-drag or the middle mouse button. The small controls in the lower right corner (they show when the
   pointer is over the picture) zoom out, zoom in and fit it again. Painting and clicking keep working while zoomed.
+  On Upscale and Enhance, in Develop (not while cropping) and in the large view you can also drag a zoomed picture
+  with the mouse; a click stays a click.
+  **⌘+**, **⌘−** and **⌘0** zoom in, zoom out and fit the picture while the pointer is over it (⌘= works as
+  well, as on a US keyboard); with the pointer elsewhere they zoom the window as before. The same works in the Develop
+  preview and in the large view.
 - **Change** (0.05–1): how far the result moves away from the picture. At 0.3 the colours and details change; at 0.6
   the motif changes while the composition stays; above 0.8 little of the picture remains. FLUX.2 and Qwen-Image 2.1
   models do not use this slider; they take the picture as a reference. Fibo 2.0 neither: it changes the picture as the
@@ -739,6 +744,13 @@ with **⇧** the arrow keys resize it instead, also with a fixed ratio.
 - **Noise and sharpness**: *Noise (brightness)*, *Noise (colour)*, *Sharpness*, *Detail* and *Moiré*, where the camera
   offers them. **Lens**: *Lens correction*, only where the photo supports it.
 - **Crop and turn**: a ratio (or *Free*), a quarter turn clockwise, and *Straighten*; the darker part is cut off.
+- **Zoom**: ⌘-scroll, pinch, **⌘+** / **⌘−** / **⌘0** over the preview or the small controls in its lower right corner
+  zoom up to 800 %; scrolling, dragging (not while cropping), Space-drag or the middle mouse button move it. The
+  crop frame stays usable while zoomed. Once the view rests for a moment, VulKara decodes the part you see again at full sharpness (the normal
+  preview has at most 2000 pixels); moving, zooming or changing a slider shows the normal preview until it rests again.
+
+![Develop zoomed in](screenshots/develop_zoom.jpg)
+
 - **Before / after** compares the photo with the camera's own version.
 - **Presets** keep the sliders under a name (save, apply, delete), never the crop or turn.
 - **Other photos**: **Apply to all** copies this photo's settings to the others (or to the ones you ticked); crop and
@@ -1332,6 +1344,8 @@ main window closes them all. When the app is in full screen, the large view open
 its own without a title bar), so it never hides the app out of reach.
 
 - **←/→** (or the arrows at the sides) go to the previous or next picture of the same page.
+- **Zoom**: ⌘-scroll, pinch, **⌘+** / **⌘−** / **⌘0** over the picture or its small controls; dragging, Space-drag or the
+  middle mouse button move it. The next picture opens fitted again.
 - The **×** in the upper right corner, or **Esc**, closes the window; it has its own close button because a window
   over a full-screen app has no title bar.
 - The side panel holds only buttons; prompt and settings are in the history.
@@ -1642,10 +1656,10 @@ leaves the Mac unless you post it yourself.
 3. **Send it on.** **Save as file** puts `VulKara-report-YYYY-MM-DD_HH-MM.txt` in the Downloads folder (an existing
    file is never overwritten) and shows it in the Finder; it holds the whole text. **Copy** puts the whole report on
    the clipboard, for pasting anywhere: the newest log lines that fit about 60,000 characters, with a note of how
-   many earlier lines were left out. **Open on GitHub** opens a new issue with the title *Problem: …* and the
+   many earlier lines were left out. **Open on GitHub** opens a new issue with the title *Problem: …* (for a failed job *Problem (model): …*, with the model as the first line) and the
    description, steps, environment and job already filled in, and puts only the log on the clipboard (the newest
    lines that fit into the issue beside that text). The link is kept short (under about 7,500 characters): long
-   texts are cut there, the full text is in the saved file. Paste the log with ⌘V below the text or attach the saved
+   texts are cut there, the full text is in the saved file. The issue marks the place with **The log: press ⌘V here to paste it**: paste the log there or attach the saved
    file. Nothing is sent until you submit the issue on GitHub (you need a GitHub account for that).
 
 **Save as file** and **Open on GitHub** use exactly the report that was shown. If you change the text, choose

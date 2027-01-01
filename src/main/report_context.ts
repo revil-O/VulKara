@@ -84,12 +84,12 @@ export function jobLines(q: QueuedJob, modelName: string, meta: JobMeta = {}, ct
     `Model: ${hide(modelName)}${kind ? ` (${kind})` : ''}`,
     ...(meta.runtime ? [`Runtime: ${meta.runtime}`] : []),
     // early, as the link drops job lines from the end; whole here, linkParts shortens it for the link only
-    ...(q.error ? [`${ERROR}${hide(q.error)}`] : []),
+    ...(q.error?.trim() ? [`${ERROR}${hide(q.error)}`] : []),
     `Size: ${[`${j.width}×${j.height}`, ...opt('steps', j.steps), ...opt('guidance', j.guidance), ...opt('sampler', j.sampler), ...opt('schedule', j.sigmaSchedule), `seed ${j.seed}`].join(', ')}`,
     ...(video ? [`Video: ${j.videoAuto ? 'length by the model' : `${j.videoSeconds ?? '?'} s`}, ${j.videoFps ?? 'default'} fps, ${j.width}×${j.height}`] : []),
     `LoRAs: ${j.loras?.length ?? 0}`,
     `Prompt: ${MASK} (${Array.from(j.prompt).length} characters)`,
-    ...(j.note ? [`Note: ${hide(j.note)}`] : []),
+    ...(j.note?.trim() ? [`Note: ${hide(j.note)}`] : []),
     `Started ${q.startedAt ? stamp(q.startedAt) : 'not'}, ended ${q.finishedAt ? stamp(q.finishedAt) : 'not'}`,
   ]
 }

@@ -147,6 +147,35 @@ export function translator(lang: () => Lang): <K extends Key>(key: K, ...args: A
   return (key, ...args) => translate(lang(), key, args[0] as Record<string, string | number> | undefined)
 }
 
+/** A main-process text (an error a job kept) back in English, its filled-in placeholders carried over; any other
+ *  text as it is. Every language is tried, as the app's language may have changed since. For the problem report, which
+ *  goes to a public, English issue; walks the catalogs, so only for a report. Templates with under 12 characters of
+ *  their own (Model {id}) are skipped: they would take any text that starts alike. shortcut: whole texts only (no
+ *  plurals, no text joined to another) and numbers keep their decimal mark (2,5 GB), enough for queue errors. */
+export function englishText(text: string): string {
+  const walk = (node: unknown, source: unknown): string | undefined => {
+    if (typeof node === 'string') {
+      if (typeof source !== 'string' || node.replace(/\{\w+\}/g, '').length < 12) return undefined
+      const names: string[] = []
+      const pattern = node.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (_a, n: string) => { names.push(n); return '(.+?)' })
+      const m = new RegExp(`^${pattern}$`, 's').exec(text)
+      return m ? source.replace(/\{(\w+)\}/g, (all, n: string) => (names.includes(n) ? m[names.indexOf(n) + 1] : all)) : undefined
+    }
+    if (!node || typeof node !== 'object' || 'other' in node) return undefined
+    for (const [k, v] of Object.entries(node)) {
+      const found = walk(v, (source as Record<string, unknown> | undefined)?.[k])
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  for (const [lang, catalog] of Object.entries(CATALOGS)) {
+    if (lang === 'en') continue
+    const found = walk((catalog as { main?: unknown }).main, (en as { main?: unknown }).main)
+    if (found !== undefined) return found
+  }
+  return text
+}
+
 /** Whether key is one of the texts (for keys built at run time, e.g. from an id). */
 export const hasKey = (key: string): key is Key => lookup(en as Messages, key) !== undefined
 

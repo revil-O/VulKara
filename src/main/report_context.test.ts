@@ -84,6 +84,13 @@ describe('jobLines', () => {
   })
 })
 
+describe('an error or note of only blanks', () => {
+  it('gives no line (no empty code span)', () => {
+    const lines = jobLines(failed({ error: '  \n ' }, { note: ' ' }), 'm', meta)
+    expect(lines.some((l) => l.startsWith('Error:') || l.startsWith('Note:'))).toBe(false)
+  })
+})
+
 describe('a long error', () => {
   const traceback = ['Traceback (most recent call last):', ...Array.from({ length: 48 }, (_, i) => `  File "/Users/bob/runtimes/mlx/venv/lib/python3.11/site-packages/mflux/step_${i}.py", line ${i + 10}, in run`), 'ValueError: bad'].join('\n')
   const lines = jobLines(failed({ error: traceback }), 'FLUX.1 dev', meta, { home: '/Users/bob' })

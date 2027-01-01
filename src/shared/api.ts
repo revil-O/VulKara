@@ -6,6 +6,7 @@ import type { DevelopSettings } from './develop'
 import type { Asset, HistoryEntry, Job } from './types'
 import type { FolderKey, Settings } from './settings'
 import type { Language } from './i18n'
+import type { ZoomDir } from './zoom_keys'
 import type { Allowed } from './licence_terms'
 import type { LoraSearchPage, LoraSearchRequest } from './lora_bases'
 import type { ReportParts } from './report'
@@ -700,6 +701,12 @@ export interface VulkaraApi {
     /** the main process asks for the folder; undefined when cancelled */
     chooseFolder(key: FolderKey): Promise<string | undefined>
   }
+  zoom: {
+    /** the pointer is over (true) or left (false) a picture that zooms with ⌘+ / ⌘− / ⌘0 (the window zooms otherwise) */
+    hover(on: boolean): Promise<void>
+    /** the main process took a zoom key for that picture */
+    onKey(fn: (dir: ZoomDir) => void): () => void
+  }
   i18n: {
     /** the app's language (System already resolved) and the locale for dates and numbers */
     lang(): Promise<Language>
@@ -895,6 +902,8 @@ export interface VulkaraApi {
     info(path: string): Promise<Record<string, any>>
     /** vk-file path of a fresh preview with these settings */
     preview(path: string, settings: DevelopSettings): Promise<string>
+    /** vk-file path of a sharper picture of the zoomed-in part: settings.crop is that part, maxSide (256..4096) its longest side */
+    detail(path: string, settings: DevelopSettings, maxSide: number): Promise<string>
     /** automatic settings the helper suggests */
     auto(path: string): Promise<Record<string, any>>
     /** the saved settings of this unchanged photo */

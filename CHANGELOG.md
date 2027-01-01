@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.20 – 2027-01-01
+
+- **Zoom with the keyboard**: ⌘+ / ⌘− / ⌘0 zoom in, out and fit the picture while the pointer is over it (⌘+ also
+  on a German keyboard), on every page with zoom; elsewhere they zoom the window as before.
+- **Zoom in Develop**: the preview zooms like the other pages (⌘-scroll, pinch, keys, controls), also while
+  cropping. Once the view rests, the visible part is decoded again at full sharpness instead of only enlarging the
+  2000-pixel preview.
+- **Zoom in the large view**: the picture zooms the same way; the next picture opens fitted.
+- **Drag a zoomed picture with the mouse** on Upscale and Enhance, in Develop (not while cropping) and in the large
+  view; a click stays a click (selecting on Enhance). Where a drag paints a mask, Space-drag stays the way to move it.
+- **Problem report**: for a failed job the model now stands at the top, in the issue title (*Problem (model): …*)
+  and as the first line of the issue, the file and the copy. The issue marks where the log goes with
+  **The log: press ⌘V here to paste it** (VulKara puts it on the clipboard; a link cannot carry it).
+- **Problem report in English**: an error the queue wrote in the app's language (*The engine stopped.* and the
+  like) goes into the issue in English; a job's time shows as *today 10:41* for today; an error or note of only blanks
+  adds no empty line.
+
 ## 0.11.19 – 2026-12-30
 
 - **Time left without a slow first step**: the queue's time left now counts from the second progress report, so a

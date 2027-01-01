@@ -327,6 +327,11 @@ Transforma uma imagem existente numa nova: outra estação do ano, outro estilo,
   a imagem, assim como arrastar com Espaço pressionado ou o botão do meio do mouse. Os pequenos controles no canto
   inferior direito (aparecem quando o ponteiro está sobre a imagem) afastam, aproximam e ajustam de novo. Pintar e
   clicar continuam funcionando com a imagem aproximada.
+  Em Ampliar e Melhorar, em Revelar (exceto ao cortar) e na visualização grande você também pode arrastar com o
+  mouse uma imagem aproximada; um clique continua sendo um clique.
+  **⌘+**, **⌘−** e **⌘0** aproximam, afastam e ajustam a imagem enquanto o ponteiro está sobre ela (⌘= também
+  funciona, como em um teclado americano); com o ponteiro em outro lugar, eles dão zoom na janela como antes. O mesmo vale na
+  pré-visualização de Revelar e na visualização grande.
 - **Alteração** (0,05–1): o quanto o resultado se afasta da imagem. Com 0,3 as cores e os detalhes mudam; com 0,6 o
   motivo muda enquanto a composição se mantém; acima de 0,8 resta pouco da imagem. Os modelos FLUX.2 e Qwen-Image 2.1
   não usam este controle deslizante; eles usam a imagem como referência. O Fibo 2.0 também não: ele muda a imagem como
@@ -744,6 +749,15 @@ as setas mudam o tamanho dela, também com uma proporção fixa.
   **Lente**: *Correção da lente*, só onde a foto permite.
 - **Cortar e girar**: uma proporção (ou *Livre*), um quarto de giro no sentido horário e *Endireitar*; a parte mais
   escura é cortada.
+- **Zoom**: ⌘ + rolagem, pinça, **⌘+** / **⌘−** / **⌘0** sobre a pré-visualização ou os pequenos controles no canto
+  inferior direito aproximam até 800 %; a rolagem, arrastar com o mouse (exceto ao cortar), arrastar com Espaço pressionado ou o
+  botão do meio do mouse a movem.
+  O quadro de corte continua utilizável com a imagem aproximada. Quando a visualização fica parada por um momento, o
+  VulKara decodifica de novo a parte que você vê com nitidez total (a pré-visualização normal tem no máximo 2000
+  pixels); mover, dar zoom ou mudar um controle mostra a pré-visualização normal até ela ficar parada de novo.
+
+![Revelar, aproximado](../screenshots/pt-BR/develop_zoom.jpg)
+
 - **Antes / depois** compara a foto com a versão da câmera.
 - **Predefinições** guardam os controles com um nome (salvar, aplicar, excluir), nunca o corte nem o giro.
 - **Outras fotos**: **Aplicar a todas** copia os ajustes desta foto para as outras (ou para as marcadas); corte e giro
@@ -1364,6 +1378,8 @@ mesmo tempo; voltar para a janela principal fecha todas. Quando o app está em t
 de um espaço de tela cheia próprio sem barra de título), assim ela nunca deixa o app fora de alcance.
 
 - **←/→** (ou as setas nas laterais) vão para a imagem anterior ou seguinte da mesma página.
+- **Zoom**: ⌘ + rolagem, pinça, **⌘+** / **⌘−** / **⌘0** sobre a imagem ou seus pequenos controles; arrastar com o mouse, com
+  Espaço pressionado ou o botão do meio do mouse a movem. A próxima imagem abre ajustada de novo.
 - O **×** no canto superior direito, ou **Esc**, fecha a janela; ela tem um botão de fechar próprio porque uma janela
   sobre um app em tela cheia não tem barra de título.
 - O painel lateral tem só botões; o prompt e os ajustes ficam no histórico.
@@ -1685,10 +1701,10 @@ páginas Registros e Sobre (*Licença e suporte*) abrem o mesmo diálogo. No ace
    existente nunca é sobrescrito) e o mostra no Finder; ele contém o texto completo. **Copiar** coloca o relatório
    inteiro na área de transferência, para colar em qualquer lugar: as linhas mais recentes do registro que cabem em
    cerca de 60.000 caracteres, com um aviso de quantas linhas anteriores ficaram de fora. **Abrir no GitHub** abre
-   uma nova issue com o título *Problem: …* e a descrição, os passos, o ambiente e a tarefa já preenchidos, e coloca
+   uma nova issue com o título *Problem: …* (com uma tarefa com falha *Problem (modelo): …*, e o modelo na primeira linha) e a descrição, os passos, o ambiente e a tarefa já preenchidos, e coloca
    só o registro na área de transferência (as linhas mais recentes que cabem na issue junto com esse texto). O link é
    mantido curto (abaixo de cerca de 7.500 caracteres): textos longos são cortados ali, o texto completo está no
-   arquivo salvo. Cole o registro com ⌘V abaixo do texto ou anexe o arquivo salvo. Nada é enviado até você publicar a
+   arquivo salvo. A issue marca o lugar com **The log: press ⌘V here to paste it**: cole ali o registro com ⌘V ou anexe o arquivo salvo. Nada é enviado até você publicar a
    issue no GitHub (para isso você precisa de uma conta do GitHub).
 
 **Salvar como arquivo** e **Abrir no GitHub** usam exatamente o relatório que foi mostrado. Se você mudar o texto,

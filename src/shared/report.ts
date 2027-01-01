@@ -35,15 +35,19 @@ export type ReportParts = { header: string; description: string; steps: string; 
 
 const NOT_GIVEN = '(not given)'
 const CUT_NOTE = '… (full text in the attached report)'
-const LOG_LINE = 'The log: attached as a file or pasted below (VulKara copied it with personal data replaced by ****).'
+const LOG_LINE = '**The log: press ⌘V here to paste it** (VulKara copied it with personal data replaced by ****), or attach the saved report file.'
 /** GitHub takes about 8,000 characters in a link; the length counted is the whole encoded address. */
 export const ISSUE_URL_MAX = 7500
 
 const bullets = (lines: string[]): string => lines.map((l) => `- ${l}`).join('\n')
 
-/** The sections of the issue body: description, steps, environment, the failed job (if any) and the line about the log. */
-function sections(description: string, steps: string, environment: string[], job: string[] | undefined): string {
+/** The failed job's model line (jobLines: Model: `name` (family / arch)), shown at the very top; none without a job. */
+const modelLine = (job: string[] | undefined): string | undefined => job?.find((l) => l.startsWith('Model: `'))
+
+/** The sections of the issue body: the model, description, steps, environment, the failed job (if any) and the line about the log. */
+function sections(description: string, steps: string, environment: string[], job: string[] | undefined, model = modelLine(job)): string {
   return [
+    ...(model ? [model] : []),
     `**What happened**\n${description.trim() || NOT_GIVEN}`,
     `**Steps to reproduce**\n${steps.trim() || NOT_GIVEN}`,
     `**Environment**\n${bullets(environment)}`,
@@ -52,7 +56,10 @@ function sections(description: string, steps: string, environment: string[], job
   ].join('\n\n')
 }
 
-const head = (p: ReportParts): string => `${p.header}\n\n${sections(p.description, p.steps, p.environment, p.job)}`
+const head = (p: ReportParts): string => {
+  const model = modelLine(p.job)
+  return `${model ? `${model}\n\n` : ''}${p.header}\n\n${sections(p.description, p.steps, p.environment, p.job, '')}`
+}
 
 /** Clipboard text: header, sections and the newest log lines that fit an issue. */
 export function reportBody(p: ReportParts, max = ISSUE_MAX): { text: string; dropped: number } {
@@ -89,12 +96,16 @@ function shortened(text: string, fits: (t: string) => boolean): { text: string; 
 }
 
 /** The new-issue page with title, description, steps, environment and job; the log never goes in. Too long for GitHub:
- *  cut only as much as needed, the description first, then the steps, then the job lines; the environment and the log
- *  line stay. */
+ *  cut only as much as needed: the description alone if that is enough; else everything to its minimum (description
+ *  to the note, steps, then job lines from the end) and room given back in the order steps, description. The model
+ *  line, the environment and the log line stay. */
 export function reportIssueUrl(p: ReportParts, repo = REPO_URL): string {
-  const title = `${ISSUE_TITLE}${Array.from(p.description.replace(/\s+/g, ' ').trim()).slice(0, 60).join('')}`
+  const model = modelLine(p.job)
+  const name = model ? Array.from(model.slice('Model: `'.length, model.indexOf('`', 'Model: `'.length))).slice(0, 40).join('') : ''
+  const title = `${name ? `Problem (${name}): ` : ISSUE_TITLE}${Array.from(p.description.replace(/\s+/g, ' ').trim()).slice(0, 60).join('')}`
+  // the model line stays at the top even when the job lines are cut from the end
   const build = (d: string, s: string, j: string[] | undefined): string =>
-    `${repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(sections(d, s, p.environment, j))}`
+    `${repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(sections(d, s, p.environment, j, model))}`
   const fits = (d: string, s: string, j: string[] | undefined): boolean => build(d, s, j).length <= ISSUE_URL_MAX
   const { description, steps, job } = p
   if (fits(description, steps, job)) return build(description, steps, job)

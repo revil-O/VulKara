@@ -8,6 +8,8 @@ import { Check, ChevronLeft, ChevronRight, Clapperboard, Copy, Download, Eraser,
 import { EDITION } from '@shared/edition'
 import type { ViewerAction, ViewerItem } from '@shared/api'
 import { t } from '../i18n'
+import ZoomPan from '../components/ZoomPan.vue'
+import { stepIndex } from '../util/viewer_step'
 
 // inline: over the page in the remote web UI (no window). Given the items, it closes and acts by events, not natively.
 const props = defineProps<{ inline?: { items: ViewerItem[]; index: number } }>()
@@ -19,9 +21,11 @@ const url = (path: string): string => window.vk.files.url(path)
 const isVideo = computed(() => /\.(mp4|webm)$/i.test(item.value?.file ?? ''))
 
 function step(by: number): void {
-  const next = index.value + by
-  if (next >= 0 && next < items.value.length) index.value = next
+  const next = stepIndex(index.value, by, items.value.length)
+  if (next === undefined) return
+  index.value = next
 }
+const zoom = ref<{ fit: () => void }>()
 
 const close = (): void => { if (props.inline) emit('close'); else window.close() }
 
@@ -46,6 +50,7 @@ onMounted(async () => {
 watch(() => props.inline, (p) => { if (p) { items.value = p.items; index.value = p.index } })
 onBeforeUnmount(() => window.removeEventListener('keydown', key))
 watch(item, (i) => {
+  zoom.value?.fit() // another picture (a step, or the overlay reopened) opens fitted, not cut off at the last zoom
   document.title = i ? (i.job.prompt || i.file.split('/').pop() || 'VulKara').slice(0, 80) : 'VulKara'
 })
 
@@ -89,7 +94,9 @@ function act(type: 'reuse' | 'continue', page: string): void {
       <div v-if="!props.inline" class="drag" />
       <template v-if="item">
         <video v-if="isVideo" :key="item.file" :src="url(item.file)" controls loop autoplay />
-        <img v-else :src="url(item.file)" draggable="false" />
+        <ZoomPan v-else ref="zoom" class="zoomed" drag>
+          <img :src="url(item.file)" draggable="false" />
+        </ZoomPan>
       </template>
       <button v-if="index > 0" class="nav left" :title="t('viewer.previous')" @click="step(-1)"><ChevronLeft :size="22" /></button>
       <button v-if="index < items.length - 1" class="nav right" :title="t('viewer.next')" @click="step(1)"><ChevronRight :size="22" /></button>
@@ -146,6 +153,19 @@ function act(type: 'reuse' | 'continue', page: string): void {
   inset: 0 0 auto 0;
   height: 36px;
   -webkit-app-region: drag;
+}
+
+.stage {
+  container-type: size; /* the picture's limit below: percentages do not reach through the ZoomPan's auto height */
+}
+
+.stage .zoomed {
+  max-height: 100%;
+}
+
+.stage .zoomed img {
+  max-width: 100cqw;
+  max-height: 100cqh;
 }
 
 .stage img,

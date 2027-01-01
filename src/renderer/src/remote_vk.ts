@@ -5,6 +5,7 @@
 // the access token, which comes with the link once and is kept in this browser.
 
 import { makeApi } from '@shared/bridge'
+import { zoomKeyOf } from '@shared/zoom_keys'
 import { showViewer } from './viewer_overlay'
 import type { VulkaraApi } from '@shared/api'
 
@@ -101,5 +102,19 @@ export function installRemoteVk(token: string, unauthorized: () => void): void {
   // the question is asked in this browser: dialog:ask would put the sheet on the Mac's window (and is not a remote channel);
   // shortcut: the browser's own buttons (OK/Cancel) instead of yes/no, until the web UI gets a dialog of its own
   api.dialog.ask = (message, _yes, _no, detail) => Promise.resolve(window.confirm(detail ? `${message}\n\n${detail}` : message))
+  // a browser has no menu zoom to hold back: its own keydown does what the app's before-input-event does, but takes
+  // ⌘+ / ⌘− / ⌘0 (the browser's page zoom) only while the pointer is over a picture
+  let overPicture = false
+  api.zoom.hover = (on) => { overPicture = on; return Promise.resolve() }
+  api.zoom.onKey = (fn) => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      const dir = overPicture ? zoomKeyOf({ type: 'keyDown', key: e.key, code: e.code, meta: e.metaKey, control: e.ctrlKey, alt: e.altKey }) : undefined
+      if (!dir) return
+      e.preventDefault()
+      fn(dir)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }
   ;(window as { vk?: VulkaraApi }).vk = api
 }

@@ -4393,3 +4393,20 @@ throughout, four legs and tail, sharp fur, trees and snow; AAC sound track at -2
 
 Result: since 0.11.19 LTX-2.5 takes 1080p on Macs from 24 GB, at most 10 s there (`maxVideoSecondsFor` in
 `video_limits.ts`, `LTX25_1080P_MAX_SECONDS` in `ltx23.py`, also for Automatic); 720p stays at 20 s.
+
+## 7dy. Develop: the sharp detail picture when zoomed in (2026-12-31, Mac mini M4 16 GB)
+
+App test of the 0.11.20 test build (00540d1) over CDP, Canon EOS RP CR3 (6240 × 4160) with the camera's own values,
+window at 1600 × 1100 and device scale 1, preview frame 804 × 536 px. The detail picture is asked for 350 ms after the
+view stops changing (zoom, move, slider); the times are from the change to the loaded picture, polled every 100 ms, so
+they include those 350 ms. Mini queue: free before and after.
+
+| Change at 338 % | Detail picture shown after | Size |
+| --- | ---: | --- |
+| move (one wheel notch) | 408 ms | 804 × 536 |
+| slider changed by 5 steps | 510 ms | 804 × 536 |
+
+So the helper decodes the visible part of the RAW in about 60–160 ms on top of the wait. On a 1× screen the detail
+comes only past 2.5 × (the frame's long side × zoom must exceed the 2000-pixel preview); a Retina screen (2×) gets it
+from about 125 % at this frame size (computed, not measured). A part of the photo smaller than the frame comes at its
+own full resolution, not enlarged (seen: a cropped photo gave 700 × 406 for an 804 × 466 frame).

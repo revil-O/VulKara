@@ -9,6 +9,7 @@ import { Aperture, Check, Columns2, Crop as CropIcon, FolderOpen, Images, Plus, 
 import PageFrame from '../components/PageFrame.vue'
 import HintBadge from '../components/HintBadge.vue'
 import CompareSlider from '../components/CompareSlider.vue'
+import ZoomPan from '../components/ZoomPan.vue'
 import DevelopControls from '../components/DevelopControls.vue'
 import { useSettingsStore } from '../stores/settings'
 import { cleanError } from '../stores/runtimes'
@@ -16,8 +17,8 @@ import { useRouter } from 'vue-router'
 import { useHandoffStore } from '../stores/handoff'
 import { viewerOverlay } from '../viewer_overlay'
 import { num, t } from '../i18n'
-import { DEFAULT_SETTINGS, DEVELOP_PHOTO, applyTo, type DevelopSettings } from '@shared/develop'
-import { FULL, RATIOS, cropForRatio, dragCrop, exportSummary, handoffFor, isFull, keptExport, leftOver, listFocusable, listKey, listRow, rowAfterRemove, rowLabel, nudgeCrop, partsRatio, type Can, type Crop, type DevelopNote, type Ratio } from '../util/develop_ui'
+import { DEFAULT_SETTINGS, DEVELOP_PHOTO, applyTo, detailCrop, type DevelopSettings } from '@shared/develop'
+import { FULL, RATIOS, cropForRatio, dragCrop, dragShares, exportSummary, handoffFor, isFull, keptExport, leftOver, listFocusable, listKey, listRow, rowAfterRemove, rowLabel, nudgeCrop, partsRatio, type Can, type Crop, type DevelopNote, type Ratio } from '../util/develop_ui'
 
 interface Info {
   raw: boolean
@@ -344,6 +345,57 @@ function loaded(event: Event): void {
 
 // dragging the frame or a corner; the pointer is held by the picture so it can leave the frame
 const picture = ref<HTMLElement>()
+type View = { x: number; y: number; w: number; h: number }
+const zoom = ref<{ fit: () => void; visible: () => View | undefined; view: { scale: number; x: number; y: number } }>()
+// another photo opens fitted, not cut off at the last one's zoom
+watch(() => current.value?.path, () => zoom.value?.fit())
+
+// ---- detail: zoomed in, the preview (2000 px) only gets bigger; once the view rests, the visible part is decoded again sharp
+const detailUrl = ref('')
+let detailFile = ''
+let detailTimer: ReturnType<typeof setTimeout> | undefined
+let detailSeq = 0
+
+function dropDetail(): void {
+  detailSeq++
+  clearTimeout(detailTimer)
+  const old = detailFile
+  detailUrl.value = detailFile = ''
+  if (old) sweep([old])
+}
+
+async function runDetail(): Promise<void> {
+  const p = current.value
+  const v = zoom.value?.visible()
+  const box = picture.value
+  // not while exporting: the helper works one command at a time, and a detail waiting behind long renders could run
+  // into its time limit, which restarts the helper and ends the export with it
+  if (!shown || !p?.info?.supported || !v || !box || cropping.value || comparing.value || exporting.value) return
+  const ratio = window.devicePixelRatio || 1
+  const longest = Math.max(box.clientWidth, box.clientHeight) * ratio
+  // enlarged preview already shows as much as it has: nothing sharper to gain
+  if (longest / v.w <= 2000) return
+  const seq = ++detailSeq
+  try {
+    const out = await window.vk.develop.detail(p.path, plain({ ...p.settings, crop: detailCrop(p.settings.crop, v) }), Math.max(256, Math.min(4096, Math.round(longest))))
+    if (seq !== detailSeq || current.value !== p) return sweep([out])
+    const old = detailFile
+    detailFile = out
+    detailUrl.value = url(out)
+    if (old) sweep([old])
+  } catch {
+    // the enlarged preview stays; nothing to tell the user
+  }
+}
+
+// any zoom, move, setting or photo change hides the sharp layer at once; it comes back after the view has rested
+watch(
+  () => [zoom.value?.view.scale, zoom.value?.view.x, zoom.value?.view.y, current.value?.path, JSON.stringify(current.value?.settings), previewUrl.value, cropping.value, comparing.value, exporting.value],
+  () => {
+    dropDetail()
+    if (zoom.value?.visible()) detailTimer = setTimeout(() => void runDetail(), 350)
+  },
+)
 let drag: { handle: 'move' | 'nw' | 'ne' | 'sw' | 'se'; x: number; y: number; start: Crop } | undefined
 const HANDLES = ['nw', 'ne', 'sw', 'se'] as const
 
@@ -355,9 +407,9 @@ function down(event: PointerEvent, handle: 'move' | 'nw' | 'ne' | 'sw' | 'se'): 
 
 function move(event: PointerEvent): void {
   const r = picture.value?.getBoundingClientRect()
-  if (!drag || !r?.width || !r.height) return
-  frame.value = dragCrop(drag.start, drag.handle, (event.clientX - drag.x) / r.width, (event.clientY - drag.y) / r.height,
-    partsRatio(ratio.value, ...natural.value))
+  const d = r && drag && dragShares(event.clientX - drag.x, event.clientY - drag.y, r)
+  if (!drag || !d) return
+  frame.value = dragCrop(drag.start, drag.handle, d.dx, d.dy, partsRatio(ratio.value, ...natural.value))
 }
 
 const endDrag = (): void => {
@@ -511,6 +563,7 @@ onDeactivated(() => {
   if (cropping.value) finishCrop()
   flushSave()
   clearTimeout(previewTimer)
+  dropDetail()
   void window.vk.develop.close()
 })
 
@@ -595,10 +648,8 @@ onBeforeUnmount(() => {
                 v-if="comparing && !cropping && beforeUrl && previewUrl" class="shown" :before="beforeUrl" :after="previewUrl"
                 :before-label="t('develop.before')" :after-label="t('develop.after')"
               />
-              <div
-                v-else-if="previewUrl" ref="picture" class="picture" :class="{ cropping }"
-                @pointermove="move" @pointerup="endDrag" @pointercancel="endDrag"
-              >
+              <ZoomPan v-else-if="previewUrl" ref="zoom" :drag="!cropping">
+              <div ref="picture" class="picture" :class="{ cropping }" @pointermove="move" @pointerup="endDrag" @pointercancel="endDrag">
                 <img :src="previewUrl" alt="" draggable="false" @load="loaded" />
                 <div
                   v-if="cropping" class="frame" role="group" tabindex="0" :aria-label="t('develop.frameLabel')" :style="frameStyle"
@@ -607,6 +658,8 @@ onBeforeUnmount(() => {
                   <span v-for="h in HANDLES" :key="h" class="handle" :class="h" @pointerdown.stop="down($event, h)" />
                 </div>
               </div>
+              <template #overlay><img v-if="detailUrl" class="detail" :src="detailUrl" alt="" draggable="false" /></template>
+              </ZoomPan>
               <p v-else class="dim">{{ t('develop.loading') }}</p>
             </div>
           </template>
@@ -844,6 +897,14 @@ onBeforeUnmount(() => {
   line-height: 0;
   user-select: none;
   touch-action: none;
+}
+
+.detail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .picture.cropping {

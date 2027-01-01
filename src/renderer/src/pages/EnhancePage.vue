@@ -354,7 +354,7 @@ function open(q: QueuedJob, file: string): void {
       <template v-else>
       <ImageInput v-model="input" :many="!remote" @size="(w, h) => (size = [w, h])" @many="batch = $event">
         <template v-if="tool?.kind === 'segment'" #default="{ src, loaded }">
-          <ZoomPan><div class="pick" :class="{ busy: selecting }">
+          <ZoomPan drag><div class="pick" :class="{ busy: selecting }">
             <img :src="src" draggable="false" @load="loaded" @click="click" />
             <template v-if="shown">
               <div class="overlay outside" :style="overlay(shown.mask, true)" />

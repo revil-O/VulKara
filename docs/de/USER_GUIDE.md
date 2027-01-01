@@ -338,6 +338,11 @@ wird.
   Scrollen verschiebt dann das Bild, ebenso Ziehen mit gedrückter Leertaste oder die mittlere Maustaste. Die kleinen
   Bedienelemente unten rechts (sie erscheinen, wenn der Zeiger über dem Bild steht) zoomen heraus, hinein und passen
   das Bild wieder ein. Malen und Klicken funktionieren auch im Zoom.
+  Bei Vergrößern und Verbessern, in Entwickeln (außer beim Zuschneiden) und in der großen Ansicht lässt sich ein
+  gezoomtes Bild auch mit der Maus ziehen; ein Klick bleibt ein Klick.
+  **⌘+**, **⌘−** und **⌘0** zoomen hinein, heraus und passen das Bild ein, solange der Zeiger darüber steht (⌘= geht
+  ebenso, wie auf einer US-Tastatur); steht der Zeiger woanders, zoomen sie wie bisher das Fenster. Dasselbe
+  gilt in der Vorschau von Entwickeln und in der großen Ansicht.
 - **Veränderung** (0,05–1): wie weit sich das Ergebnis vom Bild entfernt. Bei 0,3 ändern sich Farben und Details; bei
   0,6 ändert sich das Motiv, während der Bildaufbau bleibt; über 0,8 bleibt wenig vom Bild übrig. FLUX.2- und
   Qwen-Image-2.1-Modelle nutzen diesen Regler nicht; sie nehmen das Bild als Referenz. Fibo 2.0 auch nicht: Es ändert
@@ -785,6 +790,14 @@ Seitenverhältnis.
   Kamera sie anbietet. **Objektiv**: *Objektivkorrektur*, nur wo das Foto sie unterstützt.
 - **Zuschneiden und drehen**: ein Seitenverhältnis (oder *Frei*), eine Vierteldrehung im Uhrzeigersinn und
   *Geraderichten*; der dunkle Teil wird abgeschnitten.
+- **Zoom**: ⌘-Scrollen, Zusammenziehen/Aufziehen, **⌘+** / **⌘−** / **⌘0** über der Vorschau oder die kleinen
+  Bedienelemente unten rechts zoomen bis 800 %; Scrollen, Ziehen mit der Maus (außer beim Zuschneiden), mit
+  gedrückter Leertaste oder die mittlere Maustaste verschieben sie. Der Zuschnittrahmen bleibt im Zoom bedienbar. Ruht die Ansicht einen Moment, dekodiert VulKara den
+  sichtbaren Teil noch einmal in voller Schärfe (die normale Vorschau hat höchstens 2000 Pixel); Verschieben, Zoomen
+  oder ein geänderter Regler zeigen die normale Vorschau, bis die Ansicht wieder ruht.
+
+![Entwickeln, hineingezoomt](../screenshots/de/develop_zoom.jpg)
+
 - **Vorher / Nachher** vergleicht das Foto mit der Version der Kamera.
 - **Voreinstellungen** merken sich die Regler unter einem Namen (speichern, anwenden, löschen), nie Zuschnitt oder
   Drehen.
@@ -1423,6 +1436,9 @@ zurück ins Hauptfenster geht, schließt sie alle. Ist die App im Vollbildmodus,
 einem eigenen Vollbild-Space ohne Titelleiste), so verdeckt sie die App nie unerreichbar.
 
 - **←/→** (oder die Pfeile an den Seiten) gehen zum vorigen oder nächsten Bild derselben Seite.
+- **Zoom**: ⌘-Scrollen, Zusammenziehen/Aufziehen, **⌘+** / **⌘−** / **⌘0** über dem Bild oder seine kleinen
+  Bedienelemente; Ziehen mit der Maus, mit gedrückter Leertaste oder die mittlere Maustaste verschieben es. Das nächste Bild öffnet
+  sich wieder eingepasst.
 - Das **×** in der rechten oberen Ecke oder **Esc** schließt das Fenster; es hat eine eigene Schließen-Taste, weil ein
   Fenster über einer Vollbild-App keine Titelleiste hat.
 - Die Seitenleiste enthält nur Tasten; Prompt und Einstellungen stehen im Verlauf.
@@ -1760,10 +1776,10 @@ den Browser wird der Bericht nicht angeboten. Nichts verlässt den Mac, außer d
    vorhandene Datei wird nie überschrieben) und zeigt sie im Finder; sie enthält den ganzen Text. **Kopieren** legt
    den ganzen Bericht in die Zwischenablage, zum Einfügen überall: die neuesten Protokollzeilen, die in etwa 60.000
    Zeichen passen, mit einem Hinweis, wie viele frühere Zeilen weggelassen wurden. **Auf GitHub öffnen** öffnet ein
-   neues Issue mit dem Titel *Problem: …* und schon ausgefüllter Beschreibung, Schritten, Umgebung und Auftrag und
+   neues Issue mit dem Titel *Problem: …* (bei einem fehlgeschlagenen Auftrag *Problem (Modell): …*, das Modell steht auch in der ersten Zeile) und schon ausgefüllter Beschreibung, Schritten, Umgebung und Auftrag und
    legt nur das Protokoll in die Zwischenablage (die neuesten Zeilen, die neben diesem Text ins Issue passen). Der
    Link bleibt kurz (unter etwa 7.500 Zeichen): Lange Texte werden dort gekürzt, der volle Text steht in der
-   gesicherten Datei. Füge das Protokoll mit ⌘V unter dem Text ein oder hänge die gesicherte Datei an. Nichts wird
+   gesicherten Datei. Das Issue zeigt die Stelle mit **The log: press ⌘V here to paste it**: Füge das Protokoll dort mit ⌘V ein oder hänge die gesicherte Datei an. Nichts wird
    gesendet, bis du das Issue auf GitHub abschickst (dafür brauchst du ein GitHub-Konto).
 
 **Als Datei sichern** und **Auf GitHub öffnen** verwenden genau den Bericht, der gezeigt wurde. Änderst du den

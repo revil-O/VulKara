@@ -571,8 +571,9 @@ two spaces, the text) to the file of this session: `logTo(<data>/logs)` at start
   `main.logs.reportNotShown`. `saveReport` (in `report_context.ts`) writes `VulKara-report-YYYY-MM-DD_HH-MM.txt`
   (`reportFileName`) into the Downloads folder with flag `wx` (never overwrites: ` 2`, ` 3`; a write that fails removes its half file), the whole text from
   `reportFile`, and the Finder shows it. `logs:openIssue` opens `reportIssueUrl(linkParts(parts))`: the main process
-  builds the address, the page can not choose it. Title `Problem: <start of the description>`, body with description,
-  steps, environment and job; the link stays within `ISSUE_URL_MAX` (7,500 characters) by cutting long texts, the
+  builds the address, the page can not choose it. Title `Problem: <start of the description>` (with a failed job `Problem (<model>): …`), body with the job's
+  model line first (also first in the file and the copy), then description, steps, environment and job, and the
+  line `**The log: press ⌘V here to paste it**`; the link stays within `ISSUE_URL_MAX` (7,500 characters) by cutting long texts, the
   error keeps its last 800 characters in the link. The log never goes into the URL: before opening it the page copies
   only the log for the issue (`issueLog`: the header line and the newest log lines in a code block, within `ISSUE_MAX`
   = 60,000 characters minus `ISSUE_URL_MAX`, so pasted below the prefilled body it stays within GitHub's limit).

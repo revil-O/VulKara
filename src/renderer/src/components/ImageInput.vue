@@ -42,7 +42,7 @@ function loaded(event: Event): void {
   <div class="input" :class="{ over, filled: !!path }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="drop">
     <template v-if="path">
       <slot :src="url(path)" :loaded="loaded">
-        <ZoomPan><img :src="url(path)" draggable="false" @load="loaded" /></ZoomPan>
+        <ZoomPan drag><img :src="url(path)" draggable="false" @load="loaded" /></ZoomPan>
       </slot>
       <button class="btn small clear" :title="t('generate.imageInput.remove')" @click="path = ''"><X :size="12" /></button>
     </template>

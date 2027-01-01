@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { controlsFor, cropForRatio, dragCrop, exportSummary, keptExport, leftOver, listFocusable, listKey, listRow, rowAfterRemove, rowLabel, nudgeCrop, shown, type Can } from './develop_ui'
+import { controlsFor, cropForRatio, dragCrop, dragShares, exportSummary, keptExport, leftOver, listFocusable, listKey, listRow, rowAfterRemove, rowLabel, nudgeCrop, shown, type Can } from './develop_ui'
 
 const none: Can = { noise: false, sharpness: false, detail: false, moire: false, lensCorrection: false, highlightRecovery: false, localToneMap: false }
 const all: Can = { noise: true, sharpness: true, detail: true, moire: true, lensCorrection: true, highlightRecovery: true, localToneMap: true }
@@ -191,5 +191,27 @@ describe('rowLabel', () => {
   it('names own label first, then the file name of the same row', () => {
     expect(rowLabel('mark', 2)).toBe('develop-mark-2 develop-file-2')
     expect(rowLabel('remove', 0)).toBe('develop-remove-0 develop-file-0')
+  })
+})
+
+describe('the crop drag when the picture is zoomed in', () => {
+  // zoomed to 200 %, the picture's box is twice its natural size, so the same pointer way is half the share
+  const natural = { width: 400, height: 300 }
+  const zoomed = { width: 800, height: 600 }
+
+  it('turns the pointer way into shares of the shown picture', () => {
+    expect(dragShares(40, 30, natural)).toEqual({ dx: 0.1, dy: 0.1 })
+    expect(dragShares(40, 30, zoomed)).toEqual({ dx: 0.05, dy: 0.05 })
+  })
+
+  it('moves the frame by the same part of the picture as the pointer covers of it', () => {
+    const d = dragShares(80, 60, zoomed)!
+    const c = dragCrop({ x: 0.2, y: 0.2, w: 0.4, h: 0.4 }, 'move', d.dx, d.dy)
+    expect(c.x).toBeCloseTo(0.3)
+    expect(c.y).toBeCloseTo(0.3)
+  })
+
+  it('gives nothing for a box without size', () => {
+    expect(dragShares(10, 10, { width: 0, height: 0 })).toBeUndefined()
   })
 })

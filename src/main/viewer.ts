@@ -10,6 +10,7 @@ import { PAGE_URL, PRELOAD } from './pages'
 import type { RadarAction, RadarEntry, RadarModel, RadarReportInput, ViewerPayload } from '@shared/api'
 import { radarReportText, radarReportUrl } from '@shared/report'
 import type { AboutFetch } from './model_radar'
+import { attachZoomKeys } from './zoom_keys'
 
 type Payload = { kind: 'viewer'; data: ViewerPayload } | { kind: 'radar'; data: RadarModel }
 interface Look { route: string; width: number; height: number; minWidth: number; minHeight: number }
@@ -95,6 +96,7 @@ function openWindow(payload: Payload, look: Look, opener?: BrowserWindow): void 
     const [x, y] = win.getPosition()
     win.setPosition(x + offset, y + offset)
   }
+  attachZoomKeys(win.webContents)
   const id = win.webContents.id
   payloads.set(id, payload)
   windows.add(win)

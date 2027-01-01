@@ -18,6 +18,7 @@ import { CONSENT_QUESTION } from '@shared/content_policy'
 import type { Job } from '@shared/types'
 import type { QueuedJob } from '@shared/api'
 import { seedOf } from '@/util/seed'
+import { registerZoom } from '../util/zoom_keys'
 import { pickImage } from '../util/pick_image'
 import { askConsent } from '../util/consent'
 import { viewerOverlay } from '../viewer_overlay'
@@ -206,19 +207,26 @@ function layerAt(p: { x: number; y: number }): Layer | undefined {
   return undefined
 }
 
+/** Zooms by factor k towards a point of the stage (its middle when not given). */
+function zoomBy(k: number, mx?: number, my?: number): void {
+  const box = (stage.value as HTMLElement).getBoundingClientRect()
+  const [cx, cy] = [mx ?? box.width / 2, my ?? box.height / 2]
+  const scale = Math.min(4, Math.max(0.05, view.scale * k))
+  view.ox = cx - ((cx - view.ox) * scale) / view.scale
+  view.oy = cy - ((cy - view.oy) * scale) / view.scale
+  view.scale = scale
+  saveSoon()
+}
+
 function onWheel(event: WheelEvent): void {
   if (event.ctrlKey || event.metaKey) {
     const box = (stage.value as HTMLElement).getBoundingClientRect()
-    const [mx, my] = [event.clientX - box.left, event.clientY - box.top]
-    const scale = Math.min(4, Math.max(0.05, view.scale * Math.exp(-event.deltaY * 0.01)))
-    view.ox = mx - ((mx - view.ox) * scale) / view.scale
-    view.oy = my - ((my - view.oy) * scale) / view.scale
-    view.scale = scale
+    zoomBy(Math.exp(-event.deltaY * 0.01), event.clientX - box.left, event.clientY - box.top)
   } else {
     view.ox -= event.deltaX
     view.oy -= event.deltaY
+    saveSoon()
   }
-  saveSoon()
 }
 
 function onDown(event: MouseEvent): void {
@@ -497,8 +505,14 @@ onActivated(() => {
   window.addEventListener('keydown', onKey)
   void refresh()
 })
-onDeactivated(() => window.removeEventListener('keydown', onKey))
+// ⌘+ / ⌘− / ⌘0 zoom the canvas while the pointer is over the stage (⌘0 = the same "show all" as the button)
+const keys = registerZoom({ zoomBy: (k) => zoomBy(k), fit })
+onDeactivated(() => {
+  keys.leave()
+  window.removeEventListener('keydown', onKey)
+})
 onBeforeUnmount(() => {
+  keys.dispose()
   window.removeEventListener('keydown', onKey)
   clearTimeout(saveTimer)
   save()
@@ -513,7 +527,7 @@ onBeforeUnmount(() => {
     </template>
 
     <div class="canvas-work">
-    <div ref="stage" class="stage" :class="tool" @wheel.prevent="onWheel" @mousedown="onDown">
+    <div ref="stage" class="stage" :class="tool" @wheel.prevent="onWheel" @pointerenter="keys.enter" @pointerleave="keys.leave" @mousedown="onDown">
       <div class="world" :style="{ transform: `translate(${view.ox}px, ${view.oy}px) scale(${view.scale})` }">
         <img
           v-for="l in layers" :key="l.id" :src="url(l.src)" class="layer" :class="{ selected: l.id === selected }" draggable="false"

@@ -6,6 +6,8 @@ export const DEVELOP_EXT = ['dng', 'nef', 'nrw', 'cr2', 'cr3', 'arw', 'srf', 'sr
 export const DEVELOP_PHOTO = new RegExp(`\\.(${DEVELOP_EXT.join('|')})$`, 'i')
 
 // undefined on an optional field means: the camera default of that photo
+export type Crop = { x: number; y: number; w: number; h: number }
+
 export interface DevelopSettings {
   format: 1
   exposure: number
@@ -23,7 +25,7 @@ export interface DevelopSettings {
   moire?: number
   lensCorrection?: boolean
   highlightRecovery?: boolean
-  crop?: { x: number; y: number; w: number; h: number }
+  crop?: Crop
   rotate: 0 | 90 | 180 | 270
   straighten: number
   preset?: string
@@ -39,6 +41,21 @@ export const DEFAULT_SETTINGS: DevelopSettings = {
   saturation: 0,
   rotate: 0,
   straighten: 0,
+}
+
+/** The visible part (shares of the shown picture) as a crop of the upright photo, for a sharper picture of just that part. */
+export function detailCrop(crop: Crop | undefined, v: Crop): Crop {
+  const c = crop ?? { x: 0, y: 0, w: 1, h: 1 }
+  const x = c.x + v.x * c.w
+  const y = c.y + v.y * c.h
+  // rounding can put the far edge a hair past 1, and cleanSettings drops such a crop (the whole picture would show)
+  return { x, y, w: Math.min(v.w * c.w, 1 - x), h: Math.min(v.h * c.h, 1 - y) }
+}
+
+/** The longest side of a detail picture: a whole number from 256 to 4096. */
+export function detailSide(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 256 || raw > 4096) throw new Error('develop:detail: maxSide must be a whole number from 256 to 4096')
+  return raw
 }
 
 // Geometry belongs to one photo, so it only travels when asked.

@@ -34,7 +34,7 @@ export default {
   generate: 'Generate',
   waiting: 'Waiting in the queue',
   left: '{time} left',
-  help: "Scroll moves the view, pinch or ⌘-scroll zooms. Drag a selected picture's corners to resize it (⇧ for free proportions), the frame's corners to resize the frame. Drag the frame over the edge of a picture to extend it; paint a mask (B) inside the frame to repaint only that part.",
+  help: "Scroll moves the view, pinch, ⌘-scroll or ⌘+ / ⌘− zooms (⌘0 shows everything). Drag a selected picture's corners to resize it (⇧ for free proportions), the frame's corners to resize the frame. Drag the frame over the edge of a picture to extend it; paint a mask (B) inside the frame to repaint only that part.",
   plan: {
     new: 'The frame is empty: a new picture.',
     extend: 'The frame covers part of a picture: the empty part is painted to match.',

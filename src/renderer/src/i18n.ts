@@ -47,6 +47,14 @@ export const dec = (n: number): string => value(locale.value, n)
 export const dateTime = (ts: number | Date, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }): string =>
   new Date(ts).toLocaleString(dateLocale(), options)
 
+/** A time of today as "today 10:41" (in the app's language, from Intl), any other day with its date. */
+export function todayOrDate(ts: number, now = Date.now()): string {
+  const d = new Date(ts)
+  if (d.toDateString() !== new Date(now).toDateString()) return dateTime(ts)
+  const today = new Intl.RelativeTimeFormat(dateLocale(), { numeric: 'auto' }).format(0, 'day')
+  return `${today} ${d.toLocaleTimeString(dateLocale(), { timeStyle: 'short' })}`
+}
+
 function apply(language: Language): void {
   locale.value = language.lang
   region.value = language.locale
