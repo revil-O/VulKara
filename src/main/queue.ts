@@ -132,7 +132,7 @@ export class JobQueue<E = string> {
   snapshot(): QueuedJob[] {
     return this.entries.map((e) => ({
       job: e.job, state: e.state, progress: e.progress, status: e.status, eta: e.eta, secondsPerStep: e.secondsPerStep, precision: e.precision, waited: e.waited, footprint: e.footprint, planGb: e.planGb,
-      results: [...e.results], error: e.error, addedAt: e.addedAt, startedAt: e.startedAt, finishedAt: e.finishedAt,
+      results: [...e.results], error: e.error, ...(e.filtered ? { filtered: true as const } : {}), addedAt: e.addedAt, startedAt: e.startedAt, finishedAt: e.finishedAt,
     }))
   }
 
@@ -197,6 +197,7 @@ export class JobQueue<E = string> {
           if (verdict.ok) entry.results.push(path)
           else {
             entry.error = verdict.reason || t('main.queue.notPassed')
+            entry.filtered = true
             // fails closed on the disk too: what was not passed is not left in the pictures folder
             try {
               this.deps.discard?.(path)
@@ -210,6 +211,8 @@ export class JobQueue<E = string> {
       }
       case 'error':
         entry.error = event.message
+        // the filter's reason is no longer the error the job ends with
+        entry.filtered = undefined
         break
       case 'state':
         if (event.state !== 'idle') return

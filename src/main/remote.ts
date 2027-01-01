@@ -73,7 +73,7 @@ export function remoteAddresses(): string[] {
 export const remoteHttps = (): boolean => !!tls
 
 /** the Mac's IPv4 addresses on its local networks (not the loopback) */
-const lanIps = (): string[] => Object.values(networkInterfaces()).flat()
+export const lanIps = (): string[] => Object.values(networkInterfaces()).flat()
   .filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a!.address)
 
 /** the Mac's name on the network, without .local */

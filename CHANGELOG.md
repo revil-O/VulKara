@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.21 – 2027-01-01
+
+- **API for other apps**: other apps on this Mac (okAI-helper first) can create pictures through VulKara in the OpenAI image
+  format (text to picture), on its own small server, only with its own token and only if you switch it on in
+  Settings → API for other apps. Pictures made this way show *via API* in the History.
+- **Sampler and sigma schedule** (GitHub issue #7): Euler a, DDIM, LCM, TCD and Heun (flow) take no sigma schedule
+  in the Diffusers runtime. The picker now offers only *Default* for them, and a job that still asks for Karras (for
+  example one reused from the History) runs with the sampler's own schedule instead of failing.
+- **SDXL with little memory**: on a very small memory budget (a high *Keep memory free* or an 8 GB Mac) SDXL stopped
+  with *Staged encoding is not supported*; it is now refused with a clear message of the memory it needs.
+- **Problem report**: the log pasted into the issue gets all the room the prefilled text leaves, instead of up to
+  7,500 characters less.
+
 ## 0.11.20 – 2027-01-01
 
 - **Zoom with the keyboard**: ⌘+ / ⌘− / ⌘0 zoom in, out and fit the picture while the pointer is over it (⌘+ also

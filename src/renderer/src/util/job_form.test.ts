@@ -170,15 +170,18 @@ describe('generate form', () => {
   })
 
   it('builds a job', () => {
-    const form = { ...emptyForm('text'), prompt: ' a fox ', negativePrompt: 'blurry', style: 'Anime', sampler: 'Euler a', sigmaSchedule: 'Karras', loras: [{ id: 'lora:a', scale: 0.8 }, { id: 'lora:b', scale: 1 }] }
+    const form = { ...emptyForm('text'), prompt: ' a fox ', negativePrompt: 'blurry', style: 'Anime', sampler: 'DPM++ 2M', sigmaSchedule: 'Karras', loras: [{ id: 'lora:a', scale: 0.8 }, { id: 'lora:b', scale: 1 }] }
     applyModel(form, SDXL, LORAS)
     expect(buildJob('text', form, SDXL, LORAS)).toEqual({
       page: 'text', prompt: 'a fox', modelId: 'model:xl', modelDir: '/models/xl', width: 1024, height: 1024, steps: 30, guidance: 6,
-      seed: -1, negativePrompt: 'blurry', style: 'Anime', sampler: 'Euler a', sigmaSchedule: 'Karras', loras: [{ path: '/loras/a', scale: 0.8 }],
+      seed: -1, negativePrompt: 'blurry', style: 'Anime', sampler: 'DPM++ 2M', sigmaSchedule: 'Karras', loras: [{ path: '/loras/a', scale: 0.8 }],
     })
     const flux = buildJob('text', { ...form, sampler: 'Euler a' }, FLUX, LORAS)
     expect(flux.negativePrompt).toBeUndefined()
     expect(flux.sampler).toBeUndefined()
+    // Euler a takes no sigma schedule in Diffusers (GitHub issue #7): the job runs without one
+    const eulerA = buildJob('text', { ...form, sampler: 'Euler a' }, SDXL, LORAS)
+    expect([eulerA.sampler, eulerA.sigmaSchedule]).toEqual(['Euler a', undefined])
   })
 
   it('asks for the prompt upsampler only with FLUX 3 on Text to image, and only when it is on', () => {

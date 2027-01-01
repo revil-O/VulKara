@@ -217,6 +217,9 @@ export function makeApi(call: Call, on: On, extra: BridgeExtra): VulkaraApi {
       onNavigate: (fn) => on('nav:go', fn),
       onFootprint: (fn) => on('monitor:footprint', fn),
     },
+    api: {
+      info: () => call('api:info'),
+    },
     remote: {
       info: () => call('remote:info'),
     },

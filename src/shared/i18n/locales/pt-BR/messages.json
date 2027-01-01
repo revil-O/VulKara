@@ -110,6 +110,7 @@
    "report": "Relatar"
   },
   "labels": {
+   "viaApi": "via API",
    "upscale": "Ampliar ×{factor}",
    "restored": "Restaurada: {steps}",
    "preview": "Prévia: {steps}",
@@ -1664,7 +1665,7 @@
   },
   "privacy": {
    "title": "Privacidade",
-   "intro": "Prompts, imagens e caminhos nunca saem deste Mac. Os relatórios de uso das bibliotecas estão desativados.",
+   "intro": "Prompts, imagens e caminhos nunca saem deste Mac, a menos que você deixe outros dispositivos da sua rede usarem a API para outros apps. Os relatórios de uso das bibliotecas estão desativados.",
    "hashLookups": "Procurar arquivos no Civitai pelo checksum",
    "hashLookupsHint": "Para modelos e LoRAs sem origem conhecida (importados do disco): suas palavras-gatilho, prévia e licença. Isso informa ao Civitai quais arquivos estão neste Mac.",
    "updateChecks": "Procurar atualizações do app a cada 15 minutos e dos runtimes uma vez por dia",
@@ -1700,6 +1701,24 @@
    "token": "Token de acesso",
    "connect": "Conectar",
    "wrongToken": "Este token não é aceito. Talvez tenha sido renovado no Mac."
+  },
+  "api": {
+   "title": "API para outros apps",
+   "intro": "Permite que outros apps deste Mac (ou, se você permitir, da sua rede) criem imagens pelo VulKara, por exemplo o okAI-helper. Ela usa o formato de imagens da OpenAI. Cada requisição precisa do token abaixo; enquanto isto estiver desligado, nada é atendido.",
+   "enable": "Permitir a API",
+   "running": "Ativa",
+   "offline": "Desligada",
+   "failed": "Não conseguiu iniciar – veja o registro",
+   "port": "Porta",
+   "lan": "Permitir também outros dispositivos da rede",
+   "lanWarning": "A API usa http simples: o token e os prompts atravessam a rede sem criptografia. Ligue isto só em uma rede em que você confia.",
+   "reach": "Endereço para o outro app",
+   "reachHint": "Informe este endereço e o token no outro app.",
+   "token": "Token da API",
+   "copy": "Copiar",
+   "copied": "Copiado",
+   "renew": "Renovar token",
+   "renewHint": "O token antigo deixa de funcionar na hora; os outros apps precisam do novo."
   },
   "tokens": {
    "title": "Tokens de acesso",

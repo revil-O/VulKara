@@ -41,6 +41,7 @@ export default {
   },
   // the labels a job keeps in English (src/renderer/src/util/labels.ts shows them in the app's language)
   labels: {
+    viaApi: 'via API',
     upscale: 'Upscale ×{factor}',
     restored: 'Restored: {steps}',
     preview: 'Preview: {steps}',

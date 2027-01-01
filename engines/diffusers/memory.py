@@ -208,7 +208,12 @@ def _gb(params_b, quant):
     return params_b * BYTES_PER_PARAM[quant]
 
 
-def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=None, allow_staging=True,
+# the families whose prompt the Diffusers engine can encode in a stage of its own (engine.py _encode); any other one
+# planned as staged failed with "Staged encoding is not supported" on a small memory budget (SDXL)
+STAGED_FAMILIES = {"flux1", "chroma", "sd3", "flux2", "z_image", "qwen_image", "qwen_image21", "auraflow"}
+
+
+def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=None, allow_staging=None,
          activations_gb=None, text_quant_opts=None, staging_frees_denoiser=False,
          full_precision_margin_gb=FULL_PRECISION_MARGIN_GB, denoiser_q4=False, encode_extra_gb=0.0, encode_load_gb=0.0,
          encode_alone=False):
@@ -232,6 +237,8 @@ def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=N
 
     Returns a dict with quant per component, staged flag, peak estimate, fit and min RAM.
     """
+    if allow_staging is None:  # ComfyUI and MLX say it themselves
+        allow_staging = family in STAGED_FAMILIES
     budget = budget_gb(ram_gb)
     side = NATIVE_SIDE.get(family, 1024) if activations_gb is None else 1024
     act = ACTIVATIONS_GB.get(family, 2.5) * _scale(side * side) if activations_gb is None else activations_gb
@@ -292,11 +299,12 @@ def plan(components, denoiser, family, ram_gb, quant="auto", denoiser_fixed_gb=N
             best = (dq, tq, staged, peak)
             break
 
-    smallest = min(evaluate(dq, tq, staged) for _, _, staged, dq, tq in candidates)
+    smallest_c = min(candidates, key=lambda c: evaluate(c[3], c[4], c[2]))
+    smallest = evaluate(smallest_c[3], smallest_c[4], smallest_c[2])
     min_ram_gb = int(ram_needed_gb(smallest) + 0.999)
 
     if best is None:
-        dq, tq, staged = denoiser_opts[-1], (te_opts[-1] if big_te else "none"), True
+        dq, tq, staged = denoiser_opts[-1], (te_opts[-1] if big_te else "none"), smallest_c[2]
         fits, peak = False, smallest
     else:
         dq, tq, staged, peak = best

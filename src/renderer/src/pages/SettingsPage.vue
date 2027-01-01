@@ -41,6 +41,8 @@ async function refresh(): Promise<void> {
   await Promise.all([runtimes.refresh(), settings.load()])
   for (const s of SERVICES) tokenStored[s.id] = await window.vk.tokens.has(s.id)
   remote.value = await window.vk.remote.info()
+  api.value = await window.vk.api.info()
+  apiKnown.value = true
   promptCacheBytes.value = await window.vk.app.promptCache()
 }
 
@@ -67,6 +69,26 @@ async function renewToken(): Promise<void> {
   if (!(await window.vk.dialog.ask(t('settings.remote.renewHint'), t('settings.remote.renew'), t('common.cancel')))) return
   await settings.set('remoteToken', '')
   remote.value = await window.vk.remote.info()
+}
+
+const api = ref<{ running: boolean; port: number; addresses: string[]; token: string }>({ running: false, port: 0, addresses: [], token: '' })
+const apiKnown = ref(false)  // no status text before the first info() answer
+
+async function setApi<K extends 'apiAccess' | 'apiLan' | 'apiPort'>(key: K, value: Settings[K]): Promise<void> {
+  await settings.set(key, value)
+  api.value = await window.vk.api.info()
+}
+
+/** An invalid port is refused and the store keeps the old value, so the field must be put back by hand. */
+async function setPort(input: HTMLInputElement): Promise<void> {
+  await setApi('apiPort', Number(input.value))
+  input.value = String(settings.values.apiPort)
+}
+
+async function renewApiToken(): Promise<void> {
+  if (!(await window.vk.dialog.ask(t('settings.api.renewHint'), t('settings.api.renew'), t('common.cancel')))) return
+  await settings.set('apiToken', '')
+  api.value = await window.vk.api.info()
 }
 
 /** text on the clipboard; key: which copy icon shows the tick for a moment */
@@ -416,6 +438,66 @@ const THEMES: { id: 'system' | 'light' | 'dark'; title: PlainKey; icon: typeof M
                 <p class="dim selectable">{{ settings.values.remoteToken }}</p>
               </div>
               <button class="btn" @click="renewToken"><RefreshCw :size="14" /> {{ t('settings.remote.renew') }}</button>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <section>
+        <h2>{{ t('settings.api.title') }}</h2>
+        <p class="dim">{{ t('settings.api.intro') }}</p>
+        <div class="card list">
+          <label class="row">
+            <div class="grow">
+              <strong>{{ t('settings.api.enable') }}</strong>
+              <p class="dim">{{ api.running ? t('settings.api.running') : settings.values.apiAccess && apiKnown ? t('settings.api.failed') : t('settings.api.offline') }}</p>
+            </div>
+            <input type="checkbox" :checked="settings.values.apiAccess" @change="setApi('apiAccess', ($event.target as HTMLInputElement).checked)" />
+          </label>
+          <template v-if="settings.values.apiAccess">
+            <div class="row">
+              <div class="grow"><strong>{{ t('settings.api.port') }}</strong></div>
+              <input
+                class="port" type="number" min="1024" max="65535" :value="settings.values.apiPort"
+                @change="setPort($event.target as HTMLInputElement)"
+              />
+            </div>
+            <label class="row">
+              <div class="grow">
+                <strong>{{ t('settings.api.lan') }} <HintBadge notice start :text="t('settings.api.lanWarning')" /></strong>
+              </div>
+              <input type="checkbox" :checked="settings.values.apiLan" @change="setApi('apiLan', ($event.target as HTMLInputElement).checked)" />
+            </label>
+            <div class="row">
+              <div class="grow">
+                <strong>{{ t('settings.api.reach') }}</strong>
+                <p v-for="a in api.addresses" :key="a" class="link-line">
+                  <span class="dim selectable link">{{ `http://${a}:${api.port}/v1` }}</span>
+                  <span class="icon-tip">
+                    <button class="btn small icon" :aria-label="t('settings.api.copy')" @click="copyText(a, `http://${a}:${api.port}/v1`)">
+                      <Check v-if="copied === a" :size="13" /><Copy v-else :size="13" />
+                    </button>
+                    <span class="tip" role="tooltip">{{ copied === a ? t('settings.api.copied') : t('settings.api.copy') }}</span>
+                  </span>
+                </p>
+                <p v-if="!api.addresses.length" class="dim">—</p>
+                <p class="dim">{{ t('settings.api.reachHint') }}</p>
+              </div>
+            </div>
+            <div class="row">
+              <div class="grow">
+                <strong>{{ t('settings.api.token') }}</strong>
+                <p class="link-line">
+                  <span class="dim selectable link">{{ api.token }}</span>
+                  <span class="icon-tip">
+                    <button class="btn small icon" :aria-label="t('settings.api.copy')" @click="copyText('api-token', api.token)">
+                      <Check v-if="copied === 'api-token'" :size="13" /><Copy v-else :size="13" />
+                    </button>
+                    <span class="tip" role="tooltip">{{ copied === 'api-token' ? t('settings.api.copied') : t('settings.api.copy') }}</span>
+                  </span>
+                </p>
+              </div>
+              <button class="btn" @click="renewApiToken"><RefreshCw :size="14" /> {{ t('settings.api.renew') }}</button>
             </div>
           </template>
         </div>

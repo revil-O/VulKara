@@ -6,7 +6,7 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeIm
 import { type ChildProcess, execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { statfs } from 'node:fs/promises'
+import { readFile, statfs } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { totalmem } from 'node:os'
 import { describeMac, macModel } from './mac_model'
@@ -28,8 +28,8 @@ import { Benchmarks } from './benchmark'
 import { currentSession, log, logFolder, logLines, logOutput, onLog } from './log'
 import { hiddenSummary, redact } from './log_redact'
 import { listSessions, machineContext, readSession, sessionStart } from './log_sessions'
-import { reportIssueUrl, type ReportParts } from '@shared/report'
-import { environmentLines, jobBlock, linkParts, reportHeader, redactUserParts, reportInput, saveReport, shownParts } from './report_context'
+import { linkParts, reportIssueUrl, type ReportParts } from '@shared/report'
+import { environmentLines, jobBlock, reportHeader, redactUserParts, reportInput, saveReport, shownParts } from './report_context'
 import { EDITION } from '@shared/edition'
 import { is1080pSize, maxVideoSecondsFor, videoLimitProblem } from '@shared/video_limits'
 import { cachedLicence, fetchLicence, setOrigin } from './licence_info'
@@ -57,11 +57,14 @@ import { confirmSplash, isSplash, splashState } from './splash'
 import { engineLine, mainLanguage, t } from './i18n'
 import { englishText } from '@shared/i18n'
 import { MAX_REFERENCES } from '@shared/engine_job'
-import { engineEnv, getSettings, helpersDir, historyDir, imagesDir, isValidSetting, modelsDir, scanExportDir, settableByPage, lorasDir, onSettingChanged, setSetting } from './settings'
+import { engineEnv, forRemote, getSettings, helpersDir, historyDir, imagesDir, isValidSetting, modelsDir, scanExportDir, settableByPage, lorasDir, onSettingChanged, setSetting } from './settings'
 import type { LoraSearchRequest } from '@shared/lora_bases'
-import type { AppUpdateState, FoundPhotos, ImportJob, ImportRequest, QueueSnapshot, RadarModel, ReportRequest, TrainingRequest, UpdateWork, ViewerAction, ViewerItem } from '@shared/api'
+import type { AppUpdateState, FoundPhotos, ImportJob, ImportRequest, LogReport, QueueSnapshot, RadarModel, ReportRequest, TrainingRequest, UpdateWork, ViewerAction, ViewerItem } from '@shared/api'
 import { FOLDER_KEYS, type FolderKey, type Settings } from '@shared/settings'
-import type { Job } from '@shared/types'
+import type { Asset, Job } from '@shared/types'
+import { apiSizes, isTextToImage, modelDefaults, takesUpsampler, upsamplerHelper } from '@shared/model_defaults'
+import { ApiRefusal, type ApiDeps } from './api_server'
+import { apiJob, JobWaiters, toPng } from './api_jobs'
 import { attachZoomKeys, setZoomHover } from './zoom_keys'
 
 let win: BrowserWindow | undefined
@@ -110,7 +113,7 @@ const REPORT_RUNTIMES: [RuntimeId, string, string[]][] = [
 ]
 
 /** The problem report of a page's request, everything redacted with the same context as the log. */
-async function problemReport(input: ReportRequest): Promise<{ header: string; parts: ReportParts; summary: string; counts: Record<string, number> }> {
+async function problemReport(input: ReportRequest): Promise<LogReport> {
   const folder = logFolder()
   if (!folder) throw new Error(t('main.logs.noLogFile'))
   const ctx = machineContext()
@@ -137,10 +140,9 @@ async function problemReport(input: ReportRequest): Promise<{ header: string; pa
     const a = listAssets().find((m) => m.type === 'model' && m.id === id)
     return a && { name: a.title, meta: a.meta }
   }, ctx, counts) : undefined
-  const summary = hiddenSummary(counts)
-  const header = reportHeader(sessionStart(input.session) ?? 0, text.split('\n').filter(Boolean).length, summary)
+  const header = reportHeader(sessionStart(input.session) ?? 0, text.split('\n').filter(Boolean).length, hiddenSummary(counts))
   const parts: ReportParts = { header, ...user, environment, job, log: text }
-  return { header, parts, summary, counts }
+  return { header, parts, counts }
 }
 
 const queue: JobQueue<RuntimeId> = new JobQueue<RuntimeId>({
@@ -168,6 +170,7 @@ const queue: JobQueue<RuntimeId> = new JobQueue<RuntimeId>({
     if (getSettings().notifySound && !queue.snapshot().some((j) => j.state === 'waiting')) doneSound()
   },
   changed: () => {
+    jobWaiters.changed()
     watchIdle()
     snapshotTimer ??= setTimeout(() => {
       snapshotTimer = undefined
@@ -588,6 +591,98 @@ function handle(channel: string, fn: Handler): void {
   if (REMOTE_CHANNELS.has(channel)) remoteHandlers.set(channel, fn as (...a: unknown[]) => unknown)
 }
 
+/** Why no job can be queued now (an update waits, training, an install, an export, a caption runs), else undefined. */
+function busyProblem(): string | undefined {
+  if (updateWaiting) return t('main.appUpdate.waiting')
+  if (trainer.running) return t('main.queue.training')
+  if (installing.size) return t('main.queue.installing')
+  if (exporting) return t('main.queue.exporting')
+  // the picture model would load beside Qwen3-VL (5.3 GB): a 16 GB Mac swaps
+  if (captioning) return t('main.queue.captioning')
+  return undefined
+}
+
+/** A job of a page, the remote web UI, a benchmark or the image API: every check before it is queued. */
+function addJob(job: Omit<Job, 'id'>, count?: number): string[] {
+  const busyNow = busyProblem()
+  if (busyNow) throw new Error(busyNow)
+  if (!job || typeof job !== 'object' || typeof job.modelDir !== 'string' || (job.prompt !== undefined && typeof job.prompt !== 'string'))
+    throw new Error(t('main.queue.incomplete'))
+  // the form keeps these limits, but the remote web UI and the history send jobs around it
+  const manifest = readManifest(job.modelDir)
+  const problem = videoLimitProblem(job, manifest?.arch, Math.round(totalmem() / 1024 ** 3), manifest?.kind === 'video')
+  if (problem === 'tooLong') throw new Error(t('main.queue.videoTooLong', { max: maxVideoSecondsFor(manifest?.arch, is1080pSize(job.width, job.height)) }))
+  if (problem === '1080p') throw new Error(t('main.queue.video1080p'))
+  if (EDITION.commercialModelsOnly && usesNonCommercialHelper(job)) throw new Error(t('main.queue.notCommercial'))
+  // Auto takes ObjectClear when it is there (MEASUREMENTS 7cb); whatever the sender said, this build decides
+  if (job.removeObject) job = { ...job, removeObject: { method: job.removeObject.method, objectclear: !EDITION.commercialModelsOnly } }
+  // without the content filter no result could be shown: the job does not start
+  if (!engineCommand('diffusers', ['content_check']))
+    throw new Error(t('main.queue.needsFilter'))
+  // a model copied from another Mac: what its import decided there does not hold here (foreign_mac.ts)
+  const foreign = foreignRefusalOf(job.modelDir)
+  if (foreign) throw new Error(foreign)
+  // a folder without weights (an import that stopped): a sentence instead of the engine's traceback
+  const empty = manifest && incompleteRefusal(manifest as Record<string, unknown>, job.modelDir)
+  if (empty) throw new Error(empty)
+  fileAccess.check(job.inputImage)
+  // a labelled result used as an input again: its picture without the label (unlabelled.ts)
+  const clean = job.inputImage ? unlabelledOf(job.inputImage) : undefined
+  if (clean && fileAccess.allows(clean)) job = { ...job, inputImage: clean }
+  fileAccess.check(job.maskImage, 'mask')
+  if (job.referenceImages !== undefined) {
+    const refs: unknown = job.referenceImages
+    if (!Array.isArray(refs) || refs.length > MAX_REFERENCES || refs.some((f) => typeof f !== 'string' || !f))
+      throw new Error(t('main.queue.incomplete'))
+    for (const f of refs) fileAccess.check(f)
+    // labelled results used again: their pictures without the label, as the input picture above
+    const unlabelled = (f: string): string => {
+      const c = unlabelledOf(f)
+      return c && fileAccess.allows(c) ? c : f
+    }
+    job = { ...job, referenceImages: (refs as string[]).map(unlabelled) }
+  }
+  fileAccess.check(job.controlnet?.image, 'control')
+  fileAccess.check(job.photoTool?.mask, 'selection')
+  return queue.add(job, count)
+}
+
+// the image API's calls wait here for their jobs (api.ts), told on every queue change
+const jobWaiters = new JobWaiters(() => queue.snapshot())
+const apiAssets = (): Asset[] => listAssets().filter((a) => a.type === 'model' && isTextToImage(a))
+
+/** What the image API (api.ts) asks of the app: the text-to-image models, and jobs through addJob like a page's. */
+export const apiJobs: Pick<ApiDeps, 'models' | 'busy' | 'add' | 'settle' | 'cancel' | 'png'> = {
+  models: () => apiAssets().map((a) => {
+    const d = modelDefaults(a)
+    return { id: a.id, name: a.title, defaults: { steps: d.steps, guidance: d.guidance, size: `${d.width}x${d.height}` }, sizes: apiSizes(a) }
+  }),
+  busy: () => {
+    const problem = appUpdater?.status().stage === 'restarting' ? t('main.appUpdate.restarting') : busyProblem()
+    return problem && englishText(problem)
+  },
+  add: async (req) => {
+    const asset = apiAssets().find((a) => a.id === req.model)
+    if (!asset) throw new ApiRefusal(`The model '${req.model}' does not exist`, 404, 'model_not_found')
+    const helper = upsamplerHelper(asset.meta)
+    const installed = takesUpsampler(asset.meta) && !!listHelpers(enginesDir(), helpersDir()).find((h) => h.id === helper)?.installed
+    const job = apiJob(asset, req, installed)
+    try {
+      return addJob(job, req.n)
+    } catch (err) {
+      // the request itself passed apiJob: what addJob refuses is a state of VulKara (no content filter, a model
+      // without weights or from another Mac), or it became busy since busy() was asked
+      const busy = busyProblem()
+      if (busy) throw new ApiRefusal(englishText(busy), 503, 'busy')
+      throw new ApiRefusal(englishText((err as Error).message), 500, 'refused')
+    }
+  },
+  settle: (ids) => jobWaiters.wait(ids),
+  // only jobs not ended yet: cancel() takes a finished one off the queue page
+  cancel: (ids) => { for (const id of jobWaiters.open(ids)) queue.cancel(id) },
+  png: async (file) => toPng(await readFile(file), (buf) => nativeImage.createFromBuffer(buf).toPNG()),
+}
+
 export function registerIpc(): void {
   void pruneSelections(selectionsDir(dataDir()), (path) => history.hasFile(path))
   const dropped = new Set<string>() // every path really dropped (folders too): develop:expand reads only these
@@ -602,6 +697,7 @@ export function registerIpc(): void {
   // pictures made before the flag existed count as well
   if (!getSettings().firstPictureMade && history.list({ limit: 1 }).total > 0) setSetting('firstPictureMade', true)
   handle('settings:get', () => getSettings())
+  remoteHandlers.set('settings:get', () => forRemote(getSettings()))
   handleFrom('zoom:hover', (event, on: boolean) => setZoomHover(event.sender.id, on === true))
   handle('i18n:lang', () => mainLanguage())
   const applySetting = (key: keyof Settings, value: Settings[keyof Settings]): void => {
@@ -758,53 +854,6 @@ export function registerIpc(): void {
   })
   scheduleUpdateChecks()
 
-  const addJob = (job: Omit<Job, 'id'>, count?: number): string[] => {
-    holdForUpdate()
-    if (trainer.running) throw new Error(t('main.queue.training'))
-    if (installing.size) throw new Error(t('main.queue.installing'))
-    if (exporting) throw new Error(t('main.queue.exporting'))
-    // the picture model would load beside Qwen3-VL (5.3 GB): a 16 GB Mac swaps
-    if (captioning) throw new Error(t('main.queue.captioning'))
-    if (!job || typeof job !== 'object' || typeof job.modelDir !== 'string' || (job.prompt !== undefined && typeof job.prompt !== 'string'))
-      throw new Error(t('main.queue.incomplete'))
-    // the form keeps these limits, but the remote web UI and the history send jobs around it
-    const manifest = readManifest(job.modelDir)
-    const problem = videoLimitProblem(job, manifest?.arch, Math.round(totalmem() / 1024 ** 3), manifest?.kind === 'video')
-    if (problem === 'tooLong') throw new Error(t('main.queue.videoTooLong', { max: maxVideoSecondsFor(manifest?.arch, is1080pSize(job.width, job.height)) }))
-    if (problem === '1080p') throw new Error(t('main.queue.video1080p'))
-    if (EDITION.commercialModelsOnly && usesNonCommercialHelper(job)) throw new Error(t('main.queue.notCommercial'))
-    // Auto takes ObjectClear when it is there (MEASUREMENTS 7cb); whatever the sender said, this build decides
-    if (job.removeObject) job = { ...job, removeObject: { method: job.removeObject.method, objectclear: !EDITION.commercialModelsOnly } }
-    // without the content filter no result could be shown: the job does not start
-    if (!engineCommand('diffusers', ['content_check']))
-      throw new Error(t('main.queue.needsFilter'))
-    // a model copied from another Mac: what its import decided there does not hold here (foreign_mac.ts)
-    const foreign = foreignRefusalOf(job.modelDir)
-    if (foreign) throw new Error(foreign)
-    // a folder without weights (an import that stopped): a sentence instead of the engine's traceback
-    const empty = manifest && incompleteRefusal(manifest as Record<string, unknown>, job.modelDir)
-    if (empty) throw new Error(empty)
-    fileAccess.check(job.inputImage)
-    // a labelled result used as an input again: its picture without the label (unlabelled.ts)
-    const clean = job.inputImage ? unlabelledOf(job.inputImage) : undefined
-    if (clean && fileAccess.allows(clean)) job = { ...job, inputImage: clean }
-    fileAccess.check(job.maskImage, 'mask')
-    if (job.referenceImages !== undefined) {
-      const refs: unknown = job.referenceImages
-      if (!Array.isArray(refs) || refs.length > MAX_REFERENCES || refs.some((f) => typeof f !== 'string' || !f))
-        throw new Error(t('main.queue.incomplete'))
-      for (const f of refs) fileAccess.check(f)
-      // labelled results used again: their pictures without the label, as the input picture above
-      const unlabelled = (f: string): string => {
-        const c = unlabelledOf(f)
-        return c && fileAccess.allows(c) ? c : f
-      }
-      job = { ...job, referenceImages: (refs as string[]).map(unlabelled) }
-    }
-    fileAccess.check(job.controlnet?.image, 'control')
-    fileAccess.check(job.photoTool?.mask, 'selection')
-    return queue.add(job, count)
-  }
   handle('queue:add', (job: Omit<Job, 'id'>, count?: number) => {
     // the app quits for its update as soon as the queue is empty
     if (appUpdater?.status().stage === 'restarting') throw new Error(t('main.appUpdate.restarting'))
@@ -1477,6 +1526,10 @@ export function registerIpc(): void {
   })
   // the one page of GitHub this call opens, built here from the shown report: a page can not choose the address
   handleFrom('logs:openIssue', (event, raw: unknown) => shell.openExternal(reportIssueUrl(linkParts(shown(event, raw)))))
+  handle('api:info', async () => {
+    const a = await import('./api')
+    return a.apiInfo()
+  })
   handle('remote:info', async () => {
     const r = await import('./remote')
     return { running: r.remoteRunning(), addresses: r.remoteAddresses(), https: r.remoteHttps() }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { ISSUE_MAX, issueLog, issueReport, radarReportText, radarReportUrl, reportBody, reportFile, reportIssueUrl, reportText, type ReportParts } from './report'
+import { ISSUE_MAX, ISSUE_URL_MAX, issueLog, issueReport, radarReportText, radarReportUrl, reportBody, reportFile, reportIssueUrl, reportText, type ReportParts } from './report'
 
 describe('problem report', () => {
   it('puts the log into a code block under the header', () => {
@@ -103,6 +103,14 @@ describe('problem report 2', () => {
     const body = new URL(reportIssueUrl(p)).searchParams.get('body') ?? ''
     expect(text.length + body.length).toBeLessThanOrEqual(ISSUE_MAX)
     expect(issueLog(parts)).toEqual({ text: '```text\nline a\nline b\n```\n'.replace(/^/, `${parts.header}\n\n`), dropped: 0 })
+  })
+  it('gives the log the room a short prefilled body leaves, not a flat ISSUE_URL_MAX', () => {
+    const log = Array.from({ length: 2000 }, (_x, i) => `line ${i} ${'x'.repeat(90)}`).join('\n')
+    const p = { ...parts, log }
+    const body = new URL(reportIssueUrl(p)).searchParams.get('body') ?? ''
+    const { text } = issueLog(p)
+    expect(text.length).toBeGreaterThan(ISSUE_MAX - ISSUE_URL_MAX)
+    expect(text.length + body.length).toBeLessThanOrEqual(ISSUE_MAX)
   })
   it('builds the issue link without the log, title from the description', () => {
     const u = new URL(reportIssueUrl({ ...parts, description: 'A & B #1\nÄrger' }, 'https://github.com/o/A'))

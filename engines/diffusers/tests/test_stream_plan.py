@@ -54,11 +54,11 @@ def test_a_streamed_model_keeps_what_the_memory_plan_allows():
     import memory
     comps = {"text_encoder": 0.1, "text_encoder_2": 4.8, "transformer": 11.9, "vae": 0.1}  # FLUX.1 [dev]
     full_gb = memory._gb(11.9, "none")
-    resident = memory.stream_resident_share("flux")
+    resident = memory.stream_resident_share("flux1")
     for ram, low, high in ((16, 0.05, 0.35), (24, 0.3, 0.8)):
         streamed = dict(comps, transformer=comps["transformer"] * resident)
-        plan = memory.plan(streamed, "transformer", "flux", ram, full_precision_margin_gb=0)  # as the engine
-        keep, kept_plan, release = engine.keep_plan(comps, "transformer", "flux", ram, plan)
+        plan = memory.plan(streamed, "transformer", "flux1", ram, full_precision_margin_gb=0)  # as the engine
+        keep, kept_plan, release = engine.keep_plan(comps, "transformer", "flux1", ram, plan)
         assert low <= keep <= high, (ram, keep)
         assert kept_plan["fits"] and kept_plan["quant"]["transformer"] == "none"
         assert kept_plan["quant"]["text_encoder_2"] in ("none", "q8")  # never 4 bit for it
@@ -70,7 +70,7 @@ def test_a_streamed_model_keeps_what_the_memory_plan_allows():
             assert kept_plan["denoise_peak_gb"] == round(plan["denoise_peak_gb"] + full_gb * (share - resident), 1)
             assert kept_plan["est_peak_gb"] >= kept_plan["denoise_peak_gb"] > plan["denoise_peak_gb"]
         else:  # with the margin given back it still fits: kept + in flight + margin <= what the plan allowed
-            assert memory.plan(comps, "transformer", "flux", ram, denoiser_fixed_gb=full_gb * share)["fits"]
+            assert memory.plan(comps, "transformer", "flux1", ram, denoiser_fixed_gb=full_gb * share)["fits"]
 
 
 def test_flux2_counts_its_large_double_blocks_in_flight():

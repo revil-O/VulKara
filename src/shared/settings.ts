@@ -78,6 +78,14 @@ export interface Settings {
   /** the remote web UI over HTTPS, with a certificate of this Mac's own (phones offer sharing and the clipboard only on
    *  secure pages, and the token does not cross the network in the clear) */
   remoteHttps: boolean
+  /** the image API for other apps (okAI-helper): OpenAI-compatible /v1 behind its own token */
+  apiAccess: boolean
+  /** the image API on every network interface instead of 127.0.0.1 only (plain HTTP) */
+  apiLan: boolean
+  /** the port the image API listens on */
+  apiPort: number
+  /** the image API's token; '' until it is switched on (then generated) */
+  apiToken: string
 }
 
 /** The folder settings. A page can only reset them to the default; a folder is chosen in the main process's dialog. */
@@ -116,4 +124,8 @@ export const DEFAULT_SETTINGS: Settings = {
   remotePort: 8787,
   remoteToken: '',
   remoteHttps: true,
+  apiAccess: false,
+  apiLan: false,
+  apiPort: 8788,
+  apiToken: '',
 }

@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { QueuedJob } from '@shared/api'
-import { ISSUE_URL_MAX, reportBody, reportFile, reportIssueUrl, type ReportParts } from '@shared/report'
+import { ISSUE_MAX, ISSUE_URL_MAX, issueLog, linkParts, reportBody, reportFile, reportIssueUrl, type ReportParts } from '@shared/report'
 import { hiddenSummary, redact } from './log_redact'
-import { type EnvSource, environmentLines, jobBlock, jobLines, linkParts, redactUserParts, reportFileName, reportHeader, reportInput, saveReport, shownParts } from './report_context'
+import { type EnvSource, environmentLines, jobBlock, jobLines, redactUserParts, reportFileName, reportHeader, reportInput, saveReport, shownParts } from './report_context'
 
 const GB = 1024 ** 3
 const env = (over: Partial<EnvSource> = {}): EnvSource => ({
@@ -115,6 +115,11 @@ describe('a long error', () => {
     const url = reportIssueUrl(link)
     expect(url.length).toBeLessThanOrEqual(ISSUE_URL_MAX)
     expect(decodeURIComponent(url)).toContain('ValueError: bad')
+  })
+  it('counts the link the main process opens when it gives the pasted log its room (a cut error line makes the body longer)', () => {
+    const p = { ...parts(lines), log: Array.from({ length: 2000 }, (_x, i) => `line ${i} ${'x'.repeat(90)}`).join('\n') }
+    const body = (new URL(reportIssueUrl(linkParts(p))).searchParams.get('body') ?? '').length
+    expect(issueLog(p).text.length + body).toBeLessThanOrEqual(ISSUE_MAX)
   })
   it('leaves a report without a job alone', () => {
     const p = { ...parts([]), job: undefined }

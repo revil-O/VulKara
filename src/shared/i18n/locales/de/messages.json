@@ -110,6 +110,7 @@
    "report": "Melden"
   },
   "labels": {
+   "viaApi": "über API",
    "upscale": "Vergrößert ×{factor}",
    "restored": "Restauriert: {steps}",
    "preview": "Vorschau: {steps}",
@@ -1664,7 +1665,7 @@
   },
   "privacy": {
    "title": "Datenschutz",
-   "intro": "Prompts, Bilder und Pfade verlassen diesen Mac nie. Nutzungsberichte der Bibliotheken sind abgeschaltet.",
+   "intro": "Prompts, Bilder und Pfade verlassen diesen Mac nie, außer du lässt andere Geräte in deinem Netzwerk die API für andere Apps nutzen. Nutzungsberichte der Bibliotheken sind abgeschaltet.",
    "hashLookups": "Dateien anhand ihrer Prüfsumme auf Civitai nachschlagen",
    "hashLookupsHint": "Für Modelle und LoRAs ohne bekannte Herkunft (von der Festplatte importiert): ihre Trigger-Wörter, Vorschau und Lizenz. Civitai erfährt dabei, welche Dateien auf diesem Mac liegen.",
    "updateChecks": "Alle 15 Minuten nach App-Updates und einmal täglich nach Runtime-Updates suchen",
@@ -1700,6 +1701,24 @@
    "token": "Zugangstoken",
    "connect": "Verbinden",
    "wrongToken": "Dieses Token wird nicht angenommen. Vielleicht wurde es auf dem Mac erneuert."
+  },
+  "api": {
+   "title": "API für andere Apps",
+   "intro": "Erlaubt anderen Apps auf diesem Mac (oder, wenn du es erlaubst, in deinem Netzwerk), Bilder über VulKara zu erzeugen, zum Beispiel okAI-helper. Sie spricht das OpenAI-Bildformat. Jede Anfrage braucht das Token unten; solange sie aus ist, ist nichts erreichbar.",
+   "enable": "API erlauben",
+   "running": "Aktiv",
+   "offline": "Aus",
+   "failed": "Konnte nicht starten – sieh im Protokoll nach",
+   "port": "Port",
+   "lan": "Auch andere Geräte im Netzwerk zulassen",
+   "lanWarning": "Die API nutzt einfaches http: Token und Prompts gehen unverschlüsselt durchs Netz. Schalte das nur in einem Netzwerk ein, dem du vertraust.",
+   "reach": "Adresse für die andere App",
+   "reachHint": "Trage diese Adresse und das Token in der anderen App ein.",
+   "token": "API-Token",
+   "copy": "Kopieren",
+   "copied": "Kopiert",
+   "renew": "Token erneuern",
+   "renewHint": "Das alte Token gilt sofort nicht mehr; andere Apps brauchen das neue."
   },
   "tokens": {
    "title": "Zugriffstoken",

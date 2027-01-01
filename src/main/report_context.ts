@@ -5,11 +5,10 @@
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { QueuedJob, ReportRequest } from '@shared/api'
-import { inert, reportFile, type ReportParts } from '@shared/report'
+import { ERROR, inert, reportFile, type ReportParts } from '@shared/report'
 import type { ModelMeta } from '@shared/types'
 import { CATEGORIES, MASK, redact, type RedactContext, type RedactCounts } from './log_redact'
 import { stamp } from './log_sessions'
-
 
 const TEXT_MAX = 100_000
 const text = (v: unknown): string => (typeof v === 'string' ? v.slice(0, TEXT_MAX) : '')
@@ -49,10 +48,6 @@ export function environmentLines(s: EnvSource): string[] {
     `Settings: language ${language}, SSD streaming ${ssdStreaming}, ComfyUI streaming ${onOff(comfyStreaming)}, step cache ${stepCache}, allow explicit ${onOff(allowExplicit)}`,
   ]
 }
-
-const ERROR = 'Error: '
-const ERROR_MAX = 800
-const tail = (s: string, max: number): string => { const cps = Array.from(s); return cps.length <= max ? s : `… ${cps.slice(-max).join('').trimStart()}` }
 
 type JobMeta = Partial<Pick<ModelMeta, 'family' | 'arch' | 'runtime' | 'kind'>>
 
@@ -100,12 +95,6 @@ export function jobBlock(jobs: QueuedJob[], id: string | undefined, model: (mode
   if (!q) return undefined
   const m = model(q.job.modelId)
   return jobLines(q, m?.name ?? q.job.modelId, m?.meta, ctx, counts)
-}
-
-/** The parts for the issue link: the error line only its end (where a traceback names the exception); the file and the
- *  clipboard text keep it whole, as an engine may never have written it into the log. */
-export function linkParts(p: ReportParts): ReportParts {
-  return p.job ? { ...p, job: p.job.map((l) => (l.startsWith(ERROR) ? ERROR + inert(tail(l.slice(ERROR.length + 1, -1), ERROR_MAX)) : l)) } : p
 }
 
 /** The first line of the report: when the log started, its lines (1 line, 2 lines) and what was replaced in the whole

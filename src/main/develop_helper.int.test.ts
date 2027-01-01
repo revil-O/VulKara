@@ -114,7 +114,7 @@ describe.skipIf(!helperPath || !fixtures)('develop helper (Core Image)', () => {
     const wb = await h.preview(fx('nikon.nef'), { ...DEFAULT_SETTINGS, temperature: 4000, shadows: 0.5, noiseLuminance: 0.8 }, 1600, out('n3.jpg'))
     console.log(`preview nikon.nef 1600: first ${first.ms} ms, again ${again.ms} ms (${wall} ms round trip), other settings ${wb.ms} ms`)
     expect(again.ms).toBeLessThanOrEqual(300)
-  })
+  }, 15_000)  // the first run after quitting the app once took 5011 ms (RELEASE_TODO 2026-12-25)
 
   it('renders 16-bit TIFF in Display P3 and JPEG in sRGB, keeping all camera information and GPS', async () => {
     expect(cameraInfo(fx('portrait.dng'))).toEqual(ALL_INFO)

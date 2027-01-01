@@ -111,6 +111,8 @@ export interface QueuedJob {
   planGb?: number
   results: string[]
   error?: string
+  /** the content filter stopped a result (error says why) */
+  filtered?: true
   addedAt: number
   startedAt?: number
   finishedAt?: number
@@ -375,8 +377,6 @@ export interface LogReport {
   header: string
   /** header, description, steps, environment, job and the redacted log (report.ts builds the texts from it) */
   parts: ReportParts
-  /** "Replaced by ****: 41 paths, 2 tokens, 3 prompts and texts" */
-  summary: string
   counts: Record<string, number>
 }
 
@@ -976,6 +976,11 @@ export interface VulkaraApi {
     onNavigate(fn: (route: string) => void): () => void
     /** the monitor window: what VulKara and its engines hold with the GPU's share (GB), while a job runs */
     onFootprint(fn: (gb: number) => void): () => void
+  }
+  api: {
+    /** the image API for other apps: whether it serves, its real port, the addresses (127.0.0.1, with LAN the Mac's
+     *  network addresses) and its token; main window only, never the remote web UI */
+    info(): Promise<{ running: boolean; port: number; addresses: string[]; token: string }>
   }
   remote: {
     /** whether the remote web UI is serving, the addresses it can be reached at on this Mac, and whether over HTTPS */

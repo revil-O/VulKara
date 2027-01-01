@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 const dir = mkdtempSync(join(tmpdir(), 'vk-settings-'))
 vi.mock('electron', () => ({ app: { getPath: () => dir, isPackaged: false, getAppPath: () => dir } }))
 
-const { engineEnv, getSettings, isValidSetting, scanExportDir, setSetting, settableByPage } = await import('./settings')
+const { engineEnv, forRemote, getSettings, isValidSetting, scanExportDir, setSetting, settableByPage } = await import('./settings')
 
 describe('settings', () => {
   it('puts cut-out scans into ~/VulKara/scans unless a folder is chosen', () => {
@@ -54,6 +54,24 @@ describe('settings', () => {
     expect(settableByPage('remoteToken', 'mine')).toBe(false)
     expect(isValidSetting('remotePort', 80)).toBe(false)  // below 1024: a port that needs root
     expect(isValidSetting('remotePort', 8787)).toBe(true)
+  })
+
+  it('keeps the API port in range and lets a page only clear the API token', () => {
+    expect(getSettings()).toMatchObject({ apiAccess: false, apiLan: false, apiPort: 8788, apiToken: '' })
+    expect(isValidSetting('apiPort', 1023)).toBe(false)
+    expect(isValidSetting('apiPort', 70000)).toBe(false)
+    expect(isValidSetting('apiPort', 8788)).toBe(true)
+    expect(isValidSetting('apiLan', 'yes')).toBe(false)
+    expect(settableByPage('apiToken', 'abc')).toBe(false)
+    expect(settableByPage('apiToken', '')).toBe(true)
+  })
+
+  it('never hands the API token to the remote web UI', () => {
+    setSetting('apiToken', 'secret-api-token')
+    const sent = forRemote(getSettings())
+    expect(Object.hasOwn(sent, 'apiToken')).toBe(false)
+    expect(JSON.stringify(sent)).not.toContain('secret-api-token')
+    expect(sent.theme).toBe(getSettings().theme)
   })
 
   it('sends mflux\'s own downloads to the helpers folder', () => {

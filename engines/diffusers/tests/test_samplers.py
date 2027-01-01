@@ -28,6 +28,35 @@ def test_labels_match_the_form():
         assert "'%s'" % label in js, label
 
 
+def test_a_sampler_without_sigma_switch_runs_with_its_own(capsys):
+    """GitHub issue #7: Euler a + Karras stopped the job; now the sampler's own schedule is used and a line logged."""
+    pytest.importorskip("diffusers")
+    s = samplers.make("Euler a", "Karras", {"_class_name": "EulerDiscreteScheduler", "num_train_timesteps": 1000}, "sdxl")
+    assert type(s).__name__ == "EulerAncestralDiscreteScheduler"
+    assert "does not work with EulerAncestralDiscreteScheduler" in capsys.readouterr().err
+
+
+def test_the_form_knows_which_samplers_take_no_sigma_schedule():
+    """src/shared/samplers.ts NO_SIGMAS lists the samplers whose diffusers scheduler has no sigma switch: checked
+    against the installed diffusers, so an update that adds or drops one shows here."""
+    pytest.importorskip("diffusers")
+    import inspect
+    import os
+    import re
+    import diffusers
+    js = open(os.path.join(os.path.dirname(__file__), "..", "..", "..", "src", "shared", "samplers.ts")).read()
+    listed = set(re.findall(r"'([^']+)'", re.search(r"const NO_SIGMAS = \[([^\]]*)\]", js).group(1)))
+    actual = {label for label, _, cls, _ in samplers.SAMPLERS.values()
+              if "use_karras_sigmas" not in inspect.signature(getattr(diffusers, cls).__init__).parameters}
+    assert listed == actual
+
+
+def test_an_unknown_sigma_schedule_is_refused():
+    pytest.importorskip("diffusers")
+    with pytest.raises(ValueError, match="Unknown sigma schedule"):
+        samplers.make("Euler", "karass", {"_class_name": "EulerDiscreteScheduler", "num_train_timesteps": 1000}, "sdxl")
+
+
 def test_default_needs_no_scheduler():
     assert samplers.make("Default", "Default", {"_class_name": "EulerDiscreteScheduler"}, "sdxl") is None
 

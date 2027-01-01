@@ -67,10 +67,11 @@ export function reportBody(p: ReportParts, max = ISSUE_MAX): { text: string; dro
 }
 
 /** The clipboard text for "Open on GitHub": only the log under its header line, as the issue page already holds the
- *  sections. The prefilled body is at most ISSUE_URL_MAX long (the encoded link is never shorter than it), so both
- *  together stay within ISSUE_MAX. */
+ *  sections. It gets the room the prefilled body really leaves (at most ISSUE_URL_MAX, often far less): the link the
+ *  main process opens (logs:openIssue, linkParts), so both together stay within ISSUE_MAX. */
 export function issueLog(p: ReportParts, max = ISSUE_MAX): { text: string; dropped: number } {
-  return issueReport(p.header, p.log, max - ISSUE_URL_MAX)
+  const body = new URL(reportIssueUrl(linkParts(p))).searchParams.get('body') ?? ''
+  return issueReport(p.header, p.log, max - body.length)
 }
 
 /** The file text: the same, with the whole log. */
@@ -131,6 +132,17 @@ const RUNNERS = { vulkara: 'VulKara', comfyui: 'ComfyUI', mflux: 'mflux' } as co
 /** A value of someone else in a code span, so `@user` and links stay inert in Markdown; on one line, as a blank line
  *  would end the span. */
 export const inert = (s: string): string => `\`${s.replace(/`/g, '').replace(/\s+/g, ' ')}\``
+
+/** The failed job's error line starts with this (report_context.ts jobLines). */
+export const ERROR = 'Error: '
+const ERROR_MAX = 800
+const tail = (s: string, max: number): string => { const cps = Array.from(s); return cps.length <= max ? s : `… ${cps.slice(-max).join('').trimStart()}` }
+
+/** The parts for the issue link: the error line only its end (where a traceback names the exception); the file and the
+ *  clipboard text keep it whole, as an engine may never have written it into the log. */
+export function linkParts(p: ReportParts): ReportParts {
+  return p.job ? { ...p, job: p.job.map((l) => (l.startsWith(ERROR) ? ERROR + inert(tail(l.slice(ERROR.length + 1, -1), ERROR_MAX)) : l)) } : p
+}
 
 /** The radar report body (English, public repository): model, source, stage, the user's choices and the Mac, nothing else. */
 export function radarReportText(r: RadarReportInput & { model: string; url: string; stage: string; mac: string; macos: string; version: string }): string {

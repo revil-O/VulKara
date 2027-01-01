@@ -110,6 +110,7 @@
    "report": "Comunicar"
   },
   "labels": {
+   "viaApi": "via API",
    "upscale": "Ampliar ×{factor}",
    "restored": "Restaurada: {steps}",
    "preview": "Pré-visualização: {steps}",
@@ -1664,7 +1665,7 @@
   },
   "privacy": {
    "title": "Privacidade",
-   "intro": "Prompts, imagens e caminhos nunca saem deste Mac. Os relatórios de utilização das bibliotecas estão desativados.",
+   "intro": "Prompts, imagens e caminhos nunca saem deste Mac, a menos que deixes outros dispositivos da sua rede usarem a API para outras apps. Os relatórios de utilização das bibliotecas estão desativados.",
    "hashLookups": "Procurar ficheiros no Civitai pelo checksum",
    "hashLookupsHint": "Para modelos e LoRAs sem origem conhecida (importados do disco): as palavras-gatilho, a pré-visualização e a licença. Isto revela ao Civitai que ficheiros estão neste Mac.",
    "updateChecks": "Procurar atualizações da app a cada 15 minutos e dos runtimes uma vez por dia",
@@ -1700,6 +1701,24 @@
    "token": "Token de acesso",
    "connect": "Ligar",
    "wrongToken": "Este token não é aceite. Talvez tenha sido renovado no Mac."
+  },
+  "api": {
+   "title": "API para outras apps",
+   "intro": "Permite que outras apps deste Mac (ou, se o permitires, da tua rede) criem imagens através do VulKara, por exemplo o okAI-helper. Usa o formato de imagens da OpenAI. Cada pedido precisa do token abaixo; enquanto isto estiver desligado, nada é atendido.",
+   "enable": "Permitir a API",
+   "running": "Ativa",
+   "offline": "Desligada",
+   "failed": "Não conseguiu arrancar – vê o registo",
+   "port": "Porta",
+   "lan": "Permitir também outros dispositivos da rede",
+   "lanWarning": "A API usa http simples: o token e os prompts atravessam a rede sem cifragem. Liga isto só numa rede em que confias.",
+   "reach": "Endereço para a outra app",
+   "reachHint": "Introduz este endereço e o token na outra app.",
+   "token": "Token da API",
+   "copy": "Copiar",
+   "copied": "Copiado",
+   "renew": "Renovar token",
+   "renewHint": "O token antigo deixa de funcionar de imediato; as outras apps precisam do novo."
   },
   "tokens": {
    "title": "Tokens de acesso",

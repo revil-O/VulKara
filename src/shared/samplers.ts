@@ -14,6 +14,16 @@ const FLUX_UNSUPPORTED = ['Heun (flow)', 'DPM++ 2M (flow)']
 const OWN_SIGMAS = ['flux1', 'chroma', 'flux2', 'qwen_image', 'qwen_image21', 'z_image']
 
 export const SIGMA_SCHEDULES = ['Default', 'Karras', 'Exponential', 'Beta']
+// diffusers schedulers without a sigma schedule switch (0.43: no use_karras_sigmas etc.); ComfyUI takes any
+const NO_SIGMAS = ['Euler a', 'DDIM', 'LCM', 'TCD', 'Heun (flow)']
+
+/** The sigma schedules a sampler can take on this model's runtime ("Default" only for the ones without a switch). */
+export const sigmaSchedulesFor = (meta: ModelMeta | undefined, sampler: string): string[] =>
+  meta?.runtime !== 'comfyui' && NO_SIGMAS.includes(sampler) ? ['Default'] : SIGMA_SCHEDULES
+
+/** The sigma schedule a job gets: the chosen one if the sampler can take it, else "Default". */
+export const sigmaFor = (meta: ModelMeta | undefined, sampler: string, sigma: unknown): string =>
+  typeof sigma === 'string' && sigmaSchedulesFor(meta, sampler).includes(sigma) ? sigma : 'Default'
 
 /** The samplers a model can use ("Default" = the model's own), or null when it has no choice. */
 export function samplersFor(meta: ModelMeta | undefined): string[] | null {

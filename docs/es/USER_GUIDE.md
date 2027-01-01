@@ -1584,11 +1584,41 @@ Con HTTPS desactivado la conexión es HTTP sin cifrar; úsala entonces solo en u
 puede abrir en el dispositivo remoto, permite conexiones entrantes para VulKara en macOS (Ajustes del Sistema → Red →
 Cortafuegos).
 
+### API para otras apps
+
+Otras apps de este Mac pueden crear imágenes a través de VulKara, por ejemplo okAI-helper. Para ello VulKara ofrece el formato de imágenes de OpenAI (solo texto a imagen) en un pequeño servidor propio. Viene desactivada.
+
+![Ajustes → API para otras apps](../screenshots/es/settings_api.jpg)
+
+- **Permitir la API**: la activa; la línea de abajo muestra *Activa*.
+- **Puerto**: 8788 por defecto. Si está ocupado, se usa el siguiente libre; la dirección muestra el puerto realmente en uso.
+- **Permitir también otros dispositivos de la red**: desactivado por defecto, así que solo este Mac llega a la API (127.0.0.1). Activado, también otros dispositivos de tu red. La insignia (!) avisa: la API usa http sin cifrar, así que el token y los prompts cruzan la red sin cifrar. Actívalo solo en una red de confianza.
+- **Dirección para la otra app**: `http://127.0.0.1:8788/v1`; con el interruptor de red activado, una dirección más por cada red en la que está el Mac. El icono de copiar junto a una dirección la copia.
+- **Token de la API**: una clave aleatoria que se crea la primera vez que activas la API. La otra app la envía como `Authorization: Bearer <token>`; no hay otra forma de entrar. **Renovar token** crea uno nuevo al instante; el anterior deja de valer. El icono de copiar junto al token lo copia.
+
+Pruébalo en el Terminal (pon tu token en lugar de `<token>`); muestra los modelos que puede usar la API:
+
+```
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:8788/v1/models
+```
+
+| Código | Significado |
+| --- | --- |
+| 400 | La petición es incorrecta: un campo no es válido o falta, el JSON está roto, el tamaño no es uno de los del modelo, o las reglas de contenido rechazaron el prompt o el resultado. |
+| 401 | Falta el token o es incorrecto. |
+| 404 | El modelo es desconocido, no está instalado o no es de texto a imagen, o la dirección no existe. |
+| 413 | La petición supera los 64 KB. |
+| 422 | El modelo necesita más memoria de la que tiene este Mac. |
+| 503 | VulKara está ocupado (una actualización, un entrenamiento, una instalación, una exportación o una descripción de imagen); inténtalo más tarde. También si la imagen se canceló en VulKara. Se atienden como máximo 2 peticiones a la vez; una tercera recibe también esta respuesta. |
+| 500 | La imagen falló por otro motivo; el mensaje lo dice. |
+
+Las imágenes hechas por la API muestran *vía API* en el Historial. Nada se envía a internet.
+
 ### Privacidad
 
 ![Ajustes → Privacidad](../screenshots/es/settings_privacy.jpg)
 
-Los prompts, las imágenes y las rutas nunca salen del Mac, y los informes de uso de las bibliotecas (Hugging Face,
+Los prompts, las imágenes y las rutas nunca salen del Mac, salvo que actives la [API para otras apps](#api-para-otras-apps) para tu red, y los informes de uso de las bibliotecas (Hugging Face,
 diffusers, transformers) están desactivados.
 
 Lo que VulKara descarga de internet, y cuándo: **Hugging Face** y **Civitai** cuando buscas, instalas o actualizas un

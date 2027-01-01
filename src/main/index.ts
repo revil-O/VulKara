@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { appUpdateBusy, bindWindow, fileAccess, navigate, queueStatus, registerIpc, repairRuntimes, sendToRemote, shutdown } from './ipc'
 import { remoteRunning, startRemote, stopRemote } from './remote'
+import { startApi, stopApi } from './api'
 import { log, logTo } from './log'
 import { ignoredLinkLine, linkRoute } from './deeplink'
 import { PAGE_URL, PRELOAD, RENDERER_DIR } from './pages'
@@ -208,6 +209,7 @@ if (!app.requestSingleInstanceLock()) {
       // runtimes from an earlier version (or broken by an untested package) are brought to this version's tested set
       repaired = repairRuntimes()
       startRemote()
+      startApi()
       // listening first: a later change still applies when the first apply fails
       onSettingChanged((key) => { if (key === 'theme') applyTheme() })
       onSettingChanged((key) => { if (key === 'language') applyLanguage() })
@@ -258,6 +260,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => closeTrayMenu())
   app.on('will-quit', () => {
     void stopRemote()
+    void stopApi()
     shutdown()
   })
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Oliver Schmidt
 import { describe, expect, it } from 'vitest'
-import { samplersFor } from './samplers'
+import { SIGMA_SCHEDULES, samplersFor, sigmaFor, sigmaSchedulesFor } from './samplers'
 import type { ModelMeta } from './types'
 
 const meta = (over: Partial<ModelMeta> = {}): ModelMeta =>
@@ -40,5 +40,22 @@ describe('samplersFor', () => {
   it('returns null for a family with no choice and never crashes without meta', () => {
     expect(samplersFor(meta({ family: 'wan' }))).toBeNull()
     expect(samplersFor(undefined)).toBeNull()
+  })
+})
+
+describe('sigma schedules per sampler (GitHub issue #7)', () => {
+  it('offers only Default for samplers without a sigma switch in Diffusers', () => {
+    for (const s of ['Euler a', 'DDIM', 'LCM', 'TCD', 'Heun (flow)']) expect(sigmaSchedulesFor(meta(), s)).toEqual(['Default'])
+    expect(sigmaSchedulesFor(meta(), 'DPM++ 2M')).toEqual(SIGMA_SCHEDULES)
+  })
+
+  it('keeps every schedule on ComfyUI', () => {
+    expect(sigmaSchedulesFor(meta({ runtime: 'comfyui' }), 'Euler a')).toEqual(SIGMA_SCHEDULES)
+  })
+
+  it('drops a schedule the sampler can not take', () => {
+    expect(sigmaFor(meta(), 'Euler a', 'Karras')).toBe('Default')
+    expect(sigmaFor(meta(), 'Euler', 'Karras')).toBe('Karras')
+    expect(sigmaFor(meta(), 'Euler', undefined)).toBe('Default')
   })
 })

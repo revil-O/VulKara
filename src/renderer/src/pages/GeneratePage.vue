@@ -26,7 +26,7 @@ import { CONSENT_QUESTION } from '@shared/content_policy'
 import { askConsent } from '../util/consent'
 import { controlTypesFor } from '@shared/controlnet'
 import { flux1Outline } from '@shared/hints'
-import { SIGMA_SCHEDULES, samplersFor } from '@shared/samplers'
+import { samplersFor, sigmaSchedulesFor } from '@shared/samplers'
 import type { HelperModel, QueuedJob } from '@shared/api'
 import type { Job } from '@shared/types'
 import { seedOf } from '@/util/seed'
@@ -81,6 +81,12 @@ const samplerShown = computed({
   get: () => (samplers.value?.includes(form.sampler) ? form.sampler : 'Default'),
   set: (v: string) => { form.sampler = v },
 })
+// Euler a, DDIM, LCM, TCD and Heun (flow) take no sigma schedule in Diffusers: only "Default" is offered, shown for a chosen one
+const sigmas = computed(() => sigmaSchedulesFor(model.value?.meta, samplerShown.value))
+const sigmaShown = computed({
+  get: () => (sigmas.value.includes(form.sigmaSchedule) ? form.sigmaSchedule : 'Default'),
+  set: (v: string) => { form.sigmaSchedule = v },
+})
 const controlTypes = computed(() => (does.control ? controlTypesFor(model.value?.meta) : []))
 const controlType = computed(() => controlTypes.value.find((ct) => ct.id === form.controlType))
 const autoLength = computed(() => form.videoAuto && takesAutoLength(model.value?.meta))
@@ -121,7 +127,7 @@ const offDefaults = computed(() => {
   const s = suggested.value
   if (!s || fastOn.value) return false  // the fast option sets steps and guidance itself
   return s.steps !== form.steps || s.guidance !== form.guidance || (showSize.value && (s.width !== form.width || s.height !== form.height))
-    || (does.sampler && s.sampler !== 'Default' && (s.sampler !== form.sampler || s.sigmaSchedule !== form.sigmaSchedule))
+    || (does.sampler && s.sampler !== 'Default' && (s.sampler !== form.sampler || s.sigmaSchedule !== sigmaShown.value))
 })
 
 const suggestText = computed(() => {
@@ -666,8 +672,8 @@ const labelPreview = computed(() => {
             <div class="pair">
               <select v-model="samplerShown"><option v-for="s in samplers" :key="s" :value="s">{{ samplerLabel(s) }}</option></select>
               <!-- i18n-ok: the sampler's value -->
-              <select v-model="form.sigmaSchedule" :disabled="samplerShown === 'Default'" :title="t('generate.panel.noiseSchedule')">
-                <option v-for="s in SIGMA_SCHEDULES" :key="s" :value="s">{{ samplerLabel(s) }}</option>
+              <select v-model="sigmaShown" :disabled="samplerShown === 'Default' || sigmas.length < 2" :title="t('generate.panel.noiseSchedule')">
+                <option v-for="s in sigmas" :key="s" :value="s">{{ samplerLabel(s) }}</option>
               </select>
             </div>
           </div>

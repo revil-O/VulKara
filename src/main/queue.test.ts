@@ -118,7 +118,29 @@ describe('job queue', () => {
     sent[0].emit({ event: 'result', path: '/images/a.png' })
     sent[0].emit({ event: 'state', state: 'idle' })
     await settle()
-    expect(queue.snapshot()[0]).toMatchObject({ state: 'failed', results: [], error: 'blocked' })
+    expect(queue.snapshot()[0]).toMatchObject({ state: 'failed', results: [], error: 'blocked', filtered: true })
+  })
+
+  it('marks only a job the content filter stopped as filtered', async () => {
+    const { queue, sent, settle } = setup()
+    queue.add(JOB)
+    sent[0].emit({ event: 'error', message: 'out of memory' })
+    sent[0].emit({ event: 'state', state: 'idle' })
+    await settle()
+    expect(queue.snapshot()[0]).toMatchObject({ state: 'failed', error: 'out of memory' })
+    expect(queue.snapshot()[0].filtered).toBeUndefined()
+  })
+
+  it('drops the filtered mark when an engine error comes after the filter', async () => {
+    const { queue, sent, settle } = setup({ ok: false, reason: 'blocked' })
+    queue.add(JOB)
+    sent[0].emit({ event: 'result', path: '/images/a.png' })
+    await settle()
+    sent[0].emit({ event: 'error', message: 'out of memory' })
+    sent[0].emit({ event: 'state', state: 'idle' })
+    await settle()
+    expect(queue.snapshot()[0]).toMatchObject({ state: 'failed', error: 'out of memory' })
+    expect(queue.snapshot()[0].filtered).toBeUndefined()
   })
 
   it('removes a waiting job and stops the running one', async () => {

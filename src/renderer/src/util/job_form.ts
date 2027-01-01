@@ -6,11 +6,14 @@ import { controlTypesFor } from '@shared/controlnet'
 import { EDITION } from '@shared/edition'
 import { MAX_REFERENCES, MLX_TEXT_ONLY } from '@shared/engine_job'
 import { familyTitle, loraFits, modelVariant } from '@shared/lora_fit'
-import { SIGMA_SCHEDULES, samplersFor } from '@shared/samplers'
+import { modelDefaults, requiredHelper, takesUpsampler, upsamplerHelper } from '@shared/model_defaults'
+import { samplersFor, sigmaFor } from '@shared/samplers'
 import type { AiLabel, Asset, Job } from '@shared/types'
 import { is1080pSize, maxVideoSecondsFor, snapLtx, takes1080pFor } from '@shared/video_limits'
 import { DEFAULT_SIZES, sizeForRatio, videoSize, type VideoResolution } from './sizes'
 import { t, type PlainKey } from '../i18n'
+
+export { modelDefaults, requiredHelper, takesUpsampler, upsamplerHelper }
 
 export type Mode = 'text' | 'image' | 'inpaint' | 'video' | 'illusion'
 
@@ -162,21 +165,6 @@ export const lorasFor = (model: Asset | undefined, loras: Asset[]): Asset[] =>
 export const noLorasFamily = (model: Asset | undefined): string =>
   model?.meta.noLoras ? familyTitle(model.meta.family, modelVariant(model.meta)) : ''
 
-const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
-
-/** What a model suggests: its steps, guidance and size, and the sampler, sigma schedule and negative prompt its maker
- *  recommends (manifest defaults, read from the model card on import: engines/diffusers/maker_settings.py). A sampler
- *  the model can not take here counts as "Default". */
-export function modelDefaults(model: Asset): { steps: number; guidance: number; width: number; height: number; sampler: string; sigmaSchedule: string; negativePrompt?: string } {
-  const d = model.meta.defaults ?? {}
-  const sampler = typeof d.sampler === 'string' && samplersFor(model.meta)?.includes(d.sampler) ? d.sampler : 'Default'
-  const sigmaSchedule = sampler !== 'Default' && typeof d.sigma_schedule === 'string' && SIGMA_SCHEDULES.includes(d.sigma_schedule) ? d.sigma_schedule : 'Default'
-  return {
-    steps: num(d.num_steps, 25), guidance: num(d.guidance_scale, 7), width: num(d.width, 1024), height: num(d.height, 1024), sampler, sigmaSchedule,
-    ...(typeof d.negative_prompt === 'string' && d.negative_prompt ? { negativePrompt: d.negative_prompt } : {}),
-  }
-}
-
 /** Steps, guidance, size, sampler and the maker's negative prompt as the model suggests them ("Model defaults"). */
 export function applyDefaults(form: GenerateForm, model: Asset): void {
   const { negativePrompt, ...rest } = modelDefaults(model)
@@ -250,8 +238,6 @@ export interface JobExtras {
   patternImage?: string
 }
 
-/** FLUX 3 Image Klein reads full scene captions: its prompt upsampler writes one from a short prompt (MLX runtime);
- * ERNIE-Image brings its own prompt enhancer, which does the same. */
 /**
  * The fast option of FLUX.1 [dev] and its fine-tunes: alimama's step-distilling LoRA (FLUX.1-dev non-commercial
  * licence), 8 steps at guidance 3.5 as its card says. On the 16 GB Mac mini a 1024 px picture took 4:18 instead of
@@ -269,8 +255,6 @@ export const keepsPicture = (meta: Asset['meta'] | undefined): boolean => meta?.
 export const takesFaceDetail = (meta: Asset['meta'] | undefined): boolean =>
   (meta?.family === 'sd1' || meta?.family === 'sdxl') && meta.runtime === 'diffusers'
 
-export const takesUpsampler = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'flux3_klein' || meta?.arch === 'ernie_image'
-
 /** LTX-2.3 and LTX-2.5 run the same way (engines/mlx/ltx23.py). */
 const isLtx = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx23' || meta?.arch === 'ltx25'
 /** Video models that also start from the prompt alone, the start picture optional (LTX). */
@@ -287,10 +271,6 @@ export const takesSound = isLtx
 export const takesAutoLength = (meta: Asset['meta'] | undefined): boolean => meta?.arch === 'ltx25'
 /** 1080p video (src/shared/video_limits.ts; the page also asks for 24 GB). */
 export const takes1080p = (meta: Asset['meta'] | undefined): boolean => takes1080pFor(meta?.arch)
-/** The helper model a model needs before it can run (LTX-2.3's text encoder), '' for none. */
-export const requiredHelper = (meta: Asset['meta'] | undefined): string => (meta?.arch === 'ltx23' ? 'ltx23_gemma' : '')
-/** The helper model that writes the caption for a model (Models → Helper models). */
-export const upsamplerHelper = (meta: Asset['meta'] | undefined): string => (meta?.arch === 'ernie_image' ? 'ernie_pe' : 'flux3_pup')
 
 /** Fibo 2.0 edits the input picture together with further ones (<image_2> …), on Image to image. */
 export const takesReferences = (meta: Asset['meta'] | undefined): boolean => meta?.family === 'fibo2'
@@ -306,7 +286,8 @@ export function buildJob(mode: Mode, form: GenerateForm, model: Asset, loras: As
   if (does.styles && form.style) job.style = form.style
   if (does.sampler && form.sampler !== 'Default' && samplersFor(model.meta)?.includes(form.sampler)) {
     job.sampler = form.sampler
-    if (form.sigmaSchedule !== 'Default') job.sigmaSchedule = form.sigmaSchedule
+    const sigma = sigmaFor(model.meta, form.sampler, form.sigmaSchedule)
+    if (sigma !== 'Default') job.sigmaSchedule = sigma
   }
   const chosen = form.loras
     .map((l) => ({ asset: loras.find((a) => a.id === l.id), scale: Number.isFinite(Number(l.scale)) && String(l.scale) !== '' ? Number(l.scale) : 1 }))

@@ -185,7 +185,7 @@ def test_qwen_image21_runs_in_stages_on_16gb_instead_of_streaming():
 def test_staging_that_frees_the_denoiser_still_counts_a_second_one():
     # Ideogram 4: encoding frees the transformer, its unconditional twin (4 B, 8 bit) stays loaded beside the encoder
     comps = {"transformer": 4.0, "unconditional_transformer": 4.0, "text_encoder": 12.0, "vae": 0.1}
-    p = memory.plan(comps, "transformer", "ideogram4", 24, quant="q8", staging_frees_denoiser=True)
+    p = memory.plan(comps, "transformer", "ideogram4", 24, quant="q8", allow_staging=True, staging_frees_denoiser=True)
     assert p["staged_text_encoder"] and p["est_peak_gb"] >= p["text_gb"] + 4.0
 
 
@@ -306,3 +306,20 @@ def test_importing_memory_does_not_load_pytorch():
     out = subprocess.run([sys.executable, "-c", code], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                          capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "False"
+
+
+def test_sdxl_is_never_planned_staged_on_a_tiny_budget():
+    """The engine can not encode an SDXL prompt in a stage of its own: on 4 GB it is refused, not planned staged
+    (it failed with "Staged encoding is not supported for sdxl", App-Test 0.11.21)."""
+    p = plan("sdxl", 4)
+    assert not p["staged_text_encoder"] and not p["fits"]
+
+
+def test_staged_families_are_the_ones_the_engine_can_encode_alone():
+    import os
+    import re
+    src = open(os.path.join(os.path.dirname(__file__), "..", "engine.py"), encoding="utf-8").read()
+    body = src[src.index("def _encode("):src.index("Staged encoding is not supported")]
+    found = set(re.findall(r'family == "(\w+)"', body)) | {f for t in re.findall(r"family in \(([^)]*)\)", body)
+                                                           for f in re.findall(r'"(\w+)"', t)}
+    assert found == memory.STAGED_FAMILIES

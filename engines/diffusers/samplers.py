@@ -127,10 +127,16 @@ def _build(cls, base_config, overrides, sigmas):
     import inspect
     params = inspect.signature(cls.__init__).parameters
     cfg = dict(overrides)
-    if sigmas != "default":
-        key = SIGMAS.get(sigmas)
-        if key not in params:
-            raise ValueError("The sigma schedule %s does not work with this sampler" % sigmas)
+    key = SIGMAS.get(sigmas)
+    if sigmas != "default" and key is None:
+        raise ValueError("Unknown sigma schedule %s" % sigmas)
+    if sigmas != "default" and key not in params:
+        # Euler a, DDIM, LCM, TCD, Heun (flow) have no sigma switch: run with the sampler's own schedule (a job reused
+        # from the history may still carry one; GitHub issue #7)
+        import sys
+        print("The sigma schedule %s does not work with %s: it runs with the sampler's own" % (sigmas, cls.__name__),
+              file=sys.stderr, flush=True)
+    elif sigmas != "default":
         # the model's own sigma switch would clash with the chosen one
         cfg.update({k: False for k in SIGMAS.values() if k in params})
         cfg[key] = True

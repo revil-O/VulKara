@@ -110,6 +110,7 @@
    "report": "Informar"
   },
   "labels": {
+   "viaApi": "vía API",
    "upscale": "Ampliación ×{factor}",
    "restored": "Restaurada: {steps}",
    "preview": "Vista previa: {steps}",
@@ -1664,7 +1665,7 @@
   },
   "privacy": {
    "title": "Privacidad",
-   "intro": "Los prompts, las imágenes y las rutas nunca salen de este Mac. Los informes de uso de las bibliotecas están desactivados.",
+   "intro": "Los prompts, las imágenes y las rutas nunca salen de este Mac, salvo que dejes que otros dispositivos de tu red usen la API para otras apps. Los informes de uso de las bibliotecas están desactivados.",
    "hashLookups": "Buscar archivos en Civitai por su suma de verificación",
    "hashLookupsHint": "Para modelos y LoRAs sin origen conocido (importados desde el disco): sus palabras clave, su vista previa y su licencia. Esto le indica a Civitai qué archivos hay en este Mac.",
    "updateChecks": "Buscar actualizaciones de la app cada 15 minutos y de los runtimes una vez al día",
@@ -1700,6 +1701,24 @@
    "token": "Token de acceso",
    "connect": "Conectar",
    "wrongToken": "Este token no se acepta. Puede que se haya renovado en el Mac."
+  },
+  "api": {
+   "title": "API para otras apps",
+   "intro": "Permite que otras apps de este Mac (o, si lo permites, de tu red) creen imágenes a través de VulKara, por ejemplo okAI-helper. Usa el formato de imágenes de OpenAI. Cada petición necesita el token de abajo; mientras esto esté desactivado, no se atiende nada.",
+   "enable": "Permitir la API",
+   "running": "Activa",
+   "offline": "Desactivada",
+   "failed": "No pudo iniciarse – mira el registro",
+   "port": "Puerto",
+   "lan": "Permitir también otros dispositivos de la red",
+   "lanWarning": "La API usa http sin cifrar: el token y los prompts cruzan la red sin cifrar. Actívalo solo en una red de confianza.",
+   "reach": "Dirección para la otra app",
+   "reachHint": "Introduce esta dirección y el token en la otra app.",
+   "token": "Token de la API",
+   "copy": "Copiar",
+   "copied": "Copiado",
+   "renew": "Renovar token",
+   "renewHint": "El token anterior deja de funcionar al instante; las otras apps necesitan el nuevo."
   },
   "tokens": {
    "title": "Tokens de acceso",

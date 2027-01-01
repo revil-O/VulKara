@@ -11,7 +11,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { createServer as createTlsServer } from 'node:https'
 import { createReadStream, statSync } from 'node:fs'
 import { extname, join, normalize, sep } from 'node:path'
-import { timingSafeEqual } from 'node:crypto'
+import { bearerOf, json, readBody, securityHeaders, tokenEquals } from './http_util'
 
 export interface RemoteDeps {
   /** the current access token; '' means remote access is off and every request is refused */
@@ -40,35 +40,9 @@ const typeOf = (p: string): string => TYPES[extname(p).toLowerCase()] || 'applic
 
 const MAX_BODY = 8 * 1024 * 1024  // a job is small; a picture reaches the server as a file, not in a call
 
-/** Constant-time token check: the given token (header or query) against the current one. */
+/** The given token (header or query) against the current one. */
 function allowed(deps: RemoteDeps, req: IncomingMessage, url: URL): boolean {
-  const want = deps.token()
-  if (!want) return false
-  const auth = req.headers.authorization
-  const given = (auth && auth.startsWith('Bearer ') ? auth.slice(7) : null) ?? url.searchParams.get('t') ?? ''
-  const a = Buffer.from(given)
-  const b = Buffer.from(want)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let data = ''
-    req.on('data', (chunk: Buffer) => {
-      data += chunk
-      if (data.length > MAX_BODY) {
-        reject(new Error('too large'))
-        req.destroy()  // stop reading, or the limit would not cap the memory
-      }
-    })
-    req.on('end', () => resolve(data))
-    req.on('error', reject)
-  })
-}
-
-const json = (res: ServerResponse, code: number, body: unknown): void => {
-  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' })
-  res.end(JSON.stringify(body))
+  return tokenEquals(bearerOf(req) || url.searchParams.get('t') || '', deps.token())
 }
 
 /** Serve one static file from the built renderer, never outside it (no path traversal), SPA fallback to index.html. */
@@ -154,7 +128,7 @@ function serveEvents(deps: RemoteDeps, res: ServerResponse): void {
 async function serveIpc(deps: RemoteDeps, req: IncomingMessage, res: ServerResponse): Promise<void> {
   let body: { channel?: unknown; args?: unknown }
   try {
-    body = JSON.parse(await readBody(req))
+    body = JSON.parse((await readBody(req, MAX_BODY)).toString())
   } catch {
     return json(res, 400, { error: 'bad body' })
   }
@@ -189,11 +163,7 @@ export function createRemoteServer(deps: RemoteDeps): { start(port: number): Pro
   })
 
   function route(req: IncomingMessage, res: ServerResponse): void {
-    // on every answer: no type guessing, never inside a frame of another page, no address (with a token) as referrer
-    res.setHeader('x-content-type-options', 'nosniff')
-    res.setHeader('x-frame-options', 'DENY')
-    res.setHeader('content-security-policy', "frame-ancestors 'none'")
-    res.setHeader('referrer-policy', 'no-referrer')
+    securityHeaders(res)
     try {
       answer(req, res)
     } catch {

@@ -58,6 +58,10 @@ const VALID: { [K in keyof Settings]: (v: unknown) => boolean } = {
   remotePort: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1024 && v <= 65535,
   remoteToken: (v) => typeof v === 'string' && v.length <= 128,
   remoteHttps: (v) => typeof v === 'boolean',
+  apiAccess: (v) => typeof v === 'boolean',
+  apiLan: (v) => typeof v === 'boolean',
+  apiPort: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1024 && v <= 65535,
+  apiToken: (v) => typeof v === 'string' && v.length <= 128,
 }
 
 type Listener = (key: keyof Settings) => void
@@ -110,11 +114,14 @@ export const scanExportDir = (): string => getSettings().scanExportDir || join(h
 export const runtimesDir = (): string => getSettings().runtimesDir || join(dataDir(), 'runtimes')
 
 /** What a page may set itself: everything but a folder, which it can only return to the default, and the remote
- *  token, which it can only clear (remote.ts then makes a new one: a token never comes from a page). */
+ *  and API tokens, which it can only clear (remote.ts / api.ts then make a new one: a token never comes from a page). */
 export function settableByPage(key: string, value: unknown): boolean {
-  if (key === 'remoteToken') return value === ''
+  if (key === 'remoteToken' || key === 'apiToken') return value === ''
   return !(FOLDER_KEYS as readonly string[]).includes(key) || value === ''
 }
+
+/** The settings as the remote web UI reads them: a browser there must not learn the image API's token. */
+export const forRemote = ({ apiToken: _apiToken, ...rest }: Settings): Omit<Settings, 'apiToken'> => rest
 
 /** Environment of every engine process (engines/diffusers/paths.py reads it). */
 export function engineEnv(): Record<string, string> {
